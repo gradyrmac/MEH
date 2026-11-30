@@ -1,0 +1,205 @@
+/* Section layout helpers. Colours come from the theme variables in themes.css, so every theme gets them.
+   Only classes the section scripts use are defined here. Shared components live in base.css. */
+
+.sx-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  margin: 0 0 12px;
+}
+.sx-bar .field { display: inline-flex; align-items: center; gap: 8px; }
+.sx-bar .field input, .sx-bar .field select { min-width: 0; }
+.sx-grow { flex: 1 1 140px; min-width: 100px; }
+
+.sx-split {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px; align-items: start;
+}
+@media (max-width: 860px) { .sx-split { grid-template-columns: 1fr; } }
+.sx-main, .sx-side { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.sx-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px; }
+
+.sx-pill {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  font-weight: 700; font-size: 13px; color: #fff;
+  background: var(--accent, #2a8ee0);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.sx-dim { color: var(--text-dim, #6b7f99); font-size: 11px; }
+.sx-big { font-family: var(--font-head, inherit); font-size: 26px; font-weight: 700; margin: 0 0 4px; }
+.sx-big span { font-size: 16px; font-weight: 600; color: var(--accent, #2a8ee0); margin-left: 8px; }
+.sx-readout { display: grid; gap: 4px; }
+.sx-drops { display: grid; gap: 8px; }
+.sx-seek { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.sx-slide { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sx-slide input { flex: 1; }
+.sx-swatch {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+}
+.ear-pool { margin: 10px 0; }
+
+/* Harmonic sliders */
+.sx-harm { display: grid; gap: 8px; }
+.sx-harm .harm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.harm-row {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) 40px;
+  align-items: center; gap: 8px; font-size: 12px;
+}
+.harm-row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim, #6b7f99); }
+.voice-list { display: grid; gap: 8px; }
+
+/* Step boxes: equal divisions, scale formulas, scale notes */
+.steps.sx-wrap, .sx-formula { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; align-items: center; }
+.sx-wrap .step, .sx-formula .step {
+  min-width: 84px; display: grid; gap: 2px; justify-items: center;
+  padding: 8px 6px; text-align: center; cursor: pointer; font: inherit;
+  border-radius: calc(var(--radius, 16px) * .6);
+  border: 1px solid var(--line2, rgba(20, 60, 100, .25));
+  background: var(--panel-solid, #fff);
+  color: var(--text, #17324d);
+  transition: transform .12s ease;
+}
+.sx-wrap .step:hover { transform: translateY(-2px); }
+.sx-formula .step { min-width: 56px; cursor: default; padding: 6px 8px; }
+.step.h { background: var(--step-dark, var(--display, #0c2a4a)); color: var(--step-dark-text, #eaf6ff); }
+.step.a { outline: 2px solid var(--warn, #f0b429); outline-offset: 1px; }
+.step small { font-size: 11px; opacity: .9; }
+.sx-letters {
+  font-family: var(--font-head, inherit); font-size: 22px; font-weight: 700;
+  letter-spacing: .2em; color: var(--accent, #2a8ee0); margin-left: 6px;
+}
+
+/* Cards for intervals */
+.sx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.sx-card {
+  display: grid; gap: 2px; text-align: left; padding: 10px 12px; cursor: pointer; font: inherit;
+  border-radius: calc(var(--radius, 16px) * .7);
+  border: 1px solid var(--line2, rgba(20, 60, 100, .25));
+  background: var(--panel-solid, #fff); color: var(--text, #17324d);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.sx-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -10px rgba(0, 30, 60, .5); }
+.sx-card span { font-size: 12px; color: var(--accent, #2a8ee0); font-weight: 600; }
+.sx-card small { font-size: 12px; color: var(--text-dim, #6b7f99); font-variant-numeric: tabular-nums; }
+
+/* Canvases share one look across themes */
+canvas.disp, canvas.roll {
+  display: block; width: 100%;
+  border-radius: calc(var(--radius, 16px) * .6);
+  border: 1px solid var(--line2, rgba(20, 60, 100, .25));
+}
+canvas.roll { cursor: crosshair; }
+
+/* Circle of fifths figure */
+.circle-fig svg.cof { width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; }
+svg.cof .ring { fill: none; stroke: var(--line2, rgba(20, 60, 100, .3)); stroke-width: 1.5; }
+svg.cof .ring.faint { stroke: var(--line, rgba(20, 60, 100, .15)); stroke-dasharray: 3 5; }
+svg.cof .spoke { stroke: var(--line, rgba(20, 60, 100, .15)); stroke-width: 1; }
+svg.cof .shape { fill: var(--accent, #2a8ee0); fill-opacity: .14; stroke: var(--accent, #2a8ee0); stroke-width: 2.4; stroke-linejoin: round; }
+svg.cof .vert { fill: var(--accent, #2a8ee0); }
+svg.cof .minor { font-size: 11px; font-weight: 600; fill: var(--text-dim, #6b7f99); }
+svg.cof .node { cursor: pointer; }
+svg.cof .node text { font-size: 14px; font-weight: 700; pointer-events: none; }
+svg.cof .node:focus { outline: none; }
+svg.cof .node:focus circle { stroke-width: 3; }
+svg.cof .node.on circle { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); }
+svg.cof .centre { font-size: 30px; font-weight: 700; fill: var(--text, #17324d); font-family: var(--font-head, inherit); }
+svg.cof .centersub { font-size: 13px; fill: var(--text-dim, #6b7f99); }
+
+/* Tuner dial readout polish */
+.tuner-readout .big { font-family: var(--font-head, inherit); }
+
+/* Polyrhythm and metronome beat cells */
+[data-viz="beats"] { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+[data-viz="beats"] i {
+  font-style: normal; min-width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: calc(var(--radius, 16px) * .6);
+  background: var(--panel-solid, #fff); border: 1px solid var(--line2, rgba(20, 60, 100, .25));
+  color: var(--text, #17324d); font-weight: 700; transition: background .05s linear;
+}
+[data-viz="beats"] i.acc { border-color: var(--warn, #f0b429); }
+[data-viz="beats"] i.on { background: var(--accent, #2a8ee0); color: #fff; box-shadow: 0 0 14px var(--accent, #2a8ee0); }
+
+/* ---------- Home room cards: always dark text on the light card ---------- */
+button.room-card, .room-card { color: var(--text); text-align: left; font-family: var(--font-body); font-size: 15px; }
+.room-card h3 { color: var(--text); }
+.room-card p { color: var(--text-dim); }
+.room-card .room-tags, .room-card small { color: var(--text-dim); }
+
+/* ---------- Charts sit on the theme's own canvas colour ---------- */
+canvas.disp { background: var(--canvas-bg, var(--display)); border: 1px solid var(--panel-edge); }
+
+/* ---------- Ear training: stacked layout, big answer buttons, hideable settings ---------- */
+.ear-body { grid-template-columns: minmax(0, 1fr) 260px; }
+.ear-stage { min-height: 0; }
+.ear-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 12px; }
+.ear-options .opt { min-height: 40px; padding: 6px 10px; font-size: 15px; font-family: var(--font-head); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.opt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.opt-row.single { grid-template-columns: 1fr; }
+.ear-options .opt small { font-size: 12px; font-weight: 400; }
+.ear-options .opt kbd { position: absolute; top: 6px; left: 8px; font-size: 11px; opacity: .6; }
+.ear-options .opt { position: relative; }
+.ear-actions .btn { padding: 10px 16px; font-size: 14px; }
+.ear-actions kbd, .ear-box kbd { font-family: var(--font-mono); font-size: 11px; padding: 0 4px; border-radius: 3px; border: 1px solid var(--panel-edge); background: var(--field); }
+.ear-top .btn { min-width: 96px; padding: 10px 18px; font-size: 15px; }
+.ear-top { align-items: center; }
+.ear-lengthrow { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+.ear-box { margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--panel-edge); padding: 6px 12px; }
+.ear-box > summary { cursor: pointer; font-family: var(--font-head); font-weight: 700; padding: 6px 0; color: var(--text); }
+.ear-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; padding: 8px 0 6px; align-items: center; }
+.ear-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ear-pool { margin: 8px 0 10px; }
+.ear-pool .chip.ext { border-style: dashed; }
+.ear-stats { grid-template-columns: 1fr 1fr; }
+.aero-card { padding: 18px 20px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--accent); box-shadow: var(--panel-shadow); }
+.aero-card .aero-title { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-dim); }
+.aero-card h3 { font-size: 24px; color: var(--text); margin: 4px 0 10px; }
+.aero-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--radius-xs); background: var(--go); border: 1px solid var(--go-edge); color: var(--go-text); }
+.aero-score span { font-family: var(--font-head); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.aero-score b { font-family: var(--font-head); font-size: 56px; line-height: 1; }
+.aero-rows { display: grid; gap: 6px; margin: 12px 0; }
+.aero-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: var(--radius-xs); background: var(--field); border: 1px solid var(--panel-edge); font-size: 14px; }
+.aero-rows span { color: var(--text-dim); }
+.aero-rows b { color: var(--text); font-weight: 600; text-align: right; }
+.aero-foot { font-size: 12px; color: var(--text-dim); margin: 6px 0 12px; }
+
+/* ---------- Circle of fifths readout ---------- */
+.playing-line { font-family: var(--font-head); font-size: 15px; color: var(--accent); margin: 0 0 8px; }
+
+
+/* ---------- Metronome: numbered beat cells, with the swinging strip above them ---------- */
+canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
+.beats { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.mcell { min-height: 64px; aspect-ratio: 1 / 1; border-radius: var(--radius); border: 2px solid var(--panel-edge); color: #ffffff;
+  font-family: var(--font-head); font-size: 30px; font-weight: 700; cursor: pointer; box-shadow: var(--panel-shadow); transition: transform .08s, box-shadow .08s; }
+.mcell.strong { background: var(--step-dark, #3d9b25); border-color: var(--step-dark, #3d9b25); }
+.mcell.weak { background: var(--accent, #2a8ee0); border-color: var(--accent, #2a8ee0); }
+.mcell.off { background: #9aa3ab; border-color: #7d858c; color: #eef1f3; }
+.mcell.on { transform: scale(1.08); box-shadow: 0 0 0 3px var(--warn, #f0b429), var(--panel-shadow); }
+.mcell:active { transform: scale(.95); }
+.hint { font-size: 13px; margin: 4px 0 0; }
+
+/* ---------- Interval cards in pairs ---------- */
+.pair-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.pair-row.single { grid-template-columns: 1fr; }
+.pair-row.single .sx-card { max-width: 50%; }
+
+/* ---------- Pool chips in pairs (intervals and chords) ---------- */
+.ear-pool { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.pair-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pair-chips.single { grid-template-columns: 1fr; }
+.pair-chips .chip { width: 100%; justify-content: center; }
+.ext-toggle { justify-self: start; }
+.ear-options .opt-row { grid-column: 1 / -1; }
+
+/* Answer buttons: big by default, compact only when the pool goes above the octave */
+.ear-options .opt { min-height: 64px; padding: 10px 12px; font-size: 18px; font-family: var(--font-head); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ear-options.compact .opt { min-height: 40px; padding: 6px 10px; font-size: 15px; }
+/* Pool: small wrapping chips, closed by default */
+.ear-pool { display: flex; flex-wrap: wrap; gap: 4px; }
+.ear-pool .chip { min-height: 30px; padding: 4px 8px; font-size: 12px; }
+
+/* Result card: strongest and weakest items */
+.aero-items { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.aero-items h4 { font-family: var(--font-head); font-size: 14px; margin: 0 0 4px; color: var(--text); }
+.aero-items ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.aero-items p { margin: 0; font-size: 13px; }

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="MEH is a free tone lab for musicians: tones, intervals, tuning, rhythm, ear training and MIDI, all in your browser.">
+<title>MEH · Music Megatool</title>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/sections.css">
+<link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/profile.css">
+</head>
+<body data-theme="modern">
+
+<div class="decor" aria-hidden="true">
+  <div class="d aero sun"></div>
+  <div class="d aero cloud c1"></div>
+  <div class="d aero cloud c2"></div>
+  <div class="d aero cloud c3"></div>
+  <div class="d aero hill"></div>
+  <div class="d dark glow"></div>
+  <div class="d dark horizon"></div>
+  <div class="d blossom tree t1" aria-hidden="true">
+    <svg viewBox="0 0 400 420" focusable="false">
+      <path d="M200 420 C190 340 210 300 180 240 C150 180 110 160 70 110 M180 240 C220 200 260 170 330 120 M190 320 C230 290 280 300 340 260 M200 300 C160 280 120 290 60 300 M150 190 C130 150 150 110 120 60" stroke="#8a5a52" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <g fill="#ffb7c9" opacity=".8">
+        <circle cx="70" cy="110" r="46"/><circle cx="130" cy="70" r="38"/><circle cx="330" cy="120" r="50"/>
+        <circle cx="260" cy="150" r="36"/><circle cx="60" cy="300" r="42"/><circle cx="340" cy="260" r="44"/>
+        <circle cx="180" cy="200" r="46"/><circle cx="120" cy="60" r="30"/>
+      </g>
+      <g fill="#ff8fb0" opacity=".75">
+        <circle cx="48" cy="92" r="6"/><circle cx="96" cy="136" r="5"/><circle cx="312" cy="98" r="6"/>
+        <circle cx="356" cy="140" r="5"/><circle cx="40" cy="282" r="5"/><circle cx="86" cy="318" r="6"/>
+        <circle cx="318" cy="246" r="5"/><circle cx="162" cy="222" r="5"/>
+      </g>
+    </svg>
+  </div>
+  <div class="d blossom tree t2" aria-hidden="true">
+    <svg viewBox="0 0 400 420" focusable="false">
+      <path d="M200 420 C190 340 210 300 180 240 C150 180 110 160 70 110 M180 240 C220 200 260 170 330 120 M190 320 C230 290 280 300 340 260 M200 300 C160 280 120 290 60 300 M150 190 C130 150 150 110 120 60" stroke="#8a5a52" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <g fill="#ffb7c9" opacity=".8">
+        <circle cx="70" cy="110" r="46"/><circle cx="130" cy="70" r="38"/><circle cx="330" cy="120" r="50"/>
+        <circle cx="260" cy="150" r="36"/><circle cx="60" cy="300" r="42"/><circle cx="340" cy="260" r="44"/>
+        <circle cx="180" cy="200" r="46"/><circle cx="120" cy="60" r="30"/>
+      </g>
+    </svg>
+  </div>
+  <div class="d forest tree f1" aria-hidden="true">
+    <svg viewBox="0 0 300 400" focusable="false">
+      <rect x="136" y="300" width="28" height="100" fill="#5a3b24"/>
+      <polygon points="150,20 56,170 244,170" fill="#1f4d2c"/>
+      <polygon points="150,90 36,240 264,240" fill="#276238"/>
+      <polygon points="150,160 18,320 282,320" fill="#2f7442"/>
+    </svg>
+  </div>
+  <div class="d forest tree f2" aria-hidden="true">
+    <svg viewBox="0 0 300 400" focusable="false">
+      <rect x="136" y="300" width="28" height="100" fill="#5a3b24"/>
+      <polygon points="150,40 70,180 230,180" fill="#1f4d2c"/>
+      <polygon points="150,110 44,250 256,250" fill="#276238"/>
+      <polygon points="150,180 26,330 274,330" fill="#2f7442"/>
+    </svg>
+  </div>
+  <img class="d synth bgimg" src="img/synth-bg.png" alt="">
+  <div id="bubbles" style="position:absolute;inset:0"></div>
+  <div id="petals"></div>
+</div>
+
+<div class="splash" id="splash" role="dialog" aria-label="Welcome to MEH">
+  <button class="splash-logo" id="splashLogo" type="button" aria-label="Tap to continue">
+    <img class="logo-img" src="img/meh-logo.png" alt="">
+    <span class="splash-name">MEH</span>
+    <span class="brand-sub">Music Megatool</span>
+  </button>
+  <p class="splash-streak" id="splashStreak"></p>
+  <p class="muted splash-hint">Tap the logo to continue</p>
+</div>
+
+<div class="gate" id="gate" role="dialog" aria-label="Choose Tools or Training" hidden>
+  <h2>What do you want to do?</h2>
+  <div class="gate-row">
+    <button class="gate-btn" type="button" data-act="mode" data-mode="tools"><b>Tools</b><span>Sound Lab, Theory, MIDI and Custom Build.</span></button>
+    <button class="gate-btn" type="button" data-act="mode" data-mode="training"><b>Training</b><span>Ear Training and Practice.</span></button>
+  </div>
+  <p class="muted">Profile and Shop are in the bar at the top.</p>
+</div>
+
+<div class="wrap">
+
+  <div class="topunit">
+    <header class="bar">
+      <div class="brand">
+        <img class="logo-img" src="img/meh-logo.png" alt="MEH logo">
+        <div>
+          <h1>MEH</h1>
+          <span class="brand-sub">Music Megatool</span>
+          <span class="roomname" id="roomName">Home</span>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Rooms"></nav>
+      <div class="tools">
+        <button class="btn go" id="enable">Enable sound</button>
+        <button class="btn warn" id="haltAll">Halt all</button>
+        <button class="btn" id="menuBtn" aria-expanded="false" aria-controls="menu">Settings</button>
+      </div>
+      <button class="profile-chip" id="profileBtn" data-room="profile" aria-label="Your profile"></button>
+    </header>
+  </div>
+
+  <main id="view"></main>
+</div>
+
+<div class="sharebox" id="shareBox" hidden>
+  <div class="card">
+    <h3>Share this setup</h3>
+    <p class="muted">Anyone who opens this link gets your room, tones, custom build and sound setting. It never changes their theme, account or profile.</p>
+    <textarea id="shareText" readonly></textarea>
+    <div class="row">
+      <button class="btn go" id="copyShare">Copy link</button>
+      <button class="btn" id="closeShare">Close</button>
+    </div>
+  </div>
+</div>
+
+        <div class="menu" id="menu" hidden>
+          <h3>Settings</h3>
+          <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9"></label>
+          <label class="field">Theme <select class="sel" id="themeSel" aria-label="Theme"></select></label>
+          <label class="field">Default sound <select class="sel" id="masterInstr" aria-label="Default sound"><option value="wave">Wave</option><option value="piano">Piano</option></select></label>
+          <p class="muted hint">Quizzes, scales and tuning use this. A section's own switch still overrides it.</p>
+          <details class="keys">
+            <summary>Keybinds</summary>
+            <div class="keyrow"><span>Halt all sounds</span><button class="btn sm" data-key="halt">Escape</button></div>
+            <div class="keyrow"><span>Play again</span><button class="btn sm" data-key="replay">R</button></div>
+            <p class="muted hint">Click a key, then press the one you want. Esc cancels. Keys are ignored while you type in a box.</p>
+            <div id="keyLists"></div>
+            <button class="btn sm" data-key-reset>Reset keys</button>
+          </details>
+          <a class="btn" href="https://discord.gg/c9HxUCHPkp" target="_blank" rel="noopener">Join the Discord</a>
+          <button class="btn" id="shareBtn">Share this setup</button>
+          <button class="btn danger" id="deleteAll">Delete all</button>
+          <details class="about">
+            <summary>About this site</summary>
+            <p>Come hang out in the <a href="https://discord.gg/c9HxUCHPkp" target="_blank" rel="noopener">MEH Discord</a>.</p>
+            <p>AI was used to help code this idea into a working site, and to draft some of the copy, placeholder badges and themes. A person is replacing those creative drafts over time. I know that slightly contributes to the dystopian hellscape we're rapidly heading towards, but hey, at least you can learn a little about music on the way down!</p>
+            <p>I made this as a middle finger to paywalls that keep people from learning about music. It's free, and it will stay free. We may take voluntary donations later to cover hosting, of course with some sort of cosmetic reward coming with that.</p>
+            <p>Your sound stays in your browser. We aren't selling your data to vampires or anything. Recordings and answers aren't stored on a server, and the feedback form is the only thing that sends data out. Your streak, points and shop unlocks stay on this device only.</p>
+            <p>Check anything important against a teacher or a trusted book before you rely on it for a grade or a performance. It can have mistakes, including in the theory, the maths and the audio.</p>
+          </details>
+          <details class="about">
+            <summary>Privacy</summary>
+            <p><b>On your device only:</b> your streak, points, shop unlocks, profile name, keybinds and settings. They are saved in your browser and never sent to us.</p>
+            <p><b>Sent out:</b> only the feedback form, and only when you press Send. It goes to Web3Forms, which emails it to us. If you add an email, we get that too.</p>
+            <p><b>Your sound:</b> everything is made in your browser. Files you drop in, such as MIDI or wavetables, are read in your browser and not uploaded.</p>
+            <p><b>Hosting:</b> Cloudflare hosts the site. To keep it running, Cloudflare may keep basic request logs, such as IP addresses. We don't use those logs to track you.</p>
+            <p><b>Discord:</b> joining is your choice, and Discord has its own privacy policy.</p>
+            <p>We don't sell data, show ads or track you across sites.</p>
+          </details>
+          <details class="feedback">
+            <summary>Send feedback</summary>
+            <form id="feedbackForm" autocomplete="off">
+              <input type="checkbox" name="botcheck" class="hp" tabindex="-1" aria-hidden="true">
+              <input type="email" name="email" placeholder="Email (optional)" aria-label="Email, optional">
+              <textarea name="message" rows="4" required placeholder="What should we improve?" aria-label="Feedback"></textarea>
+              <button class="btn go" type="submit">Send</button>
+            </form>
+          </details>
+        </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/core.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/theory.js"></script>
+<script src="js/sec-tone.js"></script>
+<script src="js/sec-tuning.js"></script>
+<script src="js/sec-rhythm.js"></script>
+<script src="js/sec-visuals.js"></script>
+<script src="js/sec-tuner.js"></script>
+<script src="js/sec-circle.js"></script>
+<script src="js/sec-ear.js"></script>
+<script src="js/sec-midi.js"></script>
+<script src="js/sec-level.js"></script>
+<script src="js/sec-profile.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
