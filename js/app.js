@@ -4,7 +4,7 @@
   const AT = window.AT;
 
   // Web3Forms access key for the feedback form. Get one free at web3forms.com and paste it here.
-  const WEB3FORMS_KEY = 'YOUR_WEB3FORMS_ACCESS_KEY';
+  const WEB3FORMS_KEY = 'be1bd465-c92f-4bc8-b881-4ae505b33567';
 
   // Themes sit under umbrellas in the picker. Each item is [id, label].
   const THEME_GROUPS = [
