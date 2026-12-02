@@ -42,6 +42,7 @@
   const E = {
     cat: 'intervals', mode: 'quiz', len: 60, count: 25, just: false, melodic: true, arp: false,
     gap: 0.4, next: 0,
+    octaves: new Set([3, 4, 5]),   // perfect pitch: which octaves the notes come from (C4 is octave 4)
     pools: {
       intervals: new Set(BASE_SEMIS),
       chords: new Set(T.CHORDS.map((c) => c.id)),
@@ -133,7 +134,9 @@
     const offs = T.scaleOffsets(sc.steps);
     offs.forEach((o, i) => {
       const last = i === offs.length - 1;
-      vox(AT.hzFromMidi(root + o), t + i * E.gap, isPiano() || last ? 1.0 : E.gap, 0.15);
+      // Just scales use the same ratios as the intervals, measured from the root. Equal scales use semitones.
+      const hz = E.just && INT_BY[o] ? AT.hzFromMidi(root) * INT_BY[o].n / INT_BY[o].d : AT.hzFromMidi(root + o);
+      vox(hz, t + i * E.gap, isPiano() || last ? 1.0 : E.gap, 0.15);
     });
   }
 
@@ -199,9 +202,12 @@
       };
     }
     // Perfect pitch: one sustained note over two octaves, name the pitch class
-    const midi = 57 + Math.floor(Math.random() * 18);
+    const octs = Array.from(E.octaves);
+    const o = octs[Math.floor(Math.random() * octs.length)];
+    const pc = Math.floor(Math.random() * 12);
+    const midi = (o + 1) * 12 + pc;   // scientific octave: C4 = 60, so octave o starts at (o + 1) × 12
     return {
-      answer: midi % 12,
+      answer: pc,
       options: T.SHARP.map((n, i) => ({ id: i, label: n })),
       play: () => AT.voice(GROUP, AT.hzFromMidi(midi), AT.ensureAudio().currentTime + 0.05, 2.0, 0.18)
     };
@@ -289,6 +295,7 @@
     if (E.cat === 'intervals') return E.pools.intervals.size + ' intervals';
     if (E.cat === 'chords') return E.pools.chords.size + ' chords';
     if (E.cat === 'scales') return E.pools.scales.size + ' scales';
+    if (E.cat === 'pitch') return E.octaves.size + ' octaves';
     return 'any octave';
   }
 
@@ -298,24 +305,18 @@
     return tune + ' · ' + play + ' · ' + poolCount();
   }
 
-  // Sonuscore, 0 to 1000 (one decimal place).
-  //   quality  = sum of speed-scaled weights over correct answers (never negative)
-  //   accuracy = correct ÷ total, and its factor is accuracy^1.5
-  //   rate     = quality × factor ÷ run seconds
-  //   sonuscore = 1000 × (1 − e^(−rate ÷ 0.25))
-  // Any correct answer gives a score above zero. A solid player lands around 600, an expert in the high 800s.
-  // Speedrun uses its full length. Streak uses the time it took, but never less than 30 seconds.
-  // Quiz runs have no end, so they show stats and no score.
-  const REF_RATE = 0.25;
+  // Sonuscore, 0 to 1000. Three parts, multiplied together:
+  //   ceiling  = how hard the setup is. Easy setups top out at 400. The hardest reach 1000.
+  //   accuracy = correct ÷ total.
+  //   speed    = how quick your correct answers were, from 35% (slow) to 100% (instant).
+  //   score    = ceiling × accuracy × speed
   function scoreOf(r) {
     const acc = r.total ? r.correct / r.total : 0;
-    const factor = Math.pow(acc, 1.5);
-    const sec = r.mode === 'speed' ? r.len : Math.max(30, (performance.now() - r.startedAt - (r.pausedMs || 0)) / 1000);
-    const rate = (r.points * factor) / sec;
-    return {
-      quality: r.points, acc, factor, rate,
-      score: Math.round(1000 * (1 - Math.exp(-rate / REF_RATE)) * 10) / 10
-    };
+    const right = r.answers.filter((a) => a.ok);
+    const speed = right.length ? right.reduce((sum, a) => sum + a.quality / a.w, 0) / right.length : 0;
+    const meanW = r.answers.length ? r.answers.reduce((sum, a) => sum + a.w, 0) / r.answers.length : 1;
+    const ceiling = Math.min(1000, 400 + (600 * Math.max(0, meanW - 1)) / 0.7);
+    return { quality: r.points, acc, speed, ceiling, meanW, score: Math.round(ceiling * acc * speed * 10) / 10 };
   }
 
   // Letter grade from accuracy for a fixed-length quiz.
@@ -349,9 +350,9 @@
       ['Fastest answer', fastest == null ? '—' : fastest.toFixed(2) + ' s'],
       ['Best streak', String(r.best)],
       ['Difficulty weight', meanW.toFixed(2) + '×'],
-      ['Quality points', (sc ? sc.quality : r.points).toFixed(2)],
-      ['Accuracy factor', sc ? sc.factor.toFixed(3) : '—'],
-      ['Points per second', sc ? sc.rate.toFixed(3) : '—'],
+      ['Ceiling for this setup', sc ? Math.round(sc.ceiling) + ' max' : '—'],
+      ['Accuracy', pct + '%'],
+      ['Speed', sc ? Math.round(sc.speed * 100) + '%' : '—'],
       ['Setup', setupLine()]
     ];
     const items = Object.values(r.items).map((x) => ({ label: x.label, n: x.n, ok: x.ok, acc: x.ok / x.n, avg: x.t / x.n }));
@@ -376,6 +377,7 @@
   function endSession(show) {
     const r = E.run;
     E.card = r && show && r.total > 0 ? buildCard(r) : null;
+    if (E.card && E.card.score != null && AT.addRunXp) AT.addRunXp(E.card.score / 20);
     AT.halt(GROUP);
     AT.refresh();
   }
@@ -410,7 +412,7 @@
       <div class="stat"><b>${avg == null ? '—' : avg.toFixed(2) + ' s'}</b><span>Avg answer</span></div>`;
   }
 
-  const SCORING = 'Scoring: each correct answer earns its difficulty weight, scaled by speed. Quality × accuracy^1.5, per second, sets the score out of 1000. Any correct answer scores above zero.';
+  const SCORING = 'Score = ceiling × accuracy × speed. Harder setups have a higher ceiling, so easy setups top out lower.';
 
   const listHTML = (xs, empty = 'Not enough answers yet') => (xs.length
     ? '<ul>' + xs.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>'
@@ -434,7 +436,7 @@
   }
 
   function poolHTML() {
-    if (E.cat === 'pitch') return '<span class="muted">Each question plays one note in any octave.</span>';
+    if (E.cat === 'pitch') return '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.octaves.has(o) ? ' on' : ''}" data-act="octave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div><p class="muted">Each question plays one note from the octaves you pick.</p>';
     const rows = (list, chip) => list.map((row) => (
       `<div class="pair-chips${row.length === 1 ? ' single' : ''}">${row.map(chip).join('')}</div>`
     )).join('');
@@ -594,7 +596,12 @@
       else if (act === 'just') { E.just = b.dataset.v === '1'; E.queued = null; }
       else if (act === 'gap') E.gap = +b.dataset.v;
       else if (act === 'next') E.next = +b.dataset.v;
-      else if (act === 'pool') {
+      else if (act === 'octave') {
+        const o = +b.dataset.id;
+        if (E.octaves.has(o)) { if (E.octaves.size > 1) E.octaves.delete(o); else AT.toast('Keep at least one octave'); }
+        else E.octaves.add(o);
+        E.queued = null;
+      } else if (act === 'pool') {
         const set = E.pools[E.cat === 'pitch' ? 'intervals' : E.cat];
         const id = E.cat === 'intervals' ? +b.dataset.id : b.dataset.id;
         if (set.has(id)) set.delete(id); else set.add(id);
@@ -705,13 +712,12 @@
         </div>
         <details class="ear-box aero-explain"><summary>How the Sonuscore works</summary>
           <div class="aero-steps">
-            <div class="aero-step"><b>1 · Weight</b><span>Harder questions count for more: ninths and up, stacked intervals, 7th chords and big scales.</span></div>
-            <div class="aero-step"><b>2 · Speed</b><span>A quick correct answer keeps most of its weight.</span></div>
-            <div class="aero-step"><b>3 · Accuracy</b><span>Your share of correct answers, raised to the power 1.5.</span></div>
-            <div class="aero-step"><b>4 · Score</b><span>Points per second, turned into a score out of 1000.</span></div>
+            <div class="aero-step"><b>Ceiling</b><span>Harder setups can reach 1000. Easy ones top out at 400.</span></div>
+            <div class="aero-step"><b>Accuracy</b><span>The share you got right.</span></div>
+            <div class="aero-step"><b>Speed</b><span>Quick correct answers count fully. Slow ones count for less.</span></div>
           </div>
-          <p class="formula">rate = quality × accuracy<sup>1.5</sup> ÷ run seconds<br>score = 1000 × (1 − e<sup>−rate ÷ 0.25</sup>)</p>
-          <p class="muted">Because it's a rate, a 30 second run and a 60 second run compete fairly. Any correct answer scores above zero. Quiz runs have no clock, so they show stats and no score. Streak uses your time, with a 30 second minimum.</p>
+          <p class="formula">score = ceiling × accuracy × speed</p>
+          <p class="muted">Ceiling rises with harder setups: 9ths and up, stacked intervals, 7th chords and big scales. Quiz runs have no clock, so they show stats and no score.</p>
         </details>`;
       bind(el);
       render(el);

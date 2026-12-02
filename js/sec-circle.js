@@ -206,7 +206,7 @@
     const t0 = c.currentTime + 0.03;
     freqs.forEach((f, i) => {
       const t = arp ? t0 + i * 0.28 : t0;
-      AT.voice(GROUP, f, t, arp ? 0.5 : 2.4, 0.15);
+      AT.voice(GROUP, f, t, arp ? 0.5 : 2.4, 0.34);
     });
   }
 

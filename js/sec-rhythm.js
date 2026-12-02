@@ -43,13 +43,19 @@
       <label class="chk"><input type="checkbox" data-role="bFull" ${B.full ? 'checked' : ''}> Full range on both tones (off: tone B stays within ${B_SPAN} Hz of tone A)</label>
       <canvas class="disp" data-viz="beatWave" height="230"></canvas>
       <p class="muted" data-role="bText"></p>
-      <details class="math"><summary>The math</summary>
+      <div class="explain-row"><details class="math"><summary>The math</summary>
         <div class="mathbox">
           <p>Beat rate = |f2 − f1|</p>
           <p>The two tones add up into a loudness that swells and fades at that rate.</p>
           <p>The picture is scaled so both tones fit the width. The ratio between them is exact, so the beat rate is too.</p>
         </div>
-      </details>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
+<p>A polyrhythm plays two rhythms at once, with different numbers of hits, like 3 against 2. The two parts fight for attention, then line up again at the start of each cycle.</p>
+<h4>How fast is each part?</h4>
+<p>Hits per second = the number of hits × speed ÷ the cycle length. Doubling the speed doubles both parts.</p>
+<h4>Try this</h4>
+<ol><li>Set the parts to 3 and 2.</li><li>Count one-two-three in one hand and one-two in the other.</li><li>Listen for the moment both hit together. That is the start of the cycle.</li></ol>
+<p>Past about 20 hits per second, your ear stops hearing separate hits and hears a pitch. That is how rhythm and pitch are really the same thing.</p></div></details></div>`;
   }
 
   function drawBeatWave(cv) {
@@ -240,13 +246,18 @@
           </div>
         </div>
       </div>
-      <details class="math"><summary>The math</summary>
+      <div class="explain-row"><details class="math"><summary>The math</summary>
         <div class="mathbox">
           <p>Hits per second: A = a × speed ÷ cycle, B = b × speed ÷ cycle</p>
           <p>The two rates have the ratio a : b. Doubling the speed doubles both rates.</p>
           <p>Above about 20 hits per second the ear stops hearing separate hits and hears a pitch.</p>
         </div>
-      </details>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
+<p>Two tones that are close in pitch make a pulse when played together. That pulse is called a beat.</p>
+<h4>How fast does it pulse?</h4>
+<p>The beat rate is the difference between the two frequencies. Tones at 440 and 443 Hz beat 3 times a second, because 443 minus 440 is 3.</p>
+<h4>Try this</h4>
+<ol><li>Start with the two tones far apart, then move one slowly toward the other.</li><li>Notice the pulse slow down as they get closer.</li><li>When they match, the pulse disappears. Piano tuners do exactly this by ear.</li></ol></div></details></div>`;
   }
 
   function polyUpdate(root) {

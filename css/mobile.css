@@ -102,3 +102,9 @@
   .ear-top .seg button { flex: 1; }
 }
 @media (max-width: 720px) { .aero-items { grid-template-columns: 1fr; } }
+
+/* Sonuscore card: rows sit two to a line so the card is short enough to screenshot. */
+.aero-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 8px 0; }
+.aero-rows div { padding: 5px 8px; font-size: 12px; min-width: 0; }
+.aero-rows div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aero-rows div:has(> span:only-child), .aero-rows div:last-child { grid-column: 1 / -1; }

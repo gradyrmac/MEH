@@ -39,13 +39,18 @@
       </div>
       <canvas class="disp" data-role="ladder" height="320"></canvas>
       <div class="sx-cards" data-role="cards"></div>
-      <details class="math"><summary>The math</summary>
+      <div class="explain-row"><details class="math"><summary>The math</summary>
         <div class="mathbox">
           <p>Just top note = root × n ÷ d</p>
           <p>Equal top note = root × 2^(semitones ÷ 12)</p>
           <p>Gap in cents = 1200 × log₂(just ÷ equal)</p>
         </div>
-      </details>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
+<p>A keyboard splits each octave into 12 equal steps. That is equal temperature. Every interval is a little bit off from a pure one, so the keyboard is a deal everyone agrees to.</p>
+<h4>Pure intervals</h4>
+<p>Just intonation uses simple fractions. A perfect fifth is 3 to 2, so it sounds locked in. The ladder shows each interval as a row. Each dot is where the pure and equal versions land.</p>
+<h4>Try this</h4>
+<ol><li>Pick the perfect fifth row and play the pure note, then the equal one.</li><li>Listen for the pure one to sit still while the equal one wobbles.</li><li>The gap is in cents. 100 cents is one semitone, so a gap of 2 cents is nearly invisible.</li></ol></div></details></div>`;
   }
 
   function drawLadder(root) {
@@ -187,13 +192,18 @@
         <output data-role="shiftOut">${E.shift}</output>
       </div>
       <div class="steps sx-wrap" data-role="steps"></div>
-      <details class="math"><summary>The math</summary>
+      <div class="explain-row"><details class="math"><summary>The math</summary>
         <div class="mathbox">
           <p>Step k frequency = start × 2^(k ÷ N)</p>
           <p>One step = 1200 ÷ N cents</p>
           <p>"≈" shows the closest just interval and how many cents it is off</p>
         </div>
-      </details>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
+<p>Equal divisions cut the octave into a set number of equal steps. Twelve steps is the piano. Nineteen or thirty-one steps are finer, and some musicians use them to get closer to pure intervals.</p>
+<h4>How big is a step?</h4>
+<p>Divide 1200 cents by the number of steps. Nineteen steps is about 63 cents each, so each step is smaller than a piano semitone.</p>
+<h4>Try this</h4>
+<ol><li>Leave N at 12 and play the whole ladder. These are the notes you already know.</li><li>Change N to 19 and play it again. The steps sound closer together.</li><li>Look for a ≈ mark. It tells you which pure interval a step lands near, and how far off it is.</li></ol></div></details></div>`;
   }
 
   const edoStart = () => E.start * Math.pow(2, E.shift / E.N);
@@ -321,12 +331,17 @@
       <div class="sx-formula" data-role="formula"></div>
       <canvas class="disp" data-role="keys" height="170"></canvas>
       <div class="steps sx-wrap" data-role="notes"></div>
-      <details class="math"><summary>The math</summary>
+      <div class="explain-row"><details class="math"><summary>The math</summary>
         <div class="mathbox">
           <p>W = whole step (2 semitones), H = half step (1), A = augmented second (3)</p>
           <p>Note k = root + the running sum of the steps up to k</p>
         </div>
-      </details>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
+<p>A scale is a set of notes. A mode is the same set of notes, started from a different home note. Every mode has its own feeling.</p>
+<h4>Counting the steps</h4>
+<p>W is a whole step, two semitones. H is a half step, one semitone. A is a bigger jump of three semitones. Major is W W H W W W H. Read the pattern from any note and you get a scale.</p>
+<h4>Try this</h4>
+<ol><li>Play the major mode from C, which uses only the white keys.</li><li>Play Dorian. Same notes as major, but starting on D.</li><li>Notice the home note. That one note is what changes the mood.</li></ol></div></details></div>`;
     root.querySelector('[data-role="mode"]').value = M.mode;
   }
 

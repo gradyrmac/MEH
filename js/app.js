@@ -10,7 +10,7 @@
   const THEME_GROUPS = [
     { name: 'Frutiger', items: [['aero', 'Frutiger Aero'], ['dark', 'Dark Aero'], ['technozen', 'Technozen'], ['xp', 'Windows XP']] },
     { name: 'Modern', items: [['modern', 'Light'], ['moderndark', 'Dark']] },
-    { name: 'More', items: [['blossom', 'Cherry blossom'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'Monochrome']] }
+    { name: 'More', items: [['blossom', 'Cherry Blossom'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'The Void'], ['galaxy', 'Galaxy'], ['royalty', 'Royalty'], ['heat', 'Heat'], ['cloud9', 'Cloud 9'], ['xmas', 'Christmas 2026']] }
   ];
   const THEMES = THEME_GROUPS.reduce((all, g) => all.concat(g.items), []);
 
@@ -36,7 +36,7 @@
     {
       id: 'ear', name: 'Ear Training',
       blurb: 'Quizzes, speedruns and streaks.',
-      sections: ['ear'],
+      sections: ['ear', 'audiate'],
       guide: 'Press Start under the answers, then pick the matching answer. Quiz never ends. Speedrun gives you 60 seconds and shows your average answer time. Streak ends on your first miss. Turn on Keyboard mode in Settings to answer with keys, like a rhythm game. Results come with a copy button, and nothing is saved.'
     },
     {
@@ -53,15 +53,21 @@
     },
     {
       id: 'profile', name: 'Profile',
-      blurb: 'Your stats, badges and friends.',
+      blurb: 'Your level, your card and your name.',
       sections: ['profile'],
-      guide: 'This is a preview. Stats, badges and friends are sample data and nothing is shared yet. Your streak, points and join date are real and stay on this device.'
+      guide: 'Your streak, XP, Brots and level are real and stay on this device. Your public card is built in Social, and it shows here once you publish it. Stats and badges are sample data for now.'
     },
     {
       id: 'shop', name: 'Shop',
-      blurb: 'Spend points on themes.',
+      blurb: 'Spend Brots on themes.',
       sections: ['shop'],
-      guide: 'Points come from your streak and your badges. Buy a theme here, then pick it in Settings. Everything is cosmetic.'
+      guide: 'Brots come from the XP you earn. Buy a theme here, then pick it under Use this theme or in Settings. Everything is cosmetic. Check your level and the rewards for each level under More on your profile.'
+    },
+    {
+      id: 'social', name: 'Social',
+      blurb: 'Friends, 1v1 and guilds.',
+      sections: ['publicprofile', 'friends', 'guilds'],
+      guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, length and sound. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
     }
   ];
 
@@ -69,15 +75,19 @@
   const APP = { room: 'home', theme: 'modern', custom: DEFAULT_CUSTOM.slice(), master: 'wave', mode: null };
 
   // Two halves of the site. Tools and Training each show only their own rooms, so the page is less crowded.
-  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both' };
+  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both' };
   const MODE_NAME = { tools: 'Tools', training: 'Training' };
   const roomMode = (id) => MODE_OF[id] || 'both';
-  const modeRooms = () => ROOMS.filter((r) => !APP.mode || roomMode(r.id) === 'both' || roomMode(r.id) === APP.mode);
+  // Profile, Shop and Social are not in the house tiles: they have their own buttons at the top right.
+  const modeRooms = () => ROOMS.filter((r) => roomMode(r.id) !== 'both' && (!APP.mode || roomMode(r.id) === APP.mode));
+  const ICON = { sound: 'ico-sound', theory: 'ico-theory', midi: 'ico-midi', custom: 'ico-custom', practice: 'ico-practice', ear: 'ico-training' };
 
   const $ = (id) => document.getElementById(id);
   const roomById = (id) => ROOMS.find((r) => r.id === id);
 
   /* ---------- theme ---------- */
+  // Some themes show another MEH face in the top left, so the logo matches the colours.
+  const LOGO_BY_THEME = { heat: 'emote-mad.png', mono: 'emote-desaturated.png', aero: 'emote-happy.png', dark: 'emote-happy.png', forest: 'emote-happy.png', xmas: 'emote-happy.png' };
   function setTheme(t) {
     if (!THEMES.some(([id]) => id === t)) t = 'modern';
     if (AT.isUnlocked && !AT.isUnlocked(t)) {
@@ -88,11 +98,14 @@
     }
     APP.theme = t;
     document.body.setAttribute('data-theme', t);
+    const bl = $('brandLogo');
+    if (bl) bl.src = 'img/' + (LOGO_BY_THEME[t] || 'meh-logo.png');
     const sel = $('themeSel');
     if (sel && sel.value !== t) sel.value = t;
     const bubbles = $('bubbles');
     if (bubbles) bubbles.style.display = t === 'aero' ? '' : 'none';
     if (t === 'blossom') makePetals();
+    if (t === 'xmas') makeSnow();
     AT.readPalette();
     AT.refresh();
   }
@@ -139,27 +152,36 @@
     box.innerHTML = html;
   }
 
+  // Falling snow for the Christmas theme. Each flake gets its own size, speed and drift. Built once, then left to fall.
+  function makeSnow() {
+    const box = $('snow');
+    if (!box || box.childElementCount) return;
+    let html = '';
+    for (let i = 0; i < 70; i++) {
+      const size = 2 + Math.round(Math.random() * 4);
+      const left = Math.round(Math.random() * 100);
+      const dur = (6 + Math.random() * 12).toFixed(1);
+      const delay = (-Math.random() * 18).toFixed(1);
+      const sway = Math.round(Math.random() * 60 - 30);
+      html += `<span class="flake" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;--sway:${sway}px"></span>`;
+    }
+    box.innerHTML = html;
+  }
+
   /* ---------- navigation ---------- */
   function renderTabs() {
     const tabs = $('tabs');
     const items = [{ id: 'home', name: 'Home' }].concat(modeRooms().map((r) => ({ id: r.id, name: r.name })));
-    const switcher = APP.mode ? `<button class="tab switch" data-act="gate">Switch to ${MODE_NAME[APP.mode === 'tools' ? 'training' : 'tools']}</button>` : '';
-    tabs.innerHTML = switcher + items.map((it) => (
+    tabs.innerHTML = items.map((it) => (
       `<button class="tab${it.id === APP.room ? ' on' : ''}" data-room="${it.id}">${it.name}</button>`
     )).join('');
   }
 
   function renderHome(view) {
-    const cards = modeRooms().map((r) => {
-      return `<button class="room-card" data-room="${r.id}">
-        <b>${r.name}</b><span>${r.blurb}</span></button>`;
-    }).join('');
-    view.innerHTML = `
-      <section class="home-hero">
-        <h2>Choose a room</h2>
-        <p>${APP.mode === 'training' ? 'Start with <b>Ear Training</b>.' : 'New here? Start with <b>Sound Lab</b>.'}</p>
-      </section>
-      <section class="room-cards">${cards}</section>`;
+    const tiles = modeRooms().map((r) => (
+      `<button class="room-tile" data-room="${r.id}" aria-label="${r.name}"><span class="ico ${ICON[r.id] || 'ico-sound'}" aria-hidden="true"></span><b>${r.name}</b></button>`
+    )).join('');
+    view.innerHTML = `<section class="room-tiles">${tiles}</section>`;
   }
 
   function pickerHTML() {
@@ -180,16 +202,18 @@
     } else {
       const room = roomById(id);
       if (!room) { renderRoom('home'); return; }
-      const head = document.createElement('section');
-      head.className = 'room-head';
-      head.innerHTML = `
-        <div>
-          <h2 class="room-title">${room.name}</h2>
-          <p class="muted">${room.blurb}</p>
-        </div>
-        ${id === 'custom' ? pickerHTML() : ''}
-        <details class="howto"><summary>Info</summary><p>${room.guide}</p></details>`;
-      view.appendChild(head);
+      // Only Custom Build needs a header, for its window picker. Other rooms start straight away.
+      if (id === 'custom') {
+        const head = document.createElement('section');
+        head.className = 'room-head';
+        head.innerHTML = `<div><h2 class="room-title">${room.name}</h2><p class="muted">${room.blurb}</p></div>${pickerHTML()}`;
+        view.appendChild(head);
+      }
+      // The info bar sits at the top of every room, under the title.
+      const info = document.createElement('details');
+      info.className = 'howto';
+      info.innerHTML = `<summary>Info</summary><p>${room.guide}</p>`;
+      view.appendChild(info);
       const grid = document.createElement('div');
       grid.className = 'room-grid';
       view.appendChild(grid);
@@ -258,7 +282,7 @@
     }
     const room = roomById(o.room) ? o.room : 'sound';
     if (!APP.mode) APP.mode = roomMode(room) === 'both' ? 'tools' : roomMode(room);
-    $('gate').hidden = true;
+    hideGate();
     renderRoom(room);
   }
 
@@ -325,35 +349,71 @@
     return s.count;
   }
 
-  // Splash: the logo, the streak, and a tap that fades into the home screen.
+  // Splash: the streak line. Tapping the logo lifts it, and the picker opens.
   function showSplash() {
     const el = $('splash');
     if (!el) return;
     const n = bumpStreak();
+    if (AT.creditDay) AT.creditDay();
     const line = $('splashStreak');
-    if (line) line.textContent = n === 1 ? 'Day 1. Start your streak today.' : n + ' days in a row.';
+    if (line) line.innerHTML = `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${n}</b></span>`;
     const logo = $('splashLogo');
     if (logo) logo.addEventListener('click', () => {
-      el.classList.add('out');
-      setTimeout(() => { el.hidden = true; if (!APP.mode) showGate(); }, 650);
+      const from = logo.querySelector('img').getBoundingClientRect();
+      el.hidden = true;
+      openGate(from);
       logo.blur();
     }, { once: true });
   }
 
-  // Tools or Training. Shown after the splash, and from the Switch button.
-  function showGate() { const g = $('gate'); if (g) g.hidden = false; }
-  function setMode(m) {
-    APP.mode = m === 'training' ? 'training' : 'tools';
-    $('gate').hidden = true;
-    renderRoom('home');
+  // A copy of the logo that glides from one spot to another, so it looks like it slides into place.
+  function flyLogo(from, to, dur) {
+    const img = document.createElement('img');
+    img.src = 'img/meh-logo.png';
+    img.alt = '';
+    img.className = 'fly-logo';
+    document.body.appendChild(img);
+    const box = (r) => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const anim = img.animate([box(from), box(to)], { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    anim.onfinish = () => img.remove();
+    return anim;
   }
 
-  function setMaster(v) {
-    APP.master = v === 'piano' ? 'piano' : 'wave';
-    AT.defInstr = APP.master;
-    AT.instr = {};
-    $('masterInstr').value = APP.master;
-    AT.refresh();
+  // The picker: the logo lifts to the top, then Tools and Training rise up and Shop and Profile slide in from the sides.
+  function openGate(from) {
+    const gate = $('gate');
+    const gl = $('gateLogo');
+    if (!gate || !gl) return;
+    gate.classList.remove('leaving');
+    gate.hidden = false;
+    gate.classList.add('show');
+    gl.classList.add('hold');
+    const to = gl.getBoundingClientRect();
+    if (from && from.width) flyLogo(from, to, 720);
+    setTimeout(() => gl.classList.remove('hold'), 720);
+  }
+  function showGate() { openGate($('brandLogo').getBoundingClientRect()); }
+  function hideGate() {
+    const gate = $('gate');
+    if (!gate) return;
+    gate.hidden = true;
+    gate.classList.remove('show', 'leaving');
+  }
+
+  // Any choice moves the logo to the top left, where it normally sits, and fades the picker out.
+  function chooseGate(pick) {
+    if (pick === 'tools' || pick === 'training') APP.mode = pick;
+    else if (!APP.mode) APP.mode = 'tools';
+    renderRoom(pick === 'shop' || pick === 'profile' || pick === 'social' ? pick : 'home');
+    const gate = $('gate');
+    const brand = $('brandLogo');
+    const from = $('gateLogo').getBoundingClientRect();
+    const to = brand.getBoundingClientRect();
+    // The header logo stays hidden while the copy flies to it, so there is only one face on screen.
+    brand.classList.add('fly-hide');
+    gate.classList.add('leaving');
+    flyLogo(from, to, 650);
+    setTimeout(() => { hideGate(); brand.classList.remove('fly-hide'); }, 650);
   }
 
   // Web3Forms takes the form as a POST. The honeypot checkbox stays hidden, so real people never tick it.
@@ -389,14 +449,16 @@
       const from = d.offsetHeight;
       if (!closing) d.open = true;
       const to = closing ? sum.offsetHeight : d.offsetHeight;
-      d.style.overflow = 'hidden';
+      // overflow: clip with a margin keeps the box shadow whole while the panel slides.
+      d.style.overflow = 'clip';
+      d.style.overflowClipMargin = '18px';
       const anim = d.animate(
         [{ height: from + 'px', opacity: closing ? 1 : 0.4 }, { height: to + 'px', opacity: closing ? 0.4 : 1 }],
         { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }
       );
       d._anim = anim;
-      anim.onfinish = () => { if (closing) d.open = false; d.style.overflow = ''; d._anim = null; };
-      anim.oncancel = () => { d.style.overflow = ''; };
+      anim.onfinish = () => { if (closing) d.open = false; d.style.overflow = ''; d.style.overflowClipMargin = ''; d._anim = null; };
+      anim.oncancel = () => { d.style.overflow = ''; d.style.overflowClipMargin = ''; };
     });
   }
 
@@ -486,8 +548,8 @@
       const a = act.dataset.act;
       if (a === 'pick') togglePick(act.dataset.id);
       else if (a === 'enable') enableSound(act);
-      else if (a === 'mode') setMode(act.dataset.mode);
       else if (a === 'gate') showGate();
+      else if (a === 'gatePick') chooseGate(act.dataset.pick);
     });
 
     $('menu').addEventListener('click', (e) => {
@@ -495,12 +557,23 @@
       if (kb) { listening = kb.dataset.key; renderKeys(); return; }
       if (e.target.closest('[data-key-reset]')) { keys = Object.assign({}, KEY_DEFAULTS); saveKeys(); listening = null; renderKeys(); }
     });
+    const fc = $('filterChk');
+    if (fc) { fc.checked = AT.filterOn(); fc.addEventListener('change', (e) => AT.setFilter(e.target.checked)); }
     const lists = $('keyLists');
     if (lists) lists.innerHTML = keyListsHTML();
+    const kb = $('keysBtn');
+    if (kb) kb.addEventListener('click', () => {
+      const panel = $('keysPanel');
+      const open = panel.hidden;
+      panel.hidden = !open;
+      kb.setAttribute('aria-expanded', String(open));
+    });
     renderKeys();
     AT.renderChip();
 
-    $('enable').addEventListener('click', () => enableSound($('enable')));
+    $('enable').addEventListener('click', () => enableSound());
+    $('brandLogo').addEventListener('click', () => showGate());
+    $('brandLogo').addEventListener('keydown', (e) => { if (e.key === 'Enter') showGate(); });
     $('haltAll').addEventListener('click', haltAll);
     $('deleteAll').addEventListener('click', deleteAll);
     $('shareBtn').addEventListener('click', openShare);
@@ -521,6 +594,18 @@
     AT.paintRange(vol);
     vol.addEventListener('input', () => AT.setVolume(+vol.value));
     $('themeSel').addEventListener('change', (e) => setTheme(e.target.value));
+    // The theme font can be switched off. The plain system font shows instead.
+    const fontChk = $('fontChk');
+    if (fontChk) {
+      let fontOn = true;
+      try { fontOn = localStorage.getItem('meh.font') !== '0'; } catch (e) { /* storage blocked: font on */ }
+      fontChk.checked = fontOn;
+      document.body.classList.toggle('plain-font', !fontOn);
+      fontChk.addEventListener('change', () => {
+        document.body.classList.toggle('plain-font', !fontChk.checked);
+        try { localStorage.setItem('meh.font', fontChk.checked ? '1' : '0'); } catch (e) { /* not saved */ }
+      });
+    }
     $('masterInstr').addEventListener('change', (e) => setMaster(e.target.value));
     AT.preload && AT.preload();
 
@@ -531,15 +616,23 @@
     });
   }
 
-  function enableSound(btn) {
-    AT.ensureAudio();
-    AT.preload && AT.preload();   // fetch the piano now, so the first note is never late
-    const el = btn || $('enable');
-    if (el) el.textContent = 'Sound on';
+  // One button turns sound on, and the same button turns it off again.
+  let soundOn = false;
+  function setSound(on) {
+    if (on) {
+      AT.ensureAudio();
+      if (AT.ctx && AT.ctx.state === 'suspended') AT.ctx.resume();
+      AT.preload && AT.preload();   // fetch the piano now, so the first note is never late
+    } else {
+      AT.haltAll();
+      if (AT.ctx && AT.ctx.state === 'running') AT.ctx.suspend();
+    }
+    soundOn = on;
     const top = $('enable');
-    if (top) top.textContent = 'Sound on';
-    AT.toast('Sound is on');
+    if (top) top.textContent = on ? 'Disable sound' : 'Enable sound';
+    AT.toast(on ? 'Sound is on' : 'Sound is off');
   }
+  function enableSound() { setSound(!soundOn); }
 
   /* ---------- boot ---------- */
   function boot() {

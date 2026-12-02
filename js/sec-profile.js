@@ -1,5 +1,5 @@
-/* Sections: Profile and Shop. A preview. Competitive stats, badges and friends are sample data, and nothing is sent anywhere.
-   The streak, join date, points and shop purchases are real, and kept on this device only. */
+/* Sections: Profile, Shop, and the Social rooms (Public profile, Friends, Guilds). Friends, challenges and guilds are a preview until accounts exist.
+   XP, Brots, streak, unlocks, the profile name and your published card are real, and kept on this device only. */
 (function () {
   'use strict';
   const AT = window.AT;
@@ -10,21 +10,41 @@
   const JOIN_KEY = 'meh.joined';
   const UNLOCK_KEY = 'meh.unlocks';
   const STREAK_KEY = 'tonewright.streak';
-  const OG_BEFORE = '2027-01-01';   // placeholder cutoff for the OG badge
+  const XP_KEY = 'meh.xp';          // { xp, day }: XP from streak days, credited once per day
+  const RUN_KEY = 'meh.runxp';      // XP from finished ear runs (score ÷ 20)
+  const FILTER_KEY = 'meh.filter';  // '0' turns the profanity filter off
+  const OG_BEFORE = '2027-01-01';
   const USER_RE = /^[a-z0-9_]{3,20}$/;
   const DEFAULT_PIC = 'img/meh-mono.png';   // the desaturated MEH logo, used until someone uploads a picture
+  const THEME_LEVEL = 5;   // profile themes unlock at this level
+  const MIDI_LEVEL = 10;   // the profile MIDI slot unlocks at this level
+  const GUILD_LEVEL = 25;  // making or joining a guild
+  const MAX_LEVEL = 100;
+  const MIDI_MAX_BYTES = 300000;   // profile MIDI files are kept small so they fit on this device
+  // PREVIEW ONLY: everything unlocked, max level, every badge, and a sample friend. Set to false before launch.
+  const PREVIEW_MAX = true;
+  // PREVIEW ONLY: extra Brots so every theme can be tried. Set this to 0 before launch.
+  const PREVIEW_BROTS = 10000;
 
   // Sample numbers for the preview. Nothing here reads a real account yet.
   const SAMPLE = { wins: 14, losses: 9, bestScore: 812.4, speedruns: 23, quizzes: 6, answers: 1240, accuracy: 84, misses: 3, cleanRuns: 1 };
+
+  // A sample friend for testing the friend list, challenges and friend cards.
+  const GRADY = {
+    name: 'Grady MacNaughton', user: 'gradymacnaughton', online: true, pending: false, level: 100, pfp: 'img/grady.jpg',
+    card: { stats: ['wins', 'accuracy', 'streak'], badges: ['og', 'pitch', 'week'], ring: 'reef', theme: 'xp', discord: true, midi: null }
+  };
 
   const P = {
     display: 'Your name',
     username: 'yourname',
     userSet: false,               // once a username is set, it can only change every 2 weeks
     userChanged: 0,
-    theme: '',                    // '' = use the theme you have on
-    shareTheme: false,
     friends: [],
+    discordLinked: false,         // set once the Discord link exists (accounts are not built yet)
+    schoolVerified: false,        // set once a school email is verified (accounts are not built yet)
+    pub: null,                    // the published card, see normalizePub()
+    published: false,             // true once you have pressed Publish at least once
     avatarUrl: ''                 // this session only, never saved
   };
 
@@ -33,18 +53,32 @@
     // Drop the old sample friends from devices that saved them before.
     const SAMPLE_USERS = ['sinewave', 'hertzbreaker', 'overtonefan'];
     P.friends = (P.friends || []).filter((f) => !SAMPLE_USERS.includes(f.user));
+    if (PREVIEW_MAX && !P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
   }
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
         display: P.display, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
-        theme: P.theme, shareTheme: P.shareTheme, friends: P.friends
+        friends: P.friends, discordLinked: P.discordLinked, schoolVerified: P.schoolVerified,
+        pub: P.pub, published: P.published
       }));
-    } catch (e) { /* not saved */ }
+      return true;
+    } catch (e) { return false; }
   }
   load();
 
+  /* ---------- profanity filter (on by default, can be turned off in Settings) ---------- */
+  const BAD = ['fuck', 'shit', 'bitch', 'asshole', 'bastard', 'cunt', 'dick', 'faggot', 'nigger', 'nigga', 'retard'];
+  const BAD_RE = new RegExp('\\b(' + BAD.join('|') + ')\\b', 'gi');
+  const filterOn = () => { try { return localStorage.getItem(FILTER_KEY) !== '0'; } catch (e) { return true; } };
+  AT.filterOn = filterOn;
+  AT.setFilter = (on) => { try { localStorage.setItem(FILTER_KEY, on ? '1' : '0'); } catch (e) { /* not saved */ } };
+  // Profanity filter is on by default. Once, after this update, it is switched back on for everyone.
+  try { if (localStorage.getItem('meh.filterV') !== '2') { localStorage.setItem(FILTER_KEY, '1'); localStorage.setItem('meh.filterV', '2'); } } catch (e) { /* not saved */ }
+  AT.cleanText = (text) => (filterOn() ? String(text).replace(BAD_RE, (m) => '*'.repeat(m.length)) : String(text));
+
   const dayStr = (d) => d.toISOString().slice(0, 10);
+  const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   function joined() {
     try {
       let d = localStorage.getItem(JOIN_KEY);
@@ -52,39 +86,96 @@
       return d;
     } catch (e) { return dayStr(new Date()); }
   }
+  // Accounts made before 2027 get the OG badge, the reef ring and the Christmas theme.
+  const isOG = () => joined() < OG_BEFORE;
   function streak() {
     try { return (JSON.parse(localStorage.getItem(STREAK_KEY)) || {}).count || 0; } catch (e) { return 0; }
   }
   const accepted = () => P.friends.filter((f) => !f.pending);
   const monthYear = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const currentTheme = () => document.body.getAttribute('data-theme') || 'modern';
+
+  /* ---------- XP: streak days, badges and ear runs ---------- */
+  // Each day you open the site earns 10 XP, plus 1 more for every full week of streak, capped at 20 a day.
+  const dailyXp = (s) => (s < 1 ? 10 : Math.min(20, 10 + Math.floor((s - 1) / 7)));
+  function ledger() {
+    try { return Object.assign({ xp: 0, day: '' }, JSON.parse(localStorage.getItem(XP_KEY))); } catch (e) { return { xp: 0, day: '' }; }
+  }
+  function saveLedger(l) { try { localStorage.setItem(XP_KEY, JSON.stringify(l)); } catch (e) { /* not saved */ } }
+  // Called once when the site opens, after the streak is counted. Credits today's XP a single time.
+  function creditDay() {
+    const l = ledger();
+    const today = localDay();
+    if (l.day === today) return;
+    l.xp += dailyXp(streak());
+    l.day = today;
+    saveLedger(l);
+    renderChip();
+  }
+  AT.creditDay = creditDay;
+  function runXp() { try { return Number(localStorage.getItem(RUN_KEY)) || 0; } catch (e) { return 0; } }
+  // Every finished scored ear run adds its Sonuscore ÷ 20.
+  AT.addRunXp = (x) => {
+    const v = runXp() + Math.max(0, x);
+    try { localStorage.setItem(RUN_KEY, String(v)); } catch (e) { /* not saved */ }
+    renderChip();
+  };
 
   // Badges are placeholders. Names and wording are drafts for the real creative pass later.
+  const BADGE_XP = 50;
   const BADGES = [
-    { id: 'brovertone', name: 'Brovertone', desc: 'Add 5 friends.', ok: () => accepted().length >= 5 },
-    { id: 'og', name: 'OG', desc: 'Joined before ' + OG_BEFORE + '.', ok: () => joined() < OG_BEFORE },
-    { id: 'week', name: 'Week Warrior', desc: 'Open the site 7 days in a row.', ok: () => streak() >= 7 },
-    { id: 'hundred', name: 'Hundred Club', desc: 'Open the site 100 days in a row.', ok: () => streak() >= 100 },
-    { id: 'magnet', name: 'Friend Magnet', desc: 'Add 10 friends.', ok: () => accepted().length >= 10 },
-    { id: 'hertz', name: 'Whoops', desc: 'Miss at least one question.', ok: () => SAMPLE.misses >= 1 },
-    { id: 'pitch', name: 'Pitch Perfect', desc: 'Keep 90% accuracy over a quiz.', ok: () => SAMPLE.accuracy >= 90 },
-    { id: 'sound', name: 'Mic Check', desc: 'Finish your first run.', ok: () => SAMPLE.cleanRuns >= 1 }
+    { id: 'brovertone', name: 'Brovertone', desc: 'Add 5 friends', ok: () => accepted().length >= 5 },
+    { id: 'og', name: 'OG', desc: 'Joined before 2027', ok: () => isOG() },
+    { id: 'week', name: 'Week Warrior', desc: '7-day streak', ok: () => streak() >= 7 },
+    { id: 'hundred', name: 'Hundred Club', desc: '100-day streak', ok: () => streak() >= 100 },
+    { id: 'magnet', name: 'L’aimant', desc: '10 friends', ok: () => accepted().length >= 10 },
+    { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => SAMPLE.misses >= 1 },
+    { id: 'pitch', name: 'Pitch Perfect', desc: '100% on a quiz', ok: () => SAMPLE.accuracy >= 100 },
+    { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => SAMPLE.cleanRuns >= 1 },
+    { id: 'discord', name: 'Discord linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
+    { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified }
+  ];
+  const badgeById = (id) => BADGES.find((b) => b.id === id);
+  const hasBadge = (b) => PREVIEW_MAX || b.ok();
+
+  /* ---------- Brots, levels and the shop ---------- */
+  // Brots are the shop currency. You earn one for every XP you earn, and spending them never lowers your XP.
+  const FREE_THEMES = ['modern', 'moderndark'];
+  // The Frutiger themes come with one pack, which only a verified school email can unlock. No Brots.
+  const FRUTIGER = ['aero', 'dark', 'technozen', 'xp'];
+  const FRUT_NAMES = { aero: 'Frutiger Aero', dark: 'Dark Aero', technozen: 'Technozen', xp: 'Windows XP' };
+  // Fixed colours for the pack chips, so each one shows its own theme whatever is equipped.
+  const FRUT_LOOK = {
+    aero: 'linear-gradient(#bfe6ff, #4ea6f0 55%, #58b93b)',
+    dark: 'linear-gradient(#0c3a1e, #03100a)',
+    technozen: 'linear-gradient(#0a1418, #0f6b5a)',
+    xp: 'linear-gradient(#3c8a1f, #1f5fc2)'
+  };
+  const SHOP = [
+    { id: 'frutiger', name: 'Frutiger pack', price: 0, pack: true, needs: 'Link school email', blurb: 'Four Frutiger themes. A verified school email unlocks the pack and gives 1000 Brots.' },
+    { id: 'galaxy', name: 'Galaxy', price: 3000, blurb: 'Deep space, stars and violet light.' },
+    { id: 'royalty', name: 'Royalty', price: 2000, blurb: 'Gold on deep purple.' },
+    { id: 'heat', name: 'Heat', price: 1500, blurb: 'Fire colours, orange to red.' },
+    { id: 'cloud9', name: 'Cloud 9', price: 1200, blurb: 'Just you, in the sky.' },
+    { id: 'blossom', name: 'Cherry Blossom', price: 1000, blurb: 'Soft pink petals that fall.' },
+    { id: 'sunflower', name: 'Sunflower', price: 1000, blurb: 'Warm yellow, brown and sunflowers.' },
+    { id: 'mono', name: 'The Void', price: 800, blurb: 'Black and white, inverted.' },
+    { id: 'synth', name: 'Synthwave', price: 1500, blurb: 'Neon grid and a pink sun.' },
+    { id: 'forest', name: 'Forest', price: 1500, blurb: 'Pines, moss and a serif heading.' },
+    { id: 'xmas', name: 'Christmas 2026', price: 0, og: true, needs: 'Joined before 2027', blurb: 'A winter theme for early accounts, like an OG token.' }
   ];
 
-  /* ---------- points, levels and the shop ---------- */
-  // Themes that are always free. Everything else needs buying in the Shop.
-  const FREE_THEMES = ['aero', 'dark', 'modern', 'moderndark', 'technozen', 'xp'];
-  const SHOP = [
-    { id: 'blossom', name: 'Cherry blossom', price: 100, blurb: 'Soft pink petals that fall.' },
-    { id: 'sunflower', name: 'Sunflower', price: 150, blurb: 'Warm yellow and brown.' },
-    { id: 'mono', name: 'Monochrome', price: 120, blurb: 'Black, white and sharp edges.' },
-    { id: 'synth', name: 'Synthwave', price: 200, blurb: 'Neon grid and a pink sun.' },
-    { id: 'forest', name: 'Forest', price: 200, blurb: 'Pines, moss and a serif heading.' }
-  ];
-  const PERKS = [
-    { lvl: 2, text: 'A level badge on your profile' },
-    { lvl: 3, text: 'A custom song on your profile (coming soon)' },
-    { lvl: 5, text: 'Extra profile frames (coming soon)' }
-  ];
+  // Level track: what each level gives. Nothing here is bought, it is all earned by XP.
+  const TRACK_REWARDS = {
+    1: 'Where it starts',
+    2: 'Level badge on your profile',
+    3: 'A custom song on your profile (coming soon)',
+    5: 'Pick any theme you own for your profile card',
+    8: 'Extra profile frames (coming soon)',
+    10: 'Profile MIDI: a song that plays on your card',
+    15: 'More Shop themes first (coming soon)',
+    20: 'Extra badge slot (coming soon)'
+  };
 
   function unlocks() {
     try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)) || []; } catch (e) { return []; }
@@ -92,101 +183,241 @@
   function setUnlocks(list) {
     try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(list)); } catch (e) { /* not saved */ }
   }
-  // Points: 10 for each day of streak, 25 for each badge you have.
-  const earned = () => streak() * 10 + BADGES.filter((b) => b.ok()).length * 25;
-  const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + i.price, 0);
-  const balance = () => earned() - spent();
-  // XP only goes up and sets your level. Coins are what the Shop spends, and spending never lowers your XP.
-  const level = () => Math.floor(earned() / 100) + 1;
-  const xpInLevel = () => earned() % 100;
+  // Total XP: streak XP, badge XP and ear-run XP. Spending Brots never changes it.
+  const realEarned = () => Math.floor(ledger().xp + runXp() + BADGES.filter(hasBadge).length * BADGE_XP);
+  const earned = () => (PREVIEW_MAX ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
+  const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
+  const balance = () => earned() + PREVIEW_BROTS - spent();
+  const level = () => Math.min(MAX_LEVEL, Math.floor(earned() / 100) + 1);
+  const xpInLevel = () => (level() >= MAX_LEVEL ? 100 : earned() % 100);
 
   // The theme picker in app.js asks this before it switches.
-  AT.isUnlocked = (id) => FREE_THEMES.includes(id) || unlocks().includes(id);
+  AT.isUnlocked = (id) => PREVIEW_MAX
+    || FREE_THEMES.includes(id)
+    || unlocks().includes(id)
+    || (FRUTIGER.includes(id) && unlocks().includes('frutiger'))
+    || (id === 'xmas' && isOG());
 
-  /* ---------- header chip: your picture, streak and name ---------- */
+  // The Brot symbol: a B with a line through it, inside a circle.
+  const brotIcon = (cls = 'brot-ico') => `<span class="${cls} ico-brots" role="img" aria-label="Brots"></span>`;
+  // Social links. Logos are round. Used under the account box and in About us.
+  const SOCIAL = [
+    { href: 'https://discord.gg/c9HxUCHPkp', img: 'img/discord.png', label: 'Discord' },
+    { href: 'https://instagram.com/myearhertz', img: 'img/icon-instagram.png', label: 'Instagram' },
+    { href: 'https://www.tiktok.com/@myearhertz', img: 'img/icon-tiktok.png', label: 'TikTok' }
+  ];
+  const socialRowHTML = () => `<div class="social-row">${SOCIAL.map((s) => `<a class="social-link" href="${s.href}" target="_blank" rel="noopener" aria-label="${s.label}, @myearhertz"><img src="${s.img}" alt=""><span>${s.label}</span></a>`).join('')}</div>`;
+  AT.brotIcon = brotIcon;
+
+  /* ---------- header chip: your picture and name ---------- */
   function renderChip() {
     const b = document.getElementById('profileBtn');
     if (!b) return;
-    const av = `<img src="${P.avatarUrl || DEFAULT_PIC}" alt="">`;
-    b.innerHTML = `<span class="chip-av">${av}</span><span class="chip-fire" title="Day streak">🔥 ${streak()}</span><span class="chip-name">${esc(P.display)}</span>`;
+    b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span><span class="chip-name">${esc(P.display)}</span>`;
   }
   AT.renderChip = renderChip;
 
-  /* ---------- the Profile section ---------- */
+  /* ---------- stats, rings, MIDI and the public card ---------- */
+  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Speedruns'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
+
   function statsList() {
     const ratio = SAMPLE.losses ? (SAMPLE.wins / SAMPLE.losses).toFixed(2) : SAMPLE.wins.toFixed(2);
-    return [
-      { v: SAMPLE.wins + ' / ' + SAMPLE.losses, l: 'Competitive wins / losses' },
-      { v: ratio, l: 'Win to loss ratio', big: true },
-      { v: SAMPLE.bestScore.toFixed(1), l: 'Best Sonuscore' },
-      { v: SAMPLE.speedruns, l: 'Speedruns' },
-      { v: SAMPLE.quizzes, l: 'Quizzes' },
-      { v: SAMPLE.answers.toLocaleString(), l: 'Answers given' },
-      { v: SAMPLE.accuracy + '%', l: 'Accuracy' },
-      { v: streak(), l: 'Day streak (real)' }
-    ];
+    return {
+      wins: SAMPLE.wins + ' / ' + SAMPLE.losses,
+      ratio,
+      best: SAMPLE.bestScore.toFixed(1),
+      speed: SAMPLE.speedruns,
+      quizzes: SAMPLE.quizzes,
+      answers: SAMPLE.answers.toLocaleString(),
+      accuracy: SAMPLE.accuracy + '%',
+      streak: streak(),
+      referrals: 0
+    };
+  }
+  const statValue = (id) => String(statsList()[id]);
+
+  // Rings are unlocked, never picked by colour. The MIDI song is its own slot, not a ring.
+  const RINGS = [
+    { id: 'none', name: 'None', need: '', ok: () => true },
+    { id: 'reef', name: 'Reef', need: 'Joined before 2027', ok: () => isOG() }
+  ];
+  const ringOk = (id) => { const r = RINGS.find((x) => x.id === id); return !!r && (PREVIEW_MAX || r.ok()); };
+
+  // The published card: three stats, three badges, a ring, an optional MIDI song, a profile theme and the Discord switch.
+  const emptyPub = () => ({ stats: [null, null, null], badges: [null, null, null], ring: 'none', theme: '', discord: false, midi: null });
+  function normalizeMidi(m) {
+    if (!m || typeof m.data !== 'string' || !m.data || m.data.length > MIDI_MAX_BYTES * 1.4) return null;
+    return { name: String(m.name || 'Song').slice(0, 40), data: m.data };
+  }
+  function normalizePub(p) {
+    p = p || {};
+    const e = emptyPub();
+    const fit = (arr, valid) => [0, 1, 2].map((i) => {
+      const id = Array.isArray(arr) && typeof arr[i] === 'string' ? arr[i] : null;
+      return id && valid(id) ? id : null;
+    });
+    e.stats = fit(p.stats, (id) => !!PUB_STAT_LABEL[id]);
+    e.badges = fit(p.badges, (id) => !!badgeById(id));
+    e.ring = ringOk(p.ring) ? p.ring : 'none';
+    e.theme = typeof p.theme === 'string' ? p.theme : '';
+    e.discord = !!p.discord;
+    e.midi = normalizeMidi(p.midi);
+    return e;
+  }
+  const pub = () => normalizePub(P.pub);
+
+  const picHTML = (pfp) => (pfp
+    ? `<img src="${esc(pfp)}" alt="">`
+    : `<img class="pic-default" src="${DEFAULT_PIC}" alt="">`);
+
+  // MIDI helpers. The file is kept as base64 text, so it survives a reload on this device.
+  const midiCache = { key: '', song: null };
+  function songOf(m) {
+    if (!m || !AT.midi) return null;
+    if (midiCache.key !== m.data) {
+      let song = null;
+      try { song = AT.midi.parse(b64Bytes(m.data), m.name); } catch (e) { song = null; }
+      midiCache.key = m.data;
+      midiCache.song = song && song.tracks && song.tracks.length ? song : null;
+    }
+    return midiCache.song;
+  }
+  function b64Bytes(b64) {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u.buffer;
+  }
+  function bufToB64(buf) {
+    const u = new Uint8Array(buf);
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  // Plays a profile's song once. Called from a click, so the browser lets the sound start.
+  let midiUser = null;   // whose song is playing right now, so its card shows Stop
+  let midiTimer = 0;
+  function stopMidi() {
+    AT.halt('pubmidi');
+    clearTimeout(midiTimer);
+    midiUser = null;
+    socUpdate();
+  }
+  function playMidi(m, user) {
+    const song = songOf(m);
+    if (!song) { AT.toast("That song can't be played"); return; }
+    const c = AT.ensureAudio();
+    AT.halt('pubmidi');
+    clearTimeout(midiTimer);
+    const w = AT.toneWave ? AT.toneWave() : 'sine';
+    const t0 = c.currentTime + 0.1;
+    let n = 0, end = 0;
+    song.tracks.forEach((tr) => tr.notes.forEach((note) => {
+      if (n++ > 4000) return;
+      end = Math.max(end, note.s + note.d);
+      AT.tone('pubmidi', w, AT.hzFromMidi(note.m), t0 + note.s, Math.max(0.03, note.d), 0.04 + 0.12 * (note.v / 127), 0.006, Math.min(0.12, note.d));
+    }));
+    midiUser = user || null;
+    midiTimer = setTimeout(() => { midiUser = null; socUpdate(); }, (end + 0.8) * 1000);
+    socUpdate();
+  }
+  // Which song belongs to a user: your own published one, or a friend's card.
+  function midiFor(user) {
+    if (user === P.username) return pub().midi;
+    const f = P.friends.find((x) => x.user === user);
+    return f && f.card ? normalizePub(f.card).midi : null;
   }
 
-  function themeOptionsHTML() {
-    const own = Array.from(document.querySelectorAll('#themeSel option'));
-    return '<option value="">Use my current theme</option>' +
-      own.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('');
+  // A card as other people see it. Used on the profile page, in a friend's row and in the editor preview.
+  function cardHTML(p, who) {
+    const stats = p.stats.filter(Boolean).map((id) => `<div class="cl-stat"><b>${esc(statValue(id))}</b><span>${esc(PUB_STAT_LABEL[id])}</span></div>`).join('');
+    const badges = p.badges.filter(Boolean).map((id) => {
+      const b = badgeById(id);
+      return `<div class="cl-badge"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`;
+    }).join('');
+    const midi = p.midi
+      ? `<div class="cl-midi"><span>♫ ${esc(p.midi.name)}</span>${midiUser === who.user
+          ? `<button class="btn sm warn" data-act="stopMidi" data-user="${esc(who.user)}">Stop</button>`
+          : `<button class="btn sm go" data-act="playMidi" data-user="${esc(who.user)}">Play</button>`}</div>`
+      : '';
+    return `<div class="card-live" data-theme="${esc(p.theme || currentTheme())}">
+      <div class="cl-head">
+        <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
+        <div class="cl-id"><b>${esc(who.name)}</b><small>@${esc(who.user)} · Level ${who.level}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+      </div>
+      ${midi}
+      ${stats ? `<div class="cl-stats">${stats}</div>` : ''}
+      ${badges ? `<div class="cl-badges">${badges}</div>` : ''}
+    </div>`;
+  }
+  const ownWho = () => ({ name: P.display, user: P.username, pfp: P.avatarUrl, level: level(), discordLinked: P.discordLinked });
+
+  /* ---------- Profile room ---------- */
+  let pRoot = null;     // the Profile room element
+  let shopRoot = null;  // the Shop room element
+  let pubRoot = null;   // the Public profile bubble
+  let frRoot = null;    // the Friends bubble
+  let guRoot = null;    // the Guilds bubble
+  let editing = false;  // the public profile editor is open
+  let trackOpen = false;
+  let draft = null;
+  let drag = null;
+  let ghost = null;
+  const openCards = new Set();   // friends whose card is open in the Friends bubble
+  const pq = (sel) => (pRoot ? pRoot.querySelector(sel) : null);
+  const sq = (sel) => {
+    for (const r of [pubRoot, frRoot, guRoot]) {
+      const n = r ? r.querySelector(sel) : null;
+      if (n) return n;
+    }
+    return null;
+  };
+
+  function allStatsHTML() {
+    return '<p class="pf-tile-label">Stats</p><div class="pf-tiles4">' + PUB_STATS.map(([id, label]) =>
+      `<div class="pf-tile"><b>${esc(statValue(id))}</b><small>${esc(label)}</small></div>`).join('') + '</div>' +
+      '<p class="pf-tile-label">Badges</p><div class="pf-tiles3">' + BADGES.map((b) => {
+        const ok = hasBadge(b);
+        return `<div class="pf-tile${ok ? '' : ' locked'}"><b>${esc(b.name)}</b><small>${esc(ok ? b.desc : 'Locked: ' + b.desc)}</small></div>`;
+      }).join('') + '</div>';
   }
 
-  let root = null;
-  let shopRoot = null;
-  let showAllBadges = false;
-  const q = (sel) => (root ? root.querySelector(sel) : null);
-
-  function update() {
+  function profileUpdate() {
     renderChip();
-    if (!root) return;
-    const av = q('[data-role="avatar"]');
-    if (av) av.innerHTML = `<img src="${P.avatarUrl || DEFAULT_PIC}" alt="Profile picture">`;
-    const set = (role, text) => { const el = q('[data-role="' + role + '"]'); if (el) el.textContent = text; };
+    if (!pRoot) return;
+    const av = pq('[data-role="avatar"]');
+    if (av) av.innerHTML = picHTML(P.avatarUrl);
+    const set = (role, text) => { const el = pq('[data-role="' + role + '"]'); if (el) el.textContent = text; };
     set('display', P.display);
     set('user', '@' + P.username);
     set('joined', 'Member since ' + monthYear(joined()));
-    const stats = q('[data-role="stats"]');
-    if (stats) stats.innerHTML = statsList().map((s) => `<div class="pf-stat${s.big ? ' big' : ''}"><b>${esc(String(s.v))}</b><span>${esc(s.l)}</span></div>`).join('');
-    const pts = q('[data-role="points"]');
-    if (pts) pts.innerHTML = `<div class="pf-stat big"><b>Level ${level()}</b><span>${xpInLevel()} / 100 XP to level ${level() + 1}</span></div>
-      <div class="pf-stat"><b>${balance()}</b><span>Coins to spend</span></div>
+    const lvlName = pq('[data-role="lvlName"]');
+    if (lvlName) lvlName.textContent = 'Level ' + level();
+    const lvl = pq('[data-role="lvlText"]');
+    if (lvl) lvl.textContent = level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1);
+    const bar = pq('[data-role="lvlBar"]');
+    if (bar) bar.style.width = xpInLevel() + '%';
+    const pts = pq('[data-role="points"]');
+    if (pts) pts.innerHTML = `<div class="pf-stat"><b>${brotIcon()} ${balance()}</b><span>Brots</span></div>
       <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>`;
-    const badges = q('[data-role="badges"]');
-    if (badges) {
-      const shown = showAllBadges ? BADGES : BADGES.filter((b) => b.ok());
-      const grid = shown.length
-        ? shown.map((b) => {
-          const on = b.ok();
-          return `<div class="pf-badge${on ? ' on' : ''}"><b>${esc(b.name)}</b><small>${on ? esc(b.desc) : 'Locked. ' + esc(b.desc)}</small></div>`;
-        }).join('')
-        : '<p class="muted">No badges yet. Keep your streak going and add friends.</p>';
-      const more = showAllBadges
-        ? '<button class="btn sm" data-act="moreBadges">Hide unearned</button>'
-        : '<button class="btn sm" data-act="moreBadges">Show all</button>';
-      badges.innerHTML = `<div class="pf-badges">${grid}</div><p>${more}</p>`;
+    const all = pq('[data-role="allStats"]');
+    if (all) all.innerHTML = allStatsHTML();
+    const more = pq('[data-act="more"]');
+    if (more) more.setAttribute('aria-expanded', String(trackOpen));
+    const track = pq('[data-role="track"]');
+    if (track) { track.hidden = !trackOpen; if (trackOpen) track.innerHTML = trackHTML(); }
+    const live = pq('[data-role="live"]');
+    if (live) live.innerHTML = P.published ? `<h4>On your profile</h4>${cardHTML(pub(), ownWho())}` : '';
+  }
+
+  function trackHTML() {
+    const nodes = [];
+    for (let lvl = 1; lvl <= 20; lvl++) {
+      const state = level() >= lvl ? 'done' : (level() + 1 === lvl ? 'next' : 'locked');
+      nodes.push(`<div class="skill-node ${state}"><b>Level ${lvl}</b><span>${esc(TRACK_REWARDS[lvl] || 'Keep going')}</span></div>`);
     }
-    set('friendCount', '(' + accepted().length + ')');
-    const friends = q('[data-role="friends"]');
-    if (friends) friends.innerHTML = P.friends.length
-      ? P.friends.map((f) => `<div class="pf-friend"><i>${esc(f.name.charAt(0).toUpperCase())}</i>
-          <div><b>${esc(f.name)}</b><small>@${esc(f.user)} · ${f.pending ? 'Request pending' : `<span class="pf-dot${f.online ? '' : ' off'}"></span>${f.online ? 'Online' : 'Offline'}`}</small></div>
-          <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button></div>`).join('')
-      : '<p class="muted">No friends yet. Send a request above.</p>';
-    // Inputs are only refilled when you are not typing in them, so a refresh never wipes your text.
-    const fill = (role, value) => { const el = q('[data-role="' + role + '"]'); if (el && document.activeElement !== el) el.value = value; };
-    fill('inDisplay', P.display);
-    fill('inUser', P.username);
-    const pt = q('[data-role="pfTheme"]');
-    if (pt && document.activeElement !== pt) pt.value = P.theme;
-    const ps = q('[data-role="pfShare"]');
-    if (ps) ps.checked = !!P.shareTheme;
-    const hint = q('[data-role="userHint"]');
-    if (hint) {
-      const next = P.userSet && Date.now() - P.userChanged < 14 * DAY ? new Date(P.userChanged + 14 * DAY).toLocaleDateString() : '';
-      hint.textContent = next ? 'You can change your username again on ' + next + '.' : 'You can change your username once every 2 weeks.';
-    }
+    return nodes.join('');
   }
 
   AT.define({
@@ -195,18 +426,23 @@
     wide: true,
     mount(el) {
       load();
-      root = el;
+      pRoot = el;
       el.innerHTML = `
         <div class="pf">
           <div class="pf-account">
             <b>You are using MEH without an account.</b>
-            <span>Your streak, points and unlocks are saved on this device only. We strongly suggest making an account, so your progress follows you.</span>
+            <span>Your streak, XP, Brots and unlocks are saved on this device only. We strongly suggest making an account, so your progress follows you.</span>
             <div class="pf-account-btns">
               <button class="btn sm go" data-act="accountSoon">Create account</button>
               <button class="btn sm" data-act="accountSoon">Sign in</button>
             </div>
+            ${socialRowHTML()}
           </div>
-          <p class="pf-banner">Preview. Stats, badges and friends are sample data, and nothing is shared yet. Your streak, points and join date are real, and kept on this device.</p>
+          <div class="pf-school">
+            <b>School email</b>
+            <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
+            <button class="btn sm" data-act="schoolSoon">Verify school email</button>
+          </div>
           <div class="pf-card">
             <div class="pf-avatar" data-role="avatar"></div>
             <div class="pf-id">
@@ -214,126 +450,621 @@
               <small class="pf-user" data-role="user"></small>
               <p class="muted pf-joined" data-role="joined"></p>
             </div>
-            <label class="btn sm pf-upload">Change picture
-              <input type="file" accept="image/*" data-role="file" hidden></label>
+            <button class="btn sm" data-room="social">Public profile</button>
           </div>
-          <h4>Level and points</h4>
-          <div class="pf-stats" data-role="points"></div>
-          <h4>Stats</h4>
-          <div class="pf-stats" data-role="stats"></div>
-          <h4>Badges</h4>
-          <div data-role="badges"></div>
-          <h4>Friends <span class="muted" data-role="friendCount"></span></h4>
-          <form class="pf-add" data-role="addForm">
-            <input data-role="addUser" placeholder="@username" aria-label="Friend's @username" maxlength="21">
-            <button class="btn sm go" type="submit">Send request</button>
-          </form>
-          <div class="pf-friends" data-role="friends"></div>
-          <details class="pf-edit">
-            <summary>Edit profile</summary>
-            <label class="field">Nickname <input data-role="inDisplay" maxlength="24"></label>
-            <label class="field">@username <input data-role="inUser" maxlength="20" placeholder="letters, numbers or _"></label>
-            <p class="muted" data-role="userHint"></p>
-            <button class="btn sm" data-act="saveProfile">Save</button>
+          <div class="pf-level">
+            <div class="pf-lvl-head">
+              <b class="pf-lvl-name" data-role="lvlName"></b>
+              <span class="pf-lvl-text" data-role="lvlText"></span>
+              <button class="btn sm" data-act="more" aria-expanded="false" aria-controls="skillTrack">More</button>
+            </div>
+            <div class="pf-bar"><i data-role="lvlBar"></i></div>
+            <div class="pf-stats" data-role="points"></div>
+          </div>
+          <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
+          <details class="bubble" open>
+            <summary>Your stats and badges</summary>
+            <div class="bubble-body" data-role="allStats"></div>
           </details>
-          <details class="pf-edit">
-            <summary>Profile theme</summary>
-            <label class="field">Theme <select class="sel" data-role="pfTheme">${themeOptionsHTML()}</select></label>
-            <label class="pf-check"><input type="checkbox" data-role="pfShare"> Show my profile in this theme for everyone</label>
-            <p class="muted">Preview only. Other people will see this once accounts exist.</p>
-          </details>
+          <div class="pf-live" data-role="live"></div>
+          <div class="pf-refer">
+            <b>Refer a friend</b>
+            <span>When your friend makes an account, they enter your @username. You both get 250 Brots, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
+            <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
+          </div>
         </div>`;
-
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-act]');
         if (!b) return;
-        if (b.dataset.act === 'saveProfile') {
-          const d = q('[data-role="inDisplay"]').value.trim();
-          const u = q('[data-role="inUser"]').value.trim().replace(/^@/, '').toLowerCase();
-          if (u && !USER_RE.test(u)) { AT.toast('Usernames use 3 to 20 letters, numbers or _'); return; }
-          if (u && u !== P.username) {
-            if (P.userSet && Date.now() - P.userChanged < 14 * DAY) {
-              AT.toast('You can change your username again on ' + new Date(P.userChanged + 14 * DAY).toLocaleDateString() + '.');
-              return;
-            }
-            P.username = u;
-            P.userSet = true;
-            P.userChanged = Date.now();
-          }
-          if (d) P.display = d.slice(0, 24);
-          save();
-          update();
-          AT.toast('Saved on this device');
-        } else if (b.dataset.act === 'accountSoon') {
-          AT.toast('Accounts are not built yet. Everything stays on this device for now.');
-        } else if (b.dataset.act === 'moreBadges') {
-          showAllBadges = !showAllBadges;
-          update();
-        } else if (b.dataset.act === 'unfriend') {
-          P.friends = P.friends.filter((f) => f.user !== b.dataset.user);
-          save();
-          update();
-        }
+        if (b.dataset.act === 'more') { trackOpen = !trackOpen; profileUpdate(); }
+        else if (b.dataset.act === 'copyRef') copyRefLink();
+        else if (b.dataset.act === 'accountSoon') AT.toast('Accounts are not built yet. Everything stays on this device for now.');
+        else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server. Coming with accounts.');
+        else if (b.dataset.act === 'playMidi') playMidi(midiFor(b.dataset.user), b.dataset.user);
+        else if (b.dataset.act === 'stopMidi') stopMidi();
       });
-
-      el.addEventListener('change', (e) => {
-        const role = e.target.dataset.role;
-        if (role === 'pfTheme') { P.theme = e.target.value; save(); }
-        else if (role === 'pfShare') { P.shareTheme = e.target.checked; save(); }
-        else if (role === 'file') {
-          const f = e.target.files && e.target.files[0];
-          if (!f) return;
-          if (P.avatarUrl) URL.revokeObjectURL(P.avatarUrl);
-          P.avatarUrl = URL.createObjectURL(f);
-          AT.toast('Picture shown for this session. Not saved.');
-        }
-        update();
-      });
-
-      el.querySelector('[data-role="addForm"]').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = q('[data-role="addUser"]');
-        const u = input.value.trim().replace(/^@/, '').toLowerCase();
-        if (!USER_RE.test(u)) { AT.toast('That username does not look right'); return; }
-        if (u === P.username || P.friends.some((f) => f.user === u)) { AT.toast('Already friends, or that is you'); return; }
-        P.friends.push({ name: u, user: u, online: false, pending: true });
-        input.value = '';
-        save();
-        update();
-        AT.toast('Request sent. Preview only.');
-      });
-
-      update();
+      profileUpdate();
     },
-    update,
+    update: profileUpdate,
     serialize() { return {}; },
     restore() {},
     reset() {}
   });
 
-  /* ---------- the Shop section ---------- */
+  /* ---------- Social rooms: public profile, friends and guilds ---------- */
+  const GUILD_BOARD = [
+    { tag: 'JUST', name: 'Just Intonation Club', members: 51, score: 3510 },
+    { tag: 'MEHX', name: 'Phrygian Pals', members: 38, score: 4120 },
+    { tag: 'TNSN', name: 'Tonal Tuesday', members: 24, score: 3880 },
+    { tag: 'TUES', name: 'Tonal Tuesday', members: 9, score: 2290 }
+  ];
+
+  // The games you can challenge a friend to. Single-note games have no interval, so no just intonation option.
+  const GAMES = [
+    { id: 'interval', name: 'Ear training: interval speedrun', just: true },
+    { id: 'chord', name: 'Ear training: chord speedrun', just: true },
+    { id: 'scale', name: 'Ear training: scale speedrun', just: true },
+    { id: 'pitch', name: 'Ear training: perfect pitch', just: false },
+    { id: 'aud', name: 'Auditation', just: false }
+  ];
+  const LENGTHS = [['30', '30 seconds'], ['60', '60 seconds'], ['120', '2 minutes']];
+  const SOUNDS = [['piano', 'Piano'], ['wave', 'Wave']];
+
+  function startDraft() { draft = pub(); }
+  const placedAt = (kind, id) => draft[kind].indexOf(id);
+
+  // Places a copy of a stat or badge in a slot. An item sits in one slot only, so moving it clears its old slot.
+  function placeAt(kind, id, index) {
+    const b = kind === 'badges' ? badgeById(id) : null;
+    if (b && !hasBadge(b)) { AT.toast('Earn that badge first'); return; }
+    draft[kind] = draft[kind].map((x, i) => (x === id && i !== index ? null : x));
+    draft[kind][index] = id;
+  }
+  // A tap on a tray tile fills the next empty slot. A tap on a placed one takes it out.
+  function quickAdd(kind, id) {
+    const at = placedAt(kind, id);
+    if (at >= 0) { draft[kind][at] = null; return; }
+    const i = draft[kind].indexOf(null);
+    if (i < 0) { AT.toast('All 3 slots are full. Remove one first.'); return; }
+    placeAt(kind, id, i);
+  }
+
+  function editorHTML() {
+    return `<section class="pe" data-role="editor">
+      <div class="pe-bar">
+        <span class="pe-state" data-role="peState"></span>
+        <div class="pe-btns">
+          <button class="btn go" data-act="publish">Publish</button>
+          <button class="btn" data-act="discard">Discard changes</button>
+          <button class="btn" data-act="closeEditor">Close</button>
+        </div>
+      </div>
+      <div class="pe-name">
+        <label class="field">Nickname <input data-role="inDisplay" maxlength="24"></label>
+        <label class="field">@username <input data-role="inUser" maxlength="20" placeholder="letters, numbers or _"></label>
+        <button class="btn sm" data-act="saveProfile">Save name</button>
+        <p class="muted" data-role="userHint"></p>
+      </div>
+      <p class="muted pe-how">Tap a tile to put a copy on your card, or drag it onto a slot. Tap a placed tile to take it off. Three stats, three badges.</p>
+      <div class="pe-stage" data-role="stage"></div>
+      <div class="pe-tray">
+        <h5>Stats</h5>
+        <div class="pe-tiles" data-tray="stats" data-role="trayStats"></div>
+        <h5>Badges</h5>
+        <div class="pe-tiles" data-tray="badges" data-role="trayBadges"></div>
+        <h5>Profile MIDI</h5>
+        <div class="pe-midi" data-role="midiBox"></div>
+        <p class="muted" data-role="midiHint"></p>
+        <h5>Picture ring</h5>
+        <div class="pe-rings" data-role="rings"></div>
+        <h5>Profile theme</h5>
+        <select class="sel" data-role="draftTheme" aria-label="Profile theme"></select>
+        <p class="muted" data-role="themeHint"></p>
+        <h5>Discord</h5>
+        <label class="pf-check"><input type="checkbox" data-role="draftDiscord"> Show my linked Discord</label>
+        <p class="muted" data-role="discordHint"></p>
+      </div>
+      <input type="file" accept="image/*" data-role="file" hidden>
+      <input type="file" accept=".mid,.midi,audio/midi" data-role="midiFile" hidden>
+    </section>`;
+  }
+
+  function tileHTML(kind, id, src, index) {
+    if (kind === 'stats') {
+      const used = src === 'tray' && placedAt('stats', id) >= 0;
+      return `<div class="pe-tile${used ? ' used' : ''}" data-kind="stats" data-id="${id}" data-src="${src}"${index != null ? ` data-index="${index}"` : ''}><b>${esc(statValue(id))}</b><small>${esc(PUB_STAT_LABEL[id])}</small></div>`;
+    }
+    const b = badgeById(id);
+    const locked = !hasBadge(b);
+    const used = src === 'tray' && placedAt('badges', id) >= 0;
+    const cls = ['pe-tile', locked ? 'locked' : '', used ? 'used' : ''].filter(Boolean).join(' ');
+    return `<div class="${cls}" data-kind="badges" data-id="${id}" data-src="${src}"${index != null ? ` data-index="${index}"` : ''}><b>${esc(b.name)}</b><small>${esc(locked ? 'Locked' : b.desc)}</small></div>`;
+  }
+
+  // Draws the editor from the draft: the card, the trays, MIDI, rings, theme and Discord.
+  function renderEditor() {
+    const stage = sq('[data-role="stage"]');
+    if (!stage || !draft) return;
+    const slot = (kind, i) => {
+      const id = draft[kind][i];
+      return `<div class="pe-slot${id ? ' filled' : ''}" data-slot data-kind="${kind}" data-index="${i}">${id ? tileHTML(kind, id, 'slot', i) : '<span class="pe-drop">Drop here</span>'}</div>`;
+    };
+    stage.setAttribute('data-theme', draft.theme || currentTheme());
+    stage.innerHTML = `
+      <div class="pe-stage-top">
+        <div class="pf-avwrap">
+          <div class="pf-avatar pe-av ring-${esc(draft.ring)}">${picHTML(P.avatarUrl)}</div>
+          <button class="pf-pencil" type="button" data-act="pic" aria-label="Change picture" title="Change picture">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
+        </div>
+        <div class="pe-stage-id"><b>${esc(P.display)}</b><small>@${esc(P.username)} · Level ${level()}</small></div>
+      </div>
+      <p class="pe-label">Stats</p>
+      <div class="pe-slots">${[0, 1, 2].map((i) => slot('stats', i)).join('')}</div>
+      <p class="pe-label">Badges</p>
+      <div class="pe-slots">${[0, 1, 2].map((i) => slot('badges', i)).join('')}</div>`;
+    sq('[data-role="trayStats"]').innerHTML = PUB_STATS.map(([id]) => tileHTML('stats', id, 'tray')).join('');
+    sq('[data-role="trayBadges"]').innerHTML = BADGES.map((b) => tileHTML('badges', b.id, 'tray')).join('');
+    // MIDI: its own slot, unlocked at level 10. It shows above the stats and badges on the public card.
+    const midiOk = level() >= MIDI_LEVEL;
+    const mb = sq('[data-role="midiBox"]');
+    if (mb) {
+      mb.innerHTML = draft.midi
+        ? `<span>♫ ${esc(draft.midi.name)}</span><button class="btn sm" data-act="midiPick"${midiOk ? '' : ' disabled'}>Replace</button><button class="btn sm" data-act="midiRemove">Remove</button>`
+        : `<button class="btn sm" data-act="midiPick"${midiOk ? '' : ' disabled'}>Upload MIDI</button>`;
+    }
+    sq('[data-role="midiHint"]').textContent = midiOk
+      ? 'Plays once when someone opens your card. Files up to 300 KB.'
+      : 'Unlocks at level ' + MIDI_LEVEL + '. You are level ' + level() + '.';
+    sq('[data-role="rings"]').innerHTML = RINGS.map((r) => {
+      const ok = ringOk(r.id);
+      return `<button type="button" class="pe-ring${draft.ring === r.id ? ' on' : ''}" data-ring="${r.id}"${ok ? '' : ' disabled'}><span class="pe-swatch ring-${r.id}"></span>${esc(r.name)}${ok ? '' : `<small>${esc(r.need)}</small>`}</button>`;
+    }).join('');
+    const sel = sq('[data-role="draftTheme"]');
+    sel.innerHTML = themeOptionsHTML();
+    sel.value = draft.theme;
+    sel.disabled = level() < THEME_LEVEL;
+    sq('[data-role="themeHint"]').textContent = level() < THEME_LEVEL
+      ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '.'
+      : 'Any theme you own can sit on your card.';
+    const dc = sq('[data-role="draftDiscord"]');
+    dc.checked = !!draft.discord;
+    dc.disabled = !P.discordLinked;
+    sq('[data-role="discordHint"]').textContent = P.discordLinked ? '' : 'Linking Discord comes with accounts.';
+    const changed = JSON.stringify(draft) !== JSON.stringify(pub());
+    const st = sq('[data-role="peState"]');
+    st.textContent = changed ? 'Unpublished changes' : (P.published ? 'Live on your profile' : 'Not published yet');
+    st.classList.toggle('dirty', changed);
+    const fillName = (role, value) => { const el = sq('[data-role="' + role + '"]'); if (el && document.activeElement !== el) el.value = value; };
+    fillName('inDisplay', P.display);
+    fillName('inUser', P.username);
+    const hint = sq('[data-role="userHint"]');
+    if (hint) {
+      const next = P.userSet && Date.now() - P.userChanged < 14 * DAY ? new Date(P.userChanged + 14 * DAY).toLocaleDateString() : '';
+      hint.textContent = next ? 'You can change your username again on ' + next + '.' : 'You can change your username once every 2 weeks.';
+    }
+  }
+
+  function themeOptionsHTML() {
+    const own = Array.from(document.querySelectorAll('#themeSel option'));
+    return '<option value="">Use my current theme</option>' +
+      own.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('');
+  }
+
+  // Finds the slot or the tray under the pointer while dragging.
+  function overTarget(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit) return null;
+    const slot = hit.closest('[data-slot]');
+    if (slot) return { node: slot, slot: { kind: slot.dataset.kind, index: Number(slot.dataset.index) } };
+    const tray = hit.closest('[data-tray]');
+    if (tray) return { node: tray, tray: tray.dataset.tray };
+    return null;
+  }
+  function clearOver() {
+    document.querySelectorAll('.is-over').forEach((n) => n.classList.remove('is-over'));
+  }
+
+  // One set of window listeners for dragging, so mounting the page again never doubles them.
+  let windowBound = false;
+  function bindWindow() {
+    if (windowBound) return;
+    windowBound = true;
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+        drag.moved = true;
+        ghost = document.createElement('div');
+        ghost.className = 'pe-ghost';
+        ghost.textContent = drag.label;
+        document.body.appendChild(ghost);
+      }
+      if (!drag.moved) return;
+      ghost.style.left = e.clientX + 'px';
+      ghost.style.top = e.clientY + 'px';
+      clearOver();
+      const over = overTarget(e.clientX, e.clientY);
+      if (over) over.node.classList.add('is-over');
+    });
+    const end = (e) => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      if (ghost) { ghost.remove(); ghost = null; }
+      clearOver();
+      if (!draft) return;
+      if (!d.moved) {
+        if (d.src === 'tray') quickAdd(d.kind, d.id);
+        else draft[d.kind][d.index] = null;
+      } else {
+        const over = overTarget(e.clientX, e.clientY);
+        if (over && over.slot && over.slot.kind === d.kind) {
+          if (d.src === 'slot') draft[d.kind][d.index] = null;
+          placeAt(d.kind, d.id, over.slot.index);
+        } else if (d.src === 'slot') {
+          draft[d.kind][d.index] = null;   // dropped anywhere that is not a slot: it comes off the card
+        }
+      }
+      socUpdate();
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+
+  // What the Public profile bubble shows: the card, or the editor while you are editing it.
+  function publicBodyHTML() {
+    const p = pub();
+    const state = P.published ? 'Live on your profile' : 'Not published yet';
+    return `<div class="pb-top">
+        <span class="pe-state">${state}</span>
+        <button class="btn go" data-act="editPublic">Edit Public Profile</button>
+      </div>
+      ${P.published ? cardHTML(p, ownWho()) : '<p class="muted">Nothing is published yet. Press Edit Public Profile to build your card.</p>'}`;
+  }
+
+  function friendRowHTML(f) {
+    const open = openCards.has(f.user);
+    const status = f.pending ? 'Request pending' : `<span class="pf-dot${f.online ? '' : ' off'}"></span>${f.online ? 'Online' : 'Offline'}`;
+    const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
+    let act = '';
+    if (!f.pending) act = f.challenge
+      ? `<span class="fr-sent">Challenge sent</span>`
+      : `<button class="btn sm go" data-act="challenge" data-user="${esc(f.user)}">Challenge</button>`;
+    const card = f.card && !f.pending
+      ? `<div class="fr-card" ${open ? '' : 'hidden'}>${cardHTML(normalizePub(f.card), { name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: true })}</div>`
+      : '';
+    const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
+    return `<div class="pf-friend-wrap">
+      <div class="pf-friend">
+        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${f.card && !f.pending ? '' : ' disabled'}>
+          <i>${avatar}</i>
+          <span><b>${esc(f.name)}</b><small>@${esc(f.user)} · ${status}</small></span>
+        </button>
+        ${act}
+        <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
+      </div>
+      ${challenge}
+      ${card}
+    </div>`;
+  }
+
+  function publicHTML() {
+    return `<div class="pf"><div data-role="publicBody"></div></div>`;
+  }
+  function friendsHTML() {
+    return `<div class="pf">
+      <form class="pf-add" data-role="addForm">
+        <input data-role="addUser" placeholder="@username" aria-label="Friend's @username" maxlength="21">
+        <button class="btn sm go" type="submit">Send request</button>
+      </form>
+      <p class="muted">Tap a name to see their card. Challenge picks the game, length and sound, then sends the request.</p>
+      <div class="pf-friends" data-role="friends"></div>
+    </div>`;
+  }
+  // Copies your referral link. Friends can also type your @username when they make an account.
+  function copyRefLink() {
+    const u = P.username;
+    if (!u) { AT.toast('Pick a username first, then copy your link.'); return; }
+    const text = 'https://myearhertz.com/?ref=' + u;
+    const done = () => AT.toast('Referral link copied. Friends can also enter @' + u + ' when they make an account.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => AT.toast(text));
+    else AT.toast(text);
+  }
+  function guildsHTML() {
+    return `<div class="pf">
+      <p class="muted">Guilds are invite only. Each guild has a unique tag, but names can repeat.</p>
+      <div class="guild-make">
+        <button class="btn go" data-act="makeGuild">Make a guild</button>
+        <span class="muted">Unlocks at level ${GUILD_LEVEL} for a fee. A school email makes guilds free. A guild unlocks ranked play. Coming with accounts.</span>
+      </div>
+      <p class="muted">You are not in a guild yet.</p>
+      <button class="btn" data-act="leaderboard" aria-expanded="false">Leaderboard</button>
+      <ol class="board" data-role="board" hidden>${GUILD_BOARD.map((g, i) => `<li><b>#${i + 1}</b><span class="guild-tag">[${esc(g.tag)}]</span><span>${esc(g.name)}</span><small>${g.members} members · ${g.score} pts</small></li>`).join('')}</ol>
+    </div>`;
+  }
+
+  // Draws whichever Social bubbles are on screen.
+  function socUpdate() {
+    const body = sq('[data-role="publicBody"]');
+    if (body) {
+      if (editing) {
+        if (!body.querySelector('[data-role="editor"]')) {
+          if (!draft) startDraft();
+          body.innerHTML = editorHTML();
+        }
+        renderEditor();
+      } else {
+        body.innerHTML = publicBodyHTML();
+      }
+    }
+    const list = sq('[data-role="friends"]');
+    if (list) list.innerHTML = P.friends.length ? P.friends.map(friendRowHTML).join('') : '<p class="muted">No friends yet. Send a request above.</p>';
+    profileUpdate();
+  }
+
+  // Challenge: a small form to pick the game, length, sound and just intonation. Sends a preview request.
+  function openChallenge(user) {
+    const f = P.friends.find((x) => x.user === user);
+    if (!f) return;
+    const back = document.createElement('div');
+    back.className = 'ch-backdrop';
+    back.innerHTML = `<form class="ch-box" role="dialog" aria-modal="true" aria-labelledby="chTitle">
+      <h3 id="chTitle">Challenge ${esc(f.name)}</h3>
+      <label class="field">Game<select class="sel" name="game">${GAMES.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
+      <label class="field">Length<select class="sel" name="len">${LENGTHS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="field">Sound<select class="sel" name="sound">${SOUNDS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="pf-check" data-role="justRow"><input type="checkbox" name="just"> Just intonation</label>
+      <p class="muted">This sends a request. Nothing is played until accounts are live.</p>
+      <div class="ch-btns"><button class="btn" type="button" data-ch="cancel">Cancel</button><button class="btn go" type="submit">Send challenge</button></div>
+    </form>`;
+    document.body.appendChild(back);
+    const form = back.querySelector('form');
+    const game = form.elements.game;
+    const just = form.elements.just;
+    const justRow = form.querySelector('[data-role="justRow"]');
+    const syncJust = () => {
+      const g = GAMES.find((x) => x.id === game.value);
+      just.disabled = !g || !g.just;
+      justRow.classList.toggle('off', just.disabled);
+      if (just.disabled) just.checked = false;
+    };
+    game.addEventListener('change', syncJust);
+    syncJust();
+    const close = () => back.remove();
+    back.addEventListener('click', (e) => { if (e.target === back) close(); });
+    back.querySelector('[data-ch="cancel"]').addEventListener('click', close);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const g = GAMES.find((x) => x.id === game.value);
+      const len = LENGTHS.find(([v]) => v === form.elements.len.value)[1];
+      const sound = SOUNDS.find(([v]) => v === form.elements.sound.value)[1];
+      const label = `${g.name}, ${len}, ${sound}${just.checked ? ', just intonation' : ''}`;
+      f.challenge = label;
+      save();
+      close();
+      socUpdate();
+      AT.toast('Challenge sent to @' + f.user + '. It shows up once accounts are live.');
+    });
+    form.elements.game.focus();
+  }
+
+  function bindSocialEvents(el) {
+    el.addEventListener('pointerdown', (e) => {
+      const tile = e.target.closest && e.target.closest('.pe-tile');
+      if (!tile || !editing || !draft || tile.classList.contains('locked') || e.button > 0) return;
+      drag = {
+        kind: tile.dataset.kind, id: tile.dataset.id, src: tile.dataset.src, index: Number(tile.dataset.index),
+        x: e.clientX, y: e.clientY, moved: false,
+        label: tile.querySelector('b').textContent
+      };
+    });
+    el.addEventListener('click', (e) => {
+      const ring = e.target.closest('[data-ring]');
+      if (ring && editing && draft && !ring.disabled) { draft.ring = ring.dataset.ring; socUpdate(); return; }
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'editPublic') {
+        editing = true;
+        draft = pub();
+        socUpdate();
+        const ed = sq('[data-role="editor"]');
+        if (ed) ed.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (act === 'closeEditor') {
+        editing = false;
+        socUpdate();
+      } else if (act === 'discard') {
+        draft = pub();
+        socUpdate();
+        AT.toast('Changes thrown away');
+      } else if (act === 'publish') {
+        P.pub = JSON.parse(JSON.stringify(draft));
+        P.published = true;
+        if (!save()) { AT.toast('Not saved: this device is out of room for the song. Try a smaller MIDI file.'); return; }
+        editing = false;
+        socUpdate();
+        AT.toast('Published. Your card is live on your profile.');
+      } else if (act === 'pic') {
+        const f = sq('[data-role="file"]');
+        if (f) f.click();
+      } else if (act === 'midiPick') {
+        const f = sq('[data-role="midiFile"]');
+        if (f) f.click();
+      } else if (act === 'midiRemove') {
+        draft.midi = null;
+        socUpdate();
+      } else if (act === 'playMidi') {
+        playMidi(midiFor(b.dataset.user), b.dataset.user);
+      } else if (act === 'stopMidi') {
+        stopMidi();
+      } else if (act === 'saveProfile') {
+        const d = AT.cleanText(sq('[data-role="inDisplay"]').value.trim());
+        const u = sq('[data-role="inUser"]').value.trim().replace(/^@/, '').toLowerCase();
+        if (u && !USER_RE.test(u)) { AT.toast('Usernames use 3 to 20 letters, numbers or _'); return; }
+        if (u && u !== P.username) {
+          if (P.userSet && Date.now() - P.userChanged < 14 * DAY) {
+            AT.toast('You can change your username again on ' + new Date(P.userChanged + 14 * DAY).toLocaleDateString() + '.');
+            return;
+          }
+          P.username = u;
+          P.userSet = true;
+          P.userChanged = Date.now();
+        }
+        if (d) P.display = d.slice(0, 24);
+        save();
+        socUpdate();
+        AT.toast('Saved on this device');
+      } else if (act === 'showCard') {
+        const u = b.dataset.user;
+        if (openCards.has(u)) { openCards.delete(u); socUpdate(); return; }
+        openCards.add(u);
+        socUpdate();
+        // Opening a friend's card plays their song, since the tap counts as the sound's start.
+        const m = midiFor(u);
+        if (m) playMidi(m, u);
+      } else if (act === 'challenge') {
+        openChallenge(b.dataset.user);
+      } else if (act === 'unfriend') {
+        P.friends = P.friends.filter((f) => f.user !== b.dataset.user);
+        save();
+        socUpdate();
+      } else if (act === 'leaderboard') {
+        const board = sq('[data-role="board"]');
+        if (!board) return;
+        const open = board.hidden;
+        board.hidden = !open;
+        b.setAttribute('aria-expanded', String(open));
+      } else if (act === 'makeGuild') {
+        AT.toast(level() < GUILD_LEVEL ? 'Guilds open at level ' + GUILD_LEVEL + '.' : 'Guilds need accounts. Coming soon.');
+      }
+    });
+    el.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.role === 'draftTheme' && draft) { draft.theme = t.value; socUpdate(); return; }
+      if (t.dataset.role === 'draftDiscord' && draft) { draft.discord = t.checked; socUpdate(); return; }
+      if (t.dataset.role === 'file') {
+        const f = t.files && t.files[0];
+        if (!f) return;
+        if (P.avatarUrl) URL.revokeObjectURL(P.avatarUrl);
+        P.avatarUrl = URL.createObjectURL(f);
+        AT.toast('Picture shown for this session. Not saved.');
+        socUpdate();
+      }
+      if (t.dataset.role === 'midiFile') {
+        const f = t.files && t.files[0];
+        t.value = '';
+        if (!f || !draft) return;
+        if (level() < MIDI_LEVEL) { AT.toast('Profile MIDI unlocks at level ' + MIDI_LEVEL); return; }
+        if (f.size > MIDI_MAX_BYTES) { AT.toast('MIDI files up to 300 KB work here'); return; }
+        if (!AT.midi) { AT.toast('MIDI support is not loaded yet'); return; }
+        f.arrayBuffer().then((buf) => {
+          const name = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+          const song = AT.midi.parse(buf, name);
+          if (!song.tracks.length) throw new Error('no notes');
+          draft.midi = { name, data: bufToB64(buf) };
+          socUpdate();
+          AT.toast('Song added. Press Publish to put it on your card.');
+        }).catch(() => AT.toast("Couldn't read that as a MIDI file"));
+      }
+    });
+    el.addEventListener('submit', (e) => {
+      if (!e.target.matches('[data-role="addForm"]')) return;
+      e.preventDefault();
+      const input = el.querySelector('[data-role="addUser"]');
+      const u = input.value.trim().replace(/^@/, '').toLowerCase();
+      if (!USER_RE.test(u)) { AT.toast('That username does not look right'); return; }
+      if (u === P.username || P.friends.some((f) => f.user === u)) { AT.toast('Already friends, or that is you'); return; }
+      P.friends.push({ name: u, user: u, online: false, pending: true, challenge: null });
+      input.value = '';
+      save();
+      socUpdate();
+      AT.toast('Request sent. Preview only.');
+    });
+  }
+
+  AT.define({
+    id: 'publicprofile',
+    title: 'Public profile',
+    wide: true,
+    mount(el) {
+      load();
+      bindWindow();
+      pubRoot = el;
+      el.innerHTML = publicHTML();
+      bindSocialEvents(el);
+      socUpdate();
+    },
+    update: socUpdate,
+    serialize() { return {}; },
+    restore() {},
+    reset() {}
+  });
+
+  AT.define({
+    id: 'friends',
+    title: 'Friends',
+    wide: true,
+    mount(el) {
+      load();
+      frRoot = el;
+      el.innerHTML = friendsHTML();
+      bindSocialEvents(el);
+      socUpdate();
+    },
+    update: socUpdate,
+    serialize() { return {}; },
+    restore() {},
+    reset() {}
+  });
+
+  AT.define({
+    id: 'guilds',
+    title: 'Guilds',
+    wide: true,
+    mount(el) {
+      guRoot = el;
+      el.innerHTML = guildsHTML();
+      bindSocialEvents(el);
+    },
+    update() {},
+    serialize() { return {}; },
+    restore() {},
+    reset() {}
+  });
+
+  /* ---------- Shop ---------- */
+  function shopIsOwned(item) {
+    if (PREVIEW_MAX) return true;
+    if (item.og) return isOG() || unlocks().includes(item.id);
+    return unlocks().includes(item.id);
+  }
+  function packChips() {
+    return '<div class="pack-themes">' + FRUTIGER.map((id) => `<span class="pack-chip" style="background:${FRUT_LOOK[id]}">${FRUT_NAMES[id]}</span>`).join('') + '</div>';
+  }
   function renderShop() {
     if (!shopRoot) return;
-    const owned = unlocks();
     const bal = balance();
     shopRoot.innerHTML = `
       <div class="pf">
-        <p class="pf-banner">Streak and badges earn you XP, which sets your level, and coins, which buy themes. Coins are spent here, and XP never goes down. Everything is cosmetic. Nothing costs money.</p>
+        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots are earned at the same rate and spent here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats">
-          <div class="pf-stat big"><b>${bal}</b><span>Coins to spend</span></div>
-          <div class="pf-stat"><b>Level ${level()}</b><span>${xpInLevel()} / 100 XP to level ${level() + 1}</span></div>
+          <div class="pf-stat big"><b>${brotIcon()} ${bal}</b><span>Brots</span></div>
+          <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1)}</span></div>
           <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>
         </div>
         <div class="shop-grid">${SHOP.map((item) => {
-          const has = owned.includes(item.id);
+          const has = shopIsOwned(item);
           const can = !has && bal >= item.price;
-          const act = has
-            ? `<button class="btn sm" data-pick="${item.id}">Use this theme</button>`
-            : `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price}</button>`;
-          return `<div class="shop-item${has ? ' owned' : ''}" data-theme="${item.id}"><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small><div class="shop-act">${act}</div></div>`;
+          let act;
+          if (has && item.pack) act = '<span class="muted">Unlocked. Pick a Frutiger theme in Settings.</span>';
+          else if (has) act = `<button class="btn sm" data-pick="${item.id}">Use this theme</button>`;
+          else if (item.needs) act = `<button class="btn sm" disabled>${esc(item.needs)}</button>`;
+          else act = `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price}</button>`;
+          const cls = `shop-item${has ? ' owned' : ''}${item.pack ? ' pack' : ''}`;
+          const theme = item.pack ? '' : ` data-theme="${item.id}"`;
+          return `<div class="${cls}"${theme}><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${item.pack ? packChips() : ''}<div class="shop-act">${act}</div></div>`;
         }).join('')}</div>
-        <h4>Perks by level</h4>
-        <ul class="shop-perks">${PERKS.map((p) => `<li class="${level() >= p.lvl ? 'on' : ''}">Level ${p.lvl}: ${esc(p.text)}</li>`).join('')}</ul>
       </div>`;
   }
 

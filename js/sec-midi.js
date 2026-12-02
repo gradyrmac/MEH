@@ -478,4 +478,7 @@
     }
   });
 
+  // Used by the profile: turn a MIDI file's bytes into a song (tracks of notes with times in seconds).
+  AT.midi = { parse: (buf, name) => buildSong(name, parseSMF(buf)) };
+
 })();

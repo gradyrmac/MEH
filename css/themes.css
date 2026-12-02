@@ -434,38 +434,336 @@
   --shape-fill: rgba(232,164,0,.2);
 }
 [data-theme="sunflower"] { --canvas-bg: #fff9dc; --step-dark: #b98600; --step-dark-text: #ffffff; }
-[data-theme="sunflower"] .decor { display: none; }
+[data-theme="sunflower"] .decor { display: block; }
+[data-theme="sunflower"] .decor .d:not(.sf-decor) { display: none; }
 
 /* ---------- Monochrome (black, white and grey, sharp edges) ---------- */
 [data-theme="mono"] {
-  --bg-image: #f2f2f2;
-  --panel: #ffffff; --panel-solid: #ffffff; --panel-edge: #111111;
+  --bg-image: #0a0a0a;
+  --panel: #000000; --panel-solid: #000000; --panel-edge: #ffffff;
   --panel-shadow: none;
-  --card: #fafafa;
-  --text: #111111; --text-dim: #555555;
-  --accent: #111111; --accent2: #666666; --accent-soft: rgba(17,17,17,.1); --on-accent: #ffffff;
-  --ok: #2f7d32; --bad: #b00000; --warn: #888888;
-  --bar: #111111; --bar-text: #ffffff; --bar-edge: #111111;
-  --btn: #ffffff; --btn-text: #111111; --btn-edge: #111111; --btn-shine: 0;
-  --go: #111111; --go-edge: #000000; --go-text: #ffffff;
-  --warnb: #6b6b6b; --warnb-edge: #3d3d3d; --warnb-text: #ffffff;
-  --danger: #b00000; --danger-edge: #6b0000; --danger-text: #ffffff;
-  --note: #e6e6e6; --note-text: #111111; --note-edge: #111111;
-  --field: #ffffff; --field-edge: #111111; --field-text: #111111;
-  --track: #dddddd; --fill: #111111;
-  --thumb: #111111; --thumb-edge: #000000;
-  --display: #111111; --display-edge: #111111; --line: #111111; --line2: #888888;
+  --card: #0d0d0d;
+  --text: #ffffff; --text-dim: #bdbdbd;
+  --accent: #ffffff; --accent2: #777777; --accent-soft: rgba(255,255,255,.12); --on-accent: #ffffff;
+  --ok: #6fd17a; --bad: #ff5a5a; --warn: #aaaaaa;
+  --bar: #000000; --bar-text: #ffffff; --bar-edge: #ffffff;
+  --btn: #000000; --btn-text: #ffffff; --btn-edge: #ffffff; --btn-shine: 0;
+  --go: #ffffff; --go-edge: #dddddd; --go-text: #000000;
+  --warnb: #999999; --warnb-edge: #666666; --warnb-text: #000000;
+  --danger: #ff5a5a; --danger-edge: #8a0000; --danger-text: #000000;
+  --note: #222222; --note-text: #ffffff; --note-edge: #ffffff;
+  --field: #000000; --field-edge: #ffffff; --field-text: #ffffff;
+  --track: #333333; --fill: #ffffff;
+  --thumb: #ffffff; --thumb-edge: #000000;
+  --display: #ffffff; --display-edge: #ffffff; --line: #ffffff; --line2: #888888;
   --radius: 2px; --radius-sm: 2px; --radius-xs: 2px;
   --font-head: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-body: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "Courier New", Courier, monospace;
-  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23111111'/></svg>");
-  --scroll-thumb: #111111; --scroll-track: transparent;
-  --tag-on: #111111; --tag-off: #dddddd; --tag-edge-on: #111111; --tag-edge-off: #888888;
-  --math-bg: #f5f5f5; --math-edge: #111111;
-  --c-root: #111111; --c-ratio: #555555; --c-hz: #111111; --c-beat: #b00000;
-  --glow: rgba(0,0,0,.2);
-  --shape-fill: rgba(17,17,17,.1);
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23ffffff'/></svg>");
+  --scroll-thumb: #ffffff; --scroll-track: transparent;
+  --tag-on: #ffffff; --tag-off: #333333; --tag-edge-on: #ffffff; --tag-edge-off: #888888;
+  --math-bg: #0a0a0a; --math-edge: #ffffff;
+  --c-root: #ffffff; --c-ratio: #bbbbbb; --c-hz: #ffffff; --c-beat: #ff5a5a;
+  --glow: rgba(255,255,255,.2);
+  --shape-fill: rgba(255,255,255,.12);
 }
 [data-theme="mono"] { --canvas-bg: #ffffff; --step-dark: #111111; --step-dark-text: #ffffff; }
 [data-theme="mono"] .decor { display: none; }
+
+/* Christmas 2026: for accounts made before 1 January 2027. */
+[data-theme="xmas"] {
+  --bg-image: linear-gradient(#fff7f5 0%, #f0fbf3 100%);
+  --panel: #ffffff;
+  --panel-solid: #ffffff;
+  --panel-edge: #e3e8f0;
+  --panel-shadow: 0 1px 2px rgba(16,24,40,.06), 0 4px 14px rgba(16,24,40,.06);
+  --card: #ffffff;
+  --text: #111827; --text-dim: #5b6575;
+  --accent: #c81e1e; --accent2: #86efac; --accent-soft: rgba(200,30,30,.12); --on-accent: #ffffff;
+  --ok: #15803d; --bad: #dc2626; --warn: #b45309;
+  --bar: #ffffff;
+  --bar-text: #111827; --bar-edge: #e3e8f0;
+  --btn: #ffffff;
+  --btn-text: #111827; --btn-edge: #d0d5dd; --btn-shine: 0;
+  --go: #c81e1e; --go-edge: #991b1b; --go-text: #ffffff;
+  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
+  --note: #fef7c3; --note-text: #713b12; --note-edge: #fde272;
+  --field: #ffffff; --field-edge: #d0d5dd; --field-text: #111827;
+  --track: #e4e7ec;
+  --fill: #c81e1e;
+  --thumb: radial-gradient(circle at 50% 50%, #ffffff 0, #ffffff 55%, #9ca3af 100%); --thumb-edge: #6b7280;
+  --display: #0f172a; --display-edge: #334155; --line: #60a5fa; --line2: #fbbf24;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 8px;
+  --font-head: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23111827'/></svg>");
+  --scroll-thumb: #cfd6e0; --scroll-track: transparent;
+  --tag-on: #ecfdf3; --tag-off: #fffaeb; --tag-edge-on: #6ce9a6; --tag-edge-off: #fec84b;
+  --math-bg: #fff7f5; --math-edge: #e3e8f0;
+  --c-root: #c81e1e; --c-ratio: #ea580c; --c-hz: #15803d; --c-beat: #9333ea;
+  --glow: rgba(200,30,30,.25);
+  --shape-fill: rgba(200,30,30,.14);
+}
+[data-theme="xmas"]    { --canvas-bg: #fff7f5; --step-dark: #991b1b; --step-dark-text: #ffffff; }
+
+[data-theme="xmas"] .decor { display: none; }
+
+/* Shop themes: Galaxy, Royalty, Heat and Cloud 9. */
+[data-theme="galaxy"] {
+  --bg-image: radial-gradient(circle at 20% 20%, #3b1d6e 0, transparent 40%), radial-gradient(circle at 80% 70%, #14435f 0, transparent 45%), linear-gradient(#07041a, #0b0624);
+  --panel: #140f2e; --panel-solid: #140f2e; --panel-edge: #2d2456;
+  --panel-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.35);
+  --card: #1a1438;
+  --text: #f3eeff; --text-dim: #b9aee0;
+  --accent: #a78bfa; --accent2: #67e8f9; --accent-soft: rgba(167,139,250,.16); --on-accent: #ffffff;
+  --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b;
+  --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
+  --btn: #1d1743; --btn-text: #f3eeff; --btn-edge: #3b3170; --btn-shine: 0;
+  --go: #7c3aed; --go-edge: #5b21b6; --go-text: #ffffff;
+  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
+  --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
+  --field: #100c26; --field-edge: #3b3170; --field-text: #f3eeff;
+  --track: #2a303c; --fill: #a78bfa;
+  --thumb: radial-gradient(circle at 50% 50%, #ffffff 0, #cbd5e1 55%, #64748b 100%); --thumb-edge: #94a3b8;
+  --display: #05070b; --display-edge: #2a303c; --line: #a78bfa; --line2: #fbbf24;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 8px;
+  --font-head: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23e5e7eb'/></svg>");
+  --scroll-thumb: #353d4d; --scroll-track: transparent;
+  --tag-on: rgba(34,197,94,.18); --tag-off: rgba(245,158,11,.16); --tag-edge-on: #22c55e; --tag-edge-off: #f59e0b;
+  --math-bg: #10131a; --math-edge: #2a303c;
+  --c-root: #60a5fa; --c-ratio: #fb923c; --c-hz: #4ade80; --c-beat: #c084fc;
+  --glow: rgba(59,130,246,.35);
+  --shape-fill: rgba(59,130,246,.2);
+}
+[data-theme="galaxy"] .decor { display: none; }
+[data-theme="royalty"] {
+  --bg-image: linear-gradient(#2a0b4d, #180628);
+  --panel: #24103f; --panel-solid: #24103f; --panel-edge: #b8860b;
+  --panel-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.35);
+  --card: #2e1450;
+  --text: #fff7e0; --text-dim: #e5d3a0;
+  --accent: #e8b923; --accent2: #c084fc; --accent-soft: rgba(232,185,35,.16); --on-accent: #ffffff;
+  --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b;
+  --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
+  --btn: #3a1b5c; --btn-text: #ffe9a6; --btn-edge: #d4a017; --btn-shine: 0;
+  --go: #e8b923; --go-edge: #b8860b; --go-text: #2a0b4d;
+  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
+  --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
+  --field: #1e0c36; --field-edge: #b8860b; --field-text: #fff7e0;
+  --track: #2a303c; --fill: #e8b923;
+  --thumb: radial-gradient(circle at 50% 50%, #ffffff 0, #cbd5e1 55%, #64748b 100%); --thumb-edge: #94a3b8;
+  --display: #05070b; --display-edge: #2a303c; --line: #e8b923; --line2: #fbbf24;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 8px;
+  --font-head: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23e5e7eb'/></svg>");
+  --scroll-thumb: #353d4d; --scroll-track: transparent;
+  --tag-on: rgba(34,197,94,.18); --tag-off: rgba(245,158,11,.16); --tag-edge-on: #22c55e; --tag-edge-off: #f59e0b;
+  --math-bg: #10131a; --math-edge: #2a303c;
+  --c-root: #60a5fa; --c-ratio: #fb923c; --c-hz: #4ade80; --c-beat: #c084fc;
+  --glow: rgba(59,130,246,.35);
+  --shape-fill: rgba(59,130,246,.2);
+}
+[data-theme="royalty"] .decor { display: none; }
+[data-theme="heat"] {
+  --bg-image: radial-gradient(ellipse at 50% 100%, #ff7a00 0, #b91c1c 35%, #3b0a0a 75%);
+  --panel: #2a0d0a; --panel-solid: #2a0d0a; --panel-edge: #7f1d1d;
+  --panel-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.35);
+  --card: #3a100c;
+  --text: #fff4e6; --text-dim: #ffc9a0;
+  --accent: #ff7a00; --accent2: #fde047; --accent-soft: rgba(255,122,0,.18); --on-accent: #ffffff;
+  --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b;
+  --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
+  --btn: #4a1410; --btn-text: #fff4e6; --btn-edge: #c2410c; --btn-shine: 0;
+  --go: #ff7a00; --go-edge: #c2410c; --go-text: #2a0a00;
+  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
+  --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
+  --field: #220a08; --field-edge: #9a3412; --field-text: #fff4e6;
+  --track: #2a303c; --fill: #ff7a00;
+  --thumb: radial-gradient(circle at 50% 50%, #ffffff 0, #cbd5e1 55%, #64748b 100%); --thumb-edge: #94a3b8;
+  --display: #05070b; --display-edge: #2a303c; --line: #ff7a00; --line2: #fbbf24;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 8px;
+  --font-head: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23e5e7eb'/></svg>");
+  --scroll-thumb: #353d4d; --scroll-track: transparent;
+  --tag-on: rgba(34,197,94,.18); --tag-off: rgba(245,158,11,.16); --tag-edge-on: #22c55e; --tag-edge-off: #f59e0b;
+  --math-bg: #10131a; --math-edge: #2a303c;
+  --c-root: #60a5fa; --c-ratio: #fb923c; --c-hz: #4ade80; --c-beat: #c084fc;
+  --glow: rgba(59,130,246,.35);
+  --shape-fill: rgba(59,130,246,.2);
+}
+[data-theme="heat"] .decor { display: none; }
+[data-theme="cloud9"] {
+  --bg-image: linear-gradient(#5aa9ef 0%, #a9d8ff 60%, #eef8ff 100%);
+  --panel: rgba(255,255,255,.85); --panel-solid: #ffffff; --panel-edge: #b9dcff;
+  --panel-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.35);
+  --card: rgba(255,255,255,.9);
+  --text: #0b2e4f; --text-dim: #3f6586;
+  --accent: #2b7bd6; --accent2: #ffffff; --accent-soft: rgba(43,123,214,.14); --on-accent: #ffffff;
+  --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b;
+  --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
+  --btn: #ffffff; --btn-text: #0b2e4f; --btn-edge: #8cc4f5; --btn-shine: 0;
+  --go: #2b7bd6; --go-edge: #1d5fa8; --go-text: #ffffff;
+  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
+  --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
+  --field: #ffffff; --field-edge: #8cc4f5; --field-text: #0b2e4f;
+  --track: #2a303c; --fill: #2b7bd6;
+  --thumb: radial-gradient(circle at 50% 50%, #ffffff 0, #cbd5e1 55%, #64748b 100%); --thumb-edge: #94a3b8;
+  --display: #05070b; --display-edge: #2a303c; --line: #2b7bd6; --line2: #fbbf24;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 8px;
+  --font-head: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23e5e7eb'/></svg>");
+  --scroll-thumb: #353d4d; --scroll-track: transparent;
+  --tag-on: rgba(34,197,94,.18); --tag-off: rgba(245,158,11,.16); --tag-edge-on: #22c55e; --tag-edge-off: #f59e0b;
+  --math-bg: #10131a; --math-edge: #2a303c;
+  --c-root: #60a5fa; --c-ratio: #fb923c; --c-hz: #4ade80; --c-beat: #c084fc;
+  --glow: rgba(59,130,246,.35);
+  --shape-fill: rgba(59,130,246,.2);
+}
+[data-theme="cloud9"] .decor { display: none; }
+
+/* ---------- Round three: fonts, backgrounds and colours for the paid themes ---------- */
+
+/* The Void: inverted. Selected buttons are white with black text, and the piano keys follow the same two colours. */
+[data-theme="mono"] {
+  --canvas-bg: #000000; --step-dark: #ffffff; --step-dark-text: #000000; --on-accent: #000000;
+  --font-head: "Space Mono", "Courier New", monospace;
+}
+[data-theme="mono"] .btn.on { background: #ffffff; color: #000000; }
+[data-theme="mono"] .decor { display: none; }
+
+/* Royalty: gold on deep purple, with a serif heading. */
+[data-theme="royalty"] {
+  --bg-image: radial-gradient(ellipse at 50% 0%, #4a1d6e 0%, #1d0a33 55%, #0c0416 100%);
+  --panel: rgba(38,16,62,.92); --panel-solid: #26103e; --panel-edge: #c9a227;
+  --panel-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 26px rgba(0,0,0,.45);
+  --card: #2a1246;
+  --text: #f6ecd0; --text-dim: #cdb985;
+  --accent: #d4af37; --accent2: #f3e3a0; --accent-soft: rgba(212,175,55,.16); --on-accent: #2a0f4a;
+  --ok: #e7c66a; --bad: #ff8a8a; --warn: #f3c969;
+  --bar: #1d0a33; --bar-text: #f3e3a0; --bar-edge: #c9a227;
+  --btn: #2a1246; --btn-text: #f3e3a0; --btn-edge: #b8902a; --btn-shine: 0;
+  --go: #d4af37; --go-edge: #9c7a1e; --go-text: #2a0f4a;
+  --warnb: #8a5a9e; --warnb-edge: #5c3a6e; --warnb-text: #ffffff;
+  --danger: #b03a5b; --danger-edge: #6e1f37; --danger-text: #ffffff;
+  --note: #3b1d5c; --note-text: #f6ecd0; --note-edge: #c9a227;
+  --field: #1d0a33; --field-edge: #b8902a; --field-text: #f6ecd0;
+  --track: #3b1d5c; --fill: #d4af37; --thumb: #f3e3a0; --thumb-edge: #9c7a1e;
+  --display: #f3e3a0; --display-edge: #b8902a; --line: #d4af37; --line2: #8a6fb0;
+  --radius: 8px; --radius-sm: 6px; --radius-xs: 6px;
+  --font-head: "Cinzel", Georgia, serif;
+  --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --scroll-thumb: #d4af37;
+  --tag-on: #d4af37; --tag-off: #3b1d5c; --tag-edge-on: #f3e3a0; --tag-edge-off: #8a6fb0;
+  --math-bg: #1d0a33; --math-edge: #b8902a;
+  --c-root: #f3e3a0; --c-ratio: #cdb985; --c-hz: #d4af37; --c-beat: #ff8a8a;
+  --glow: rgba(212,175,55,.35); --shape-fill: rgba(212,175,55,.16);
+  --canvas-bg: #1d0a33; --step-dark: #d4af37; --step-dark-text: #2a0f4a;
+}
+[data-theme="royalty"] .decor { display: none; }
+
+/* Galaxy: violet and blue stars, no green anywhere. */
+[data-theme="galaxy"] {
+  --bg-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><circle cx='20' cy='30' r='1.2' fill='%23ffffff'/><circle cx='120' cy='70' r='1' fill='%23e9d5ff'/><circle cx='70' cy='150' r='1.5' fill='%23ffffff'/><circle cx='170' cy='170' r='1' fill='%23c4b5fd'/><circle cx='150' cy='20' r='1' fill='%23ffffff'/><circle cx='95' cy='110' r='.8' fill='%23ffffff'/><circle cx='185' cy='100' r='1.2' fill='%23f0abfc'/><circle cx='40' cy='120' r='.9' fill='%23ffffff'/></svg>"),
+    radial-gradient(ellipse 60% 50% at 25% 20%, rgba(124,58,237,.38), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 80% 75%, rgba(236,72,153,.2), transparent 70%),
+    linear-gradient(#1a0b33, #07030f);
+  --panel: rgba(20,10,40,.9); --panel-solid: #140a28; --panel-edge: #7c5cff;
+  --card: #1a0d33;
+  --text: #efe9ff; --text-dim: #b7a9d9;
+  --accent: #a78bfa; --accent2: #f0abfc; --accent-soft: rgba(167,139,250,.18); --on-accent: #120a24;
+  --ok: #67e8f9; --bad: #fb7185; --warn: #fde68a;
+  --bar: #0d0620; --bar-text: #efe9ff; --bar-edge: #7c5cff;
+  --btn: #1a0d33; --btn-text: #e9ddff; --btn-edge: #7c5cff;
+  --go: #a78bfa; --go-edge: #6d4fd6; --go-text: #120a24;
+  --field: #0d0620; --field-edge: #7c5cff; --field-text: #efe9ff;
+  --track: #2b1754; --fill: #a78bfa; --thumb: #f0abfc; --thumb-edge: #6d4fd6;
+  --display: #efe9ff; --display-edge: #7c5cff; --line: #a78bfa; --line2: #6d4fd6;
+  --tag-on: #a78bfa; --tag-off: #2b1754; --tag-edge-on: #f0abfc; --tag-edge-off: #6d4fd6;
+  --math-bg: #0d0620; --math-edge: #7c5cff;
+  --c-root: #f0abfc; --c-ratio: #b7a9d9; --c-hz: #a78bfa; --c-beat: #fb7185;
+  --glow: rgba(167,139,250,.4); --shape-fill: rgba(167,139,250,.16);
+  --canvas-bg: #0d0620; --step-dark: #7c3aed; --step-dark-text: #ffffff;
+  --scroll-thumb: #a78bfa;
+  --font-head: "Orbitron", system-ui, sans-serif;
+}
+[data-theme="galaxy"] .decor { display: none; }
+
+/* Heat: fire from the bottom of the screen, orange to red. */
+[data-theme="heat"] {
+  --bg-image: radial-gradient(ellipse at 50% 110%, #ff7a00 0%, #c01c1c 35%, #3a0606 70%, #120202 100%);
+  --panel: rgba(40,8,4,.9); --panel-solid: #2a0603; --panel-edge: #ff6a00;
+  --card: #2e0806;
+  --text: #fff1e6; --text-dim: #ffb38a;
+  --accent: #ff6a00; --accent2: #ffd000; --accent-soft: rgba(255,106,0,.18); --on-accent: #1a0500;
+  --ok: #ffd166; --bad: #ff2d2d; --warn: #ff9f1c;
+  --bar: #1a0402; --bar-text: #fff1e6; --bar-edge: #ff6a00;
+  --btn: #2e0806; --btn-text: #ffd0b0; --btn-edge: #ff6a00;
+  --go: #ff6a00; --go-edge: #b33d00; --go-text: #1a0500;
+  --warnb: #ffb300; --danger: #ff2d2d; --note: #3a0c06;
+  --field: #1a0402; --field-edge: #ff6a00; --field-text: #fff1e6;
+  --track: #4a0d06; --fill: #ff6a00; --thumb: #ffd000; --thumb-edge: #b33d00;
+  --display: #fff1e6; --display-edge: #ff6a00; --line: #ff6a00; --line2: #b33d00;
+  --tag-on: #ff6a00; --tag-off: #4a0d06; --tag-edge-on: #ffd000; --tag-edge-off: #b33d00;
+  --math-bg: #1a0402; --math-edge: #ff6a00;
+  --c-root: #ffd000; --c-ratio: #ffb38a; --c-hz: #ff6a00; --c-beat: #ff2d2d;
+  --glow: rgba(255,106,0,.42); --shape-fill: rgba(255,106,0,.16);
+  --canvas-bg: #1a0402; --step-dark: #ff6a00; --step-dark-text: #1a0500;
+  --scroll-thumb: #ff6a00;
+  --font-head: "Black Ops One", Impact, sans-serif;
+}
+[data-theme="heat"] .decor { display: none; }
+
+/* Cloud 9 and the other paid themes: their own heading faces. */
+[data-theme="cloud9"] { --font-head: "Quicksand", system-ui, sans-serif; }
+[data-theme="blossom"] { --font-head: "Zen Maru Gothic", system-ui, sans-serif; }
+[data-theme="synth"] { --font-head: "Audiowide", system-ui, sans-serif; }
+
+/* Sunflower: a sky over a sunlit field, with sunflowers standing along the bottom. */
+[data-theme="sunflower"] {
+  --bg-image: linear-gradient(#a9dcff 0%, #e9f7ff 44%, #fff3b8 66%, #ffd75e 100%);
+  --font-head: "Fredoka", "Trebuchet MS", sans-serif;
+}
+[data-theme="sunflower"] .sf-decor {
+  display: block;
+  background: linear-gradient(to bottom, transparent 0%, #b9dc6c 60%, #7fb640 100%);
+}
+
+/* Christmas 2026: deep green and red with falling snow dots. For accounts made before 2027. */
+[data-theme="xmas"] {
+  --bg-image: linear-gradient(#0c3d25, #4a0d1c);
+  --panel: rgba(12,40,28,.9); --panel-solid: #0c2a1c; --panel-edge: #d7263d;
+  --card: #11331f;
+  --text: #fff6ec; --text-dim: #cfe6d6;
+  --accent: #ff4d5e; --accent2: #4ade80; --accent-soft: rgba(255,77,94,.18); --on-accent: #ffffff;
+  --ok: #4ade80; --bad: #ff6b6b; --warn: #ffd166;
+  --bar: #0c2a1c; --bar-text: #fff6ec; --bar-edge: #d7263d;
+  --btn: #143d28; --btn-text: #fff6ec; --btn-edge: #d7263d;
+  --go: #d7263d; --go-edge: #8f1b29; --go-text: #ffffff;
+  --field: #0c2a1c; --field-edge: #d7263d; --field-text: #fff6ec;
+  --track: #143d28; --fill: #ff4d5e; --thumb: #ffffff; --thumb-edge: #8f1b29;
+  --display: #fff6ec; --display-edge: #d7263d; --line: #ff4d5e; --line2: #2f6b48;
+  --tag-on: #4ade80; --tag-off: #143d28; --tag-edge-on: #fff6ec; --tag-edge-off: #2f6b48;
+  --math-bg: #0c2a1c; --math-edge: #d7263d;
+  --c-root: #ffd166; --c-ratio: #cfe6d6; --c-hz: #4ade80; --c-beat: #ff6b6b;
+  --glow: rgba(255,77,94,.4); --shape-fill: rgba(74,222,128,.16);
+  --canvas-bg: #0c3d25; --step-dark: #d7263d; --step-dark-text: #ffffff;
+  --scroll-thumb: #ff4d5e;
+  --font-head: "Mountains of Christmas", Georgia, serif;
+}
+[data-theme="xmas"] .decor { display: none; }

@@ -1,122 +1,468 @@
-/* MEH logo, and the Profile room. */
+/* MEH logo, header chips, the house picker, the Profile, Shop and Social rooms, and the Auditation trainer. */
 .logo-img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; box-shadow: var(--panel-shadow); }
 .splash-logo .logo-img { width: 150px; height: 150px; }
 .brand-sub { font-family: var(--font-body); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+#brandLogo { cursor: pointer; }
+/* The header logo steps aside while the copy of it flies to the corner. */
+.fly-hide { visibility: hidden !important; }
+.fly-logo { position: fixed; z-index: 200; border-radius: 50%; object-fit: cover; pointer-events: none; }
 
+/* Settings: the theme font can be turned off, so the plain system font shows instead. */
+body.plain-font { --font-head: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.theme-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.theme-row .chk { margin: 0 0 6px; white-space: nowrap; }
+
+/* ---------- Header: profile picture, social, shop (top right) ---------- */
+.brand h1 { color: var(--text); text-shadow: none; }
+.bar { position: relative; }
+.bar .tools { padding-right: 232px; }   /* keeps Settings and Halt clear of the three buttons */
+@media (max-width: 720px) { .bar .tools { padding-right: 0; } }
+.profile-chip {
+  position: absolute; top: 10px; right: 14px; z-index: 2;
+  display: grid; justify-items: center; gap: 0; padding: 0; line-height: 1;
+  background: none; border: 0; cursor: pointer; color: var(--text); font: inherit; border-radius: var(--radius-xs);
+}
+.profile-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip-av {
+  width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--btn); color: var(--text); font: 700 17px var(--font-head); border: 2px solid var(--accent);
+}
+.chip-av img { width: 100%; height: 100%; object-fit: cover; }
+.chip-name { font-size: 11px; line-height: 1.1; color: var(--text-dim); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.social-chip, .shop-chip {
+  position: absolute; top: 14px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 18px; cursor: pointer;
+  background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-edge); box-shadow: var(--panel-shadow);
+}
+.social-chip { right: 128px; }
+.shop-chip { right: 178px; }
+.social-chip:focus-visible, .shop-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- House picker: Tools and Training big, Shop and Profile under them, Social under those ---------- */
+.gate { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: var(--bg-image); }
+.gate[hidden] { display: none; }
+.gate-logo { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; box-shadow: var(--panel-shadow); }
+.gate-logo.hold { opacity: 0; }
+.gate-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: min(760px, 100%); }
+.gate-btn {
+  display: grid; gap: 8px; place-items: center; align-content: center; min-height: 118px; padding: 16px 12px; font: inherit; cursor: pointer;
+  background: var(--card); color: var(--text); border: 1px solid var(--panel-edge); border-radius: var(--radius); box-shadow: var(--panel-shadow);
+  opacity: 0; animation-fill-mode: both;
+}
+.gate-btn b { font-family: var(--font-head); font-size: 22px; }
+.gate-btn span { font-size: 13px; color: var(--text-dim); line-height: 1.35; }
+.gate-btn.g-tools, .gate-btn.g-training { min-height: 190px; }
+.gate-btn.g-social { grid-column: 1 / -1; min-height: 92px; }
+.gate-btn:hover, .gate-btn:focus-visible { border-color: var(--accent); outline: none; }
+.gate.show .g-tools, .gate.show .g-training { animation: gateRise .6s cubic-bezier(.2,.8,.2,1) both; }
+.gate.show .g-training { animation-delay: .12s; }
+.gate.show .g-shop { animation: gateFromLeft .65s cubic-bezier(.2,.8,.2,1) .26s both; }
+.gate.show .g-profile { animation: gateFromRight .65s cubic-bezier(.2,.8,.2,1) .26s both; }
+.gate.show .g-social { animation: gateRise .6s cubic-bezier(.2,.8,.2,1) .4s both; }
+.gate.leaving { opacity: 0; transition: opacity .6s ease; }
+@keyframes gateRise { from { opacity: 0; transform: translateY(46px); } to { opacity: 1; transform: none; } }
+@keyframes gateFromLeft { from { opacity: 0; transform: translateX(-70vw); } to { opacity: 1; transform: none; } }
+@keyframes gateFromRight { from { opacity: 0; transform: translateX(70vw); } to { opacity: 1; transform: none; } }
+@media (max-width: 520px) {
+  .gate-btn { min-height: 110px; }
+  .gate-btn.g-tools, .gate-btn.g-training { min-height: 150px; }
+  .gate-btn b { font-size: 19px; }
+  .gate-btn span { font-size: 12px; }
+}
+
+/* ---------- Info: a bar at the top of each room that opens into a card with the text inside it ---------- */
+details.howto {
+  width: 100%; min-width: 0; margin: 0 0 10px;
+  background: var(--card); border: 1px solid var(--panel-edge); border-radius: var(--radius-sm); box-shadow: var(--panel-shadow);
+  overflow: hidden;
+}
+details.howto > summary {
+  display: block; width: 100%; box-sizing: border-box; text-align: center; cursor: pointer; list-style: none;
+  font-family: var(--font-head); font-size: 14px; padding: 6px 14px;
+  background: var(--bar); color: var(--bar-text); border-bottom: 1px solid var(--bar-edge);
+}
+details.howto > summary::-webkit-details-marker { display: none; }
+details.howto > p { margin: 0; padding: 12px 16px 14px; line-height: 1.55; color: var(--text); background: var(--card); }
+
+/* ---------- Shared bits ---------- */
 .pf { display: grid; gap: 14px; }
 .pf-banner { margin: 0; padding: 10px 12px; border-radius: var(--radius-xs); background: var(--accent-soft); color: var(--text); font-size: 13px; }
-.pf-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--panel-edge); }
-.pf-avatar { width: 76px; height: 76px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--btn); color: var(--text); font: 700 30px var(--font-head); border: 2px solid var(--accent); flex: 0 0 auto; }
-.pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.pf-id { flex: 1 1 160px; min-width: 0; }
-.pf-id h3 { margin: 0; font-family: var(--font-head); font-size: 22px; color: var(--text); }
-.pf-user { display: block; font-size: 12px; color: var(--text-dim); }
-.pf-joined { margin: 4px 0 0; font-size: 12px; }
-.pf-upload { cursor: pointer; }
-
 .pf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .pf-stat { padding: 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); }
 .pf-stat b { display: block; font-family: var(--font-head); font-size: 20px; color: var(--text); }
 .pf-stat span { font-size: 12px; color: var(--text-dim); }
 .pf-stat.big b { color: var(--accent); }
-
-.pf-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.pf-badge { padding: 10px; border-radius: var(--radius-xs); border: 1px dashed var(--panel-edge); background: var(--card); opacity: .55; }
-.pf-badge.on { opacity: 1; border-style: solid; border-color: var(--accent); }
-.pf-badge b { display: block; font-family: var(--font-head); color: var(--text); }
-.pf-badge small { font-size: 12px; color: var(--text-dim); }
-
 .pf-add { display: flex; gap: 8px; flex-wrap: wrap; }
-.pf-add input, .pf-edit input {
-  min-height: 36px; padding: 6px 10px; border-radius: var(--radius-xs);
-  border: 1px solid var(--field-edge); background: var(--field); color: var(--field-text); font: inherit; flex: 1 1 200px;
+.pf-add input, .pe-name input {
+  min-height: 40px; padding: 6px 10px; border-radius: var(--radius-xs); box-sizing: border-box;
+  border: 1px solid var(--field-edge); background: var(--field); color: var(--field-text); font: inherit; font-size: 15px; flex: 1 1 200px;
 }
-.pf-friends { display: grid; gap: 6px; }
-.pf-friend { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); }
-.pf-friend i { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--text); flex: 0 0 auto; }
-.pf-friend > div { flex: 1; min-width: 0; }
-.pf-friend small { color: var(--text-dim); font-size: 12px; }
+.pf-add input::placeholder, .pe-name input::placeholder { color: var(--text-dim); opacity: .8; }
+.pf-friends { display: grid; gap: 8px; }
+.pf-friend-wrap { display: grid; gap: 6px; }
+.pf-friend { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); }
+.fr-who { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fr-who:disabled { cursor: default; }
+.fr-who i { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--text); overflow: hidden; flex: 0 0 auto; }
+.fr-who i img { width: 100%; height: 100%; object-fit: cover; }
+.fr-who span { display: grid; min-width: 0; }
+.fr-who b { font-family: var(--font-head); color: var(--text); }
+.fr-who small { color: var(--text-dim); font-size: 12px; }
+.fr-card { margin: 0 0 4px 0; }
+.fr-card[hidden] { display: none; }
 .pf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 4px; }
 .pf-dot.off { background: var(--text-dim); }
-
-.pf-edit { padding: 10px 12px; border-radius: var(--radius-xs); border: 1px solid var(--panel-edge); background: var(--card); }
-.pf-edit summary { cursor: pointer; font-family: var(--font-head); color: var(--text); margin-bottom: 8px; }
-.pf-edit .field { display: grid; gap: 4px; margin-bottom: 8px; }
-.pf-edit .field input { min-height: 36px; padding: 6px 10px; border-radius: var(--radius-xs); border: 1px solid var(--field-edge); background: var(--field); color: var(--field-text); font: inherit; }
-.pf-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-
-/* Header chip: your picture, streak and name, top right. */
-.profile-chip {
-  display: grid; justify-items: center; gap: 1px; flex: 0 0 auto;
-  padding: 2px 6px; background: none; border: 0; cursor: pointer; color: var(--text);
-  font: inherit; border-radius: var(--radius-xs);
-}
-.profile-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chip-av {
-  width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
-  background: var(--btn); color: var(--text); font: 700 15px var(--font-head); border: 2px solid var(--accent);
-}
-.chip-av img { width: 100%; height: 100%; object-fit: cover; }
-.chip-fire { font-size: 11px; font-weight: 700; line-height: 1.1; color: var(--text); }
-.chip-name { font-size: 11px; line-height: 1.1; color: var(--text-dim); max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Shop */
-.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.shop-item { display: grid; gap: 6px; padding: 12px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); }
-.shop-item b { font-family: var(--font-head); color: var(--text); }
-.shop-item small { color: var(--text-dim); font-size: 12px; }
-.shop-item.owned { border-color: var(--accent); }
-.shop-act .btn[disabled] { opacity: .5; cursor: not-allowed; }
-.shop-perks { margin: 4px 0 0; padding-left: 18px; color: var(--text-dim); font-size: 13px; }
-.shop-perks li.on { color: var(--text); font-weight: 700; }
-
-/* Keybinds in Settings */
+.pf-check { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; color: var(--text); }
+.pic-default { opacity: .75; }
+.brot-ico { width: 1em; height: 1em; vertical-align: -0.14em; display: inline-block; }
+.filter-chk, .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; color: var(--text); }
 .keys { margin: 6px 0; }
 .keys summary { cursor: pointer; font-family: var(--font-head); color: var(--text); margin-bottom: 6px; }
 .keyrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; font-size: 13px; color: var(--text); }
 .keyrow .btn.on { outline: 2px solid var(--accent); }
+.keys-sub { margin: 8px 0 0; }
+.keys-sub summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text); padding: 4px 0; }
 
-/* The MEH title takes the logo's blue, and the profile chip sits top right, level with the logo. */
-.brand h1 { color: #0078e0; text-shadow: none; }
-.bar { position: relative; }
-/* Compact chip: the picture, then the streak and name stacked tight under it, in the top right corner. */
-.profile-chip { position: absolute; top: 10px; right: 14px; z-index: 2; gap: 0; padding: 0; line-height: 1; }
-.chip-av { width: 44px; height: 44px; font-size: 17px; }
-.chip-fire { font-size: 11px; line-height: 1; }
-.chip-name { font-size: 11px; line-height: 1.1; max-width: 96px; }
-.bar .tools { padding-right: 104px; }   /* keeps Settings and Halt clear of the chip */
-@media (max-width: 720px) { .bar .tools { padding-right: 0; } }
-
-/* Tools or Training choice, shown after the splash. */
-.gate { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: var(--bg-image); }
-.gate[hidden] { display: none; }
-.gate h2 { margin: 0; font-family: var(--font-head); font-size: 28px; color: var(--text); }
-.gate-row { display: grid; grid-template-columns: repeat(2, minmax(150px, 230px)); gap: 14px; }
-.gate-btn { display: grid; gap: 6px; padding: 22px 16px; border-radius: var(--radius); background: var(--card); color: var(--text); border: 1px solid var(--panel-edge); box-shadow: var(--panel-shadow); cursor: pointer; font: inherit; }
-.gate-btn b { font-family: var(--font-head); font-size: 22px; }
-.gate-btn span { font-size: 13px; color: var(--text-dim); }
-.gate-btn:hover, .gate-btn:focus-visible { border-color: var(--accent); outline: none; }
-@media (max-width: 520px) { .gate-row { grid-template-columns: 1fr; width: min(260px, 100%); } }
-.tab.switch { border-style: dashed; }
-
-/* Account prompt on the Profile page. Accounts are not built yet. */
+/* Account and school email cards on the Profile page. */
 .pf-account { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid var(--accent); color: var(--text); }
 .pf-account b { font-family: var(--font-head); font-size: 16px; }
 .pf-account span { font-size: 13px; }
 .pf-account-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.pf-school { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px dashed var(--accent); color: var(--text); }
+.pf-school b { font-family: var(--font-head); font-size: 16px; }
+.pf-school span { font-size: 13px; color: var(--text-dim); }
+.pf-school .btn { justify-self: start; }
 
-/* Note, chord and scale keys inside Keybinds. */
-.keys-sub { margin: 8px 0 0; }
-.keys-sub summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text); padding: 4px 0; }
+/* ---------- Profile page: the card, the level bubble and the track ---------- */
+.pf-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--panel-edge); }
+.pf-avatar { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--btn); color: var(--text); font: 700 30px var(--font-head); border: 2px solid var(--accent); flex: 0 0 auto; box-sizing: border-box; }
+.pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pf-card .pf-avatar { width: 84px; height: 84px; }
+.pf-id { flex: 1 1 160px; min-width: 0; }
+.pf-id h3 { margin: 0; font-family: var(--font-head); font-size: 22px; color: var(--text); }
+.pf-user { display: block; font-size: 12px; color: var(--text-dim); }
+.pf-joined { margin: 4px 0 0; font-size: 12px; }
+.pf-level { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--accent); }
+.pf-lvl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-lvl-name { font-family: var(--font-head); font-size: 22px; color: var(--accent); }
+.pf-lvl-text { flex: 1 1 160px; font-size: 13px; color: var(--text-dim); }
+.pf-bar { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.pf-bar i { display: block; height: 100%; background: var(--fill); border-radius: 999px; transition: width .3s; }
+.pf-live { display: grid; gap: 8px; }
+.pf-live h4 { margin: 0; font-family: var(--font-head); font-size: 16px; color: var(--text); }
 
-/* Shop cards show their own theme. Two thick diagonal stripes sit in the bottom-left corner, clear of the text. */
-.shop-item { position: relative; overflow: hidden; background: var(--bg-image); color: var(--text); border: 1px solid var(--panel-edge); padding-bottom: 44px; }
-.shop-item::before {
-  content: ""; position: absolute; left: 0; bottom: 0; width: 64px; height: 44px; pointer-events: none;
-  background: linear-gradient(60deg, transparent 0 14%, var(--accent) 14% 44%, transparent 44% 52%, var(--accent2) 52% 82%, transparent 82%);
+/* The level track: a thin strip that scrolls sideways, with a scroll bar underneath. */
+.skill-track {
+  display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 12px 8px 14px;
+  border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge);
+  scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--accent) var(--track);
 }
+.skill-track[hidden] { display: none; }
+.skill-track::-webkit-scrollbar { height: 10px; }
+.skill-track::-webkit-scrollbar-track { background: var(--track); border-radius: 999px; }
+.skill-track::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 999px; }
+.skill-node {
+  flex: 0 0 150px; scroll-snap-align: start; display: grid; align-content: start; gap: 4px; min-height: 84px; padding: 10px;
+  background: var(--panel); border: 1px solid var(--panel-edge); border-top: 4px solid var(--track); border-radius: var(--radius-xs);
+}
+.skill-node b { font-family: var(--font-head); color: var(--text); }
+.skill-node span { font-size: 12px; color: var(--text-dim); line-height: 1.35; }
+.skill-node.done { border-top-color: var(--accent); }
+.skill-node.next { border-top-color: var(--accent2); border-top-style: dashed; }
+.skill-node.locked { opacity: .6; }
+
+/* Picture rings: unlocked, never picked by colour. */
+.pf-avatar.ring-reef, .cl-av.ring-reef, .pe-av.ring-reef { border: 3px solid #22d3ee; box-shadow: 0 0 0 3px #fb7185, 0 0 0 6px rgba(34, 211, 238, .25); }
+.pf-avatar.ring-midi, .cl-av.ring-midi, .pe-av.ring-midi { border: 3px dashed #f5f5f5; box-shadow: 0 0 0 3px #888; }
+.pf-avatar.ring-none, .cl-av.ring-none { border-color: var(--accent); }
+
+/* ---------- The public card, as other people see it ---------- */
+.card-live { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--bg-image); color: var(--text); border: 1px solid var(--panel-edge); }
+.cl-head { display: flex; gap: 12px; align-items: center; }
+.cl-av { width: 60px; height: 60px; font-size: 22px; }
+.cl-id { min-width: 0; }
+.cl-id b { display: block; font-family: var(--font-head); font-size: 18px; color: var(--text); }
+.cl-id small { color: var(--text-dim); font-size: 12px; }
+.cl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-stat { padding: 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); display: grid; gap: 2px; }
+.cl-stat b { font-family: var(--font-head); font-size: 18px; color: var(--text); overflow-wrap: anywhere; }
+.cl-stat span { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+.cl-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-badge { padding: 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--accent); display: grid; gap: 2px; }
+.cl-badge b { font-family: var(--font-head); font-size: 14px; color: var(--text); }
+.cl-badge small { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+@media (max-width: 520px) { .cl-stats, .cl-badges { grid-template-columns: 1fr; } }
+
+/* ---------- Social: bubbles that open and shut like the other sections ---------- */
+details.bubble { background: var(--card); border: 1px solid var(--panel-edge); border-radius: var(--radius); box-shadow: var(--panel-shadow); overflow: hidden; }
+details.bubble > summary {
+  display: block; cursor: pointer; list-style: none; padding: 12px 16px; font-family: var(--font-head); font-size: 18px; color: var(--text);
+  background: var(--bar); border-bottom: 1px solid var(--bar-edge);
+}
+details.bubble > summary::-webkit-details-marker { display: none; }
+details.bubble > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bubble-body { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.bubble-body > p { margin: 0; }
+.pb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pe-state { font-size: 12px; color: var(--text-dim); }
+.pe-state.dirty { color: var(--accent); font-weight: 700; }
+.guild-make { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.guild-make span { font-size: 13px; }
+.board { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.board li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-xs); background: var(--panel); border: 1px solid var(--panel-edge); color: var(--text); }
+.board li small { grid-column: 2 / -1; color: var(--text-dim); font-size: 12px; }
+.guild-tag { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+
+/* ---------- The public profile editor: the card on top, the tiles and settings below ---------- */
+.pe { display: grid; gap: 14px; color: var(--text); }
+.pe-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--panel-edge); }
+.pe-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pe-name { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.pe-name .field { display: grid; gap: 4px; font-size: 13px; color: var(--text); min-width: 0; }
+.pe-name input { width: 100%; }
+.pe-name > p { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+@media (max-width: 620px) { .pe-name { grid-template-columns: minmax(0, 1fr); } }
+.pe-how { margin: 0; font-size: 13px; }
+.pe-stage { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--bg-image); border: 1px solid var(--panel-edge); color: var(--text); }
+.pe-stage-top { display: flex; align-items: center; gap: 14px; }
+.pe-stage-id b { display: block; font-family: var(--font-head); font-size: 20px; color: var(--text); }
+.pe-stage-id small { color: var(--text-dim); font-size: 12px; }
+.pe-av { width: 72px; height: 72px; font-size: 24px; }
+.pf-avwrap { position: relative; width: 72px; height: 72px; flex: 0 0 auto; }
+.pf-avwrap .pe-av { width: 72px; height: 72px; }
+.pf-pencil {
+  position: absolute; inset: 0; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .34); color: #fff; transition: background .15s;
+}
+.pf-pencil svg { width: 24px; height: 24px; }
+.pf-pencil:hover, .pf-pencil:focus-visible { background: rgba(0, 0, 0, .5); outline: none; }
+.pe-label { margin: 4px 0 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.pe-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pe-slot {
+  min-height: 78px; border-radius: var(--radius-xs); border: 2px dashed var(--panel-edge); background: var(--card);
+  display: grid; place-items: center; padding: 6px; box-sizing: border-box; transition: border-color .15s, background .15s;
+}
+.pe-slot.filled { border-style: solid; border-color: var(--accent); padding: 0; }
+.pe-slot.is-over { border-color: var(--accent2); background: var(--accent-soft); }
+.pe-drop { font-size: 12px; color: var(--text-dim); }
+.pe-tray { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--panel-edge); }
+.pe-tray h5 { margin: 8px 0 0; font-family: var(--font-head); font-size: 15px; color: var(--text); }
+.pe-tray h5:first-child { margin-top: 0; }
+.pe-tray p.muted { margin: 0; font-size: 12px; }
+.pe-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-items: start; }
+.pe-tiles.is-over { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: var(--radius-xs); }
+.pe-tile {
+  box-sizing: border-box; height: auto; min-height: 0; padding: 8px 10px; display: grid; gap: 2px; align-content: start;
+  border-radius: var(--radius-xs); background: var(--panel); border: 1px solid var(--panel-edge); color: var(--text);
+  cursor: grab; touch-action: none; user-select: none; text-align: left;
+}
+.pe-tile b { font-family: var(--font-head); font-size: 14px; color: var(--text); overflow-wrap: anywhere; line-height: 1.25; }
+.pe-tile small { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+.pe-tile.used { opacity: .5; border-style: dashed; }
+.pe-tile.locked { opacity: .4; cursor: not-allowed; }
+.pe-slot.filled .pe-tile { border: 0; width: 100%; height: 100%; box-sizing: border-box; align-content: center; background: var(--card); }
+.pe-ghost {
+  position: fixed; transform: translate(-50%, -50%); pointer-events: none; z-index: 300;
+  padding: 8px 12px; border-radius: var(--radius-xs); background: var(--accent); color: var(--on-accent);
+  font-family: var(--font-head); font-size: 14px; box-shadow: var(--panel-shadow); white-space: nowrap;
+}
+.pe-rings { display: flex; flex-wrap: wrap; gap: 8px; }
+.pe-ring {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px;
+  background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-edge);
+}
+.pe-ring small { display: block; font-size: 10px; opacity: .8; }
+.pe-ring.on { box-shadow: 0 0 0 2px var(--accent); }
+.pe-ring[disabled] { opacity: .5; cursor: not-allowed; }
+.pe-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid var(--panel-edge); background: var(--card); }
+.pe-swatch.ring-reef { background: radial-gradient(circle, #22d3ee 30%, #fb7185 70%); border-color: transparent; }
+.pe-swatch.ring-midi { background: #ddd; border-style: dashed; }
+.pe-tray select.sel { min-height: 40px; }
+
+/* ---------- Shop: each card carries its own theme, with a corner cut off in its colours ---------- */
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shop-item.pack { grid-column: 1 / -1; }
+.shop-item {
+  position: relative; overflow: hidden; display: grid; gap: 6px; padding: 12px;
+  background: var(--bg-image); color: var(--text); border: 1px solid var(--panel-edge); border-radius: var(--radius-xs);
+}
+.shop-item b { font-family: var(--font-head); color: var(--text); }
+.shop-item small { color: var(--text-dim); font-size: 12px; }
+.shop-item.owned { border-color: var(--accent); }
 .shop-item > * { position: relative; }
-.shop-item b { color: var(--text); }
-.shop-item small { color: var(--text-dim); }
+/* Two wedges fill the bottom-right corner. Each edge rises to the right, like the corner has been cut off. */
+.shop-item::before, .shop-item::after {
+  content: ""; position: absolute; right: 0; bottom: 0; pointer-events: none;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.shop-item::before { width: 46%; height: 60%; background: var(--accent); }
+.shop-item::after { width: 24%; height: 34%; background: var(--accent2); }
 .shop-item .btn { background: var(--btn); color: var(--btn-text); }
 .shop-item .btn.go { background: var(--go); color: var(--go-text); }
+.shop-item .btn[disabled] { opacity: .6; cursor: not-allowed; }
+.shop-act .btn[disabled] { opacity: .5; cursor: not-allowed; }
+.pack-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.pack-chip {
+  display: grid; place-items: center; min-height: 46px; padding: 6px; border-radius: 8px;
+  color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); border: 1px solid rgba(0, 0, 0, .25); font-size: 12px; font-weight: 700; text-align: center;
+}
+
+/* ---------- Room tiles and the Auditation trainer ---------- */
+.room-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 8px; }
+.room-tile {
+  display: grid; place-items: center; gap: 6px; min-height: 120px; padding: 14px; cursor: pointer;
+  background: var(--card); color: var(--text); border: 1px solid var(--panel-edge); border-radius: var(--radius); box-shadow: var(--panel-shadow); font: inherit;
+}
+.room-tile i { font-style: normal; font-size: 40px; line-height: 1; }
+.room-tile b { font-family: var(--font-head); font-size: 15px; }
+.room-tile:hover, .room-tile:focus-visible { border-color: var(--accent); outline: none; }
+.aud { display: grid; gap: 12px; }
+.aud-set { display: flex; gap: 12px; flex-wrap: wrap; }
+.aud-set .field { display: grid; gap: 4px; min-width: 180px; }
+.aud-controls { display: flex; gap: 8px; }
+.aud-controls .btn[disabled] { opacity: .5; cursor: not-allowed; }
+.aud-target { font-family: var(--font-head); font-size: 40px; font-weight: 700; color: var(--text); min-height: 52px; text-align: center; }
+.aud-status { margin: 0; text-align: center; color: var(--text-dim); min-height: 22px; }
+.aud-progress { margin: 0; text-align: center; font-size: 13px; }
+
+/* ---------- Discord, as its logo ---------- */
+.discord-btn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; }
+.discord-btn img { width: 44px; height: 44px; border-radius: 50%; box-shadow: var(--panel-shadow); transition: transform .15s ease; }
+.discord-btn:hover img, .discord-btn:focus-visible img { transform: scale(1.08); }
+.discord-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+
+/* ---------- Sunflower field along the bottom of its theme ---------- */
+.sf-decor { position: absolute; left: 0; right: 0; bottom: 0; height: 170px; display: none; pointer-events: none; }
+.sf-decor svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- Round four: mobile header, streak fire, stats and badges, tray, sticky card ---------- */
+@media (max-width: 720px) {
+  .bar .brand { padding-right: 210px; }
+  .social-chip, .shop-chip { width: 36px; height: 36px; font-size: 16px; }
+  .social-chip { right: 118px; }
+  .shop-chip { right: 162px; }
+}
+.streak-fire { display: inline-grid; place-items: center; position: relative; width: 46px; height: 52px; vertical-align: middle; margin-right: 8px; }
+.streak-fire svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.streak-fire b { position: relative; margin-top: 12px; font-family: var(--font-head); font-size: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.pf-tiles4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pf-tile { display: grid; gap: 2px; align-content: start; padding: 8px; border-radius: var(--radius-xs); background: var(--panel); border: 1px solid var(--panel-edge); color: var(--text); min-width: 0; }
+.pf-tile b { font-family: var(--font-head); font-size: 14px; overflow-wrap: anywhere; line-height: 1.2; }
+.pf-tile small { font-size: 11px; color: var(--text-dim); line-height: 1.25; }
+.pf-tile.locked { opacity: .5; }
+.pf-tile-label { margin: 6px 0 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.pf-tile-label:first-child { margin-top: 0; }
+.cl-stats, .cl-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cl-stat b { font-size: 16px; }
+.cl-stat span, .cl-badge small { font-size: 10px; }
+.cl-badge b { font-size: 12px; }
+.cl-midi { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--accent); font-size: 13px; color: var(--text); }
+.cl-midi span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pe-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pe-tile { padding: 6px 7px; }
+.pe-tile b { font-size: 12px; }
+.pe-tile small { font-size: 10px; }
+.pe-stage { position: sticky; top: 0; z-index: 20; box-shadow: var(--panel-shadow); }
+details.bubble.pub-bubble { overflow: visible; }
+.pe-slot { min-height: 64px; }
+.pe-midi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text); }
+.pe-midi span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 120px; }
+.ch-backdrop { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+.ch-box { display: grid; gap: 10px; width: min(380px, 100%); max-height: 90vh; overflow: auto; padding: 16px; border-radius: var(--radius); background: var(--card); color: var(--text); border: 1px solid var(--accent); box-shadow: var(--panel-shadow); box-sizing: border-box; }
+.ch-box h3 { margin: 0; font-family: var(--font-head); font-size: 18px; color: var(--text); }
+.ch-box .field { display: grid; gap: 4px; font-size: 13px; color: var(--text); }
+.ch-box .sel { min-height: 40px; }
+.ch-box .pf-check[disabled], .ch-box .pf-check.off { opacity: .5; }
+.ch-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.fr-sent { font-size: 12px; color: var(--text-dim); }
+
+.pf-tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pf-tiles3 .pf-tile b { font-size: 13px; }
+
+/* ---------- Round five: theme-coloured icons, teach boxes, splash streak, credits ---------- */
+.ico { display: block; width: 1em; height: 1em; flex: 0 0 auto; object-fit: contain; }
+.social-chip .ico, .shop-chip .ico { width: 22px; height: 22px; }
+@media (max-width: 720px) { .social-chip .ico, .shop-chip .ico { width: 20px; height: 20px; } }
+.room-tile .ico { width: 44px; height: 44px; }
+.streak-fire { display: inline-grid; place-items: center; position: relative; width: 58px; height: 66px; margin: 0; }
+.streak-fire img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.streak-fire b { position: relative; margin-top: 16px; font-family: var(--font-head); font-size: 18px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55); }
+.splash-streak { display: flex; justify-content: center; align-items: center; width: 100%; }
+.explain-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.explain-row details.math { margin-top: 0; }
+details.math[open], details.teach[open] { flex: 1 1 100%; }
+details.teach { margin-left: auto; }
+details.teach > summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-head); font-size: 12px; padding: .3em .85em; border-radius: 999px;
+  border: 1px dashed var(--math-edge); color: var(--accent); background: var(--math-bg);
+}
+details.teach > summary::-webkit-details-marker { display: none; }
+details.teach > summary::before { content: "?"; font-weight: 700; }
+.teachbox { margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-xs); background: var(--card); border: 1px solid var(--panel-edge); color: var(--text); font-size: 14px; line-height: 1.6; }
+.teachbox h4 { margin: 10px 0 4px; font-family: var(--font-head); font-size: 15px; color: var(--text); }
+.teachbox h4:first-child { margin-top: 0; }
+.teachbox p { margin: 0 0 6px; }
+.teachbox ol { margin: 4px 0 6px 18px; padding: 0; }
+.teachbox li { margin: 4px 0; }
+.credits { padding: 8px 0 2px; }
+.credits p { margin: 6px 0; font-size: 13px; color: var(--text); }
+
+/* Round six: Brots icon, referral note, desktop header buttons */
+.brot-ico { width: 1em; height: 1em; vertical-align: -0.18em; display: inline-block; object-fit: contain; }
+.pf-refer { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px dashed var(--accent); color: var(--text); }
+.pf-refer b { font-family: var(--font-head); font-size: 16px; }
+.pf-refer span { font-size: 13px; color: var(--text-dim); }
+@media (min-width: 721px) {
+  .bar .tools { padding-right: 290px; }
+  .social-chip, .shop-chip { width: 52px; height: 52px; top: 12px; }
+  .social-chip .ico, .shop-chip .ico { width: 28px; height: 28px; }
+  .social-chip { right: 150px; }
+  .shop-chip { right: 216px; }
+  .profile-chip { right: 14px; }
+}
+
+/* Round eight: icons are masks that take each theme's text colour, desktop tiles, social links, snow, settings layout */
+.ico, .brot-ico {
+  display: inline-block; background-color: var(--text); color: var(--text);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.ico-sound { -webkit-mask-image: url("../img/icon-sound.png"); mask-image: url("../img/icon-sound.png"); }
+.ico-theory { -webkit-mask-image: url("../img/icon-theory.png"); mask-image: url("../img/icon-theory.png"); }
+.ico-midi { -webkit-mask-image: url("../img/icon-midi.png"); mask-image: url("../img/icon-midi.png"); }
+.ico-custom { -webkit-mask-image: url("../img/icon-custom.png"); mask-image: url("../img/icon-custom.png"); }
+.ico-practice { -webkit-mask-image: url("../img/icon-practice.png"); mask-image: url("../img/icon-practice.png"); }
+.ico-training { -webkit-mask-image: url("../img/icon-training.png"); mask-image: url("../img/icon-training.png"); }
+.ico-shop { -webkit-mask-image: url("../img/icon-shop.png"); mask-image: url("../img/icon-shop.png"); }
+.ico-social { -webkit-mask-image: url("../img/icon-social.png"); mask-image: url("../img/icon-social.png"); }
+.ico-brots { -webkit-mask-image: url("../img/icon-brots.png"); mask-image: url("../img/icon-brots.png"); }
+.brot-ico { width: 1em; height: 1em; vertical-align: -0.18em; }
+input.hp { display: none !important; }
+
+@media (min-width: 721px) {
+  .room-tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+  .room-tile { min-height: min(34vh, 300px); padding: 24px; }
+  .room-tile .ico { width: 84px; height: 84px; }
+  .room-tile b { font-size: 22px; }
+}
+
+.social-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 4px; }
+.social-link { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-size: 13px; }
+.social-link img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; box-shadow: var(--panel-shadow); transition: transform .15s ease; }
+.social-link:hover img, .social-link:focus-visible img { transform: scale(1.08); }
+.social-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+.pf-refer-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+.menu-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.about-sub { margin: 12px 0; }
+.about-sub > b { display: block; font-family: var(--font-head); font-size: 13px; color: var(--text); margin-bottom: 4px; }
+
+#snow { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; display: none; }
+[data-theme="xmas"] #snow { display: block; }
+.flake { position: absolute; top: -12px; border-radius: 50%; background: #ffffff; opacity: .9; box-shadow: 0 0 4px rgba(255,255,255,.6); animation-name: snow-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes snow-fall {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(var(--sway, 0px), 110vh); }
+}
