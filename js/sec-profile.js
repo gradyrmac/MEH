@@ -151,8 +151,8 @@
   /* ---------- XP: streak days, badges and ear runs ---------- */
   // Each day you open the site earns 10 XP, plus 1 more for every full week of streak. No cap: progress is steady, it just takes time.
   const dailyXp = (s) => (s < 1 ? 10 : 10 + Math.floor((s - 1) / 7));
-  // Each day you open the site also earns Brots: 1, plus 1 more for every full week of streak. No cap.
-  const streakBrots = (s) => (s < 1 ? 1 : 1 + Math.floor((s - 1) / 7));
+  // Each day you open the site also earns Brots: one fifth of that day's XP, so 2 Brots at first. No cap.
+  const streakBrots = (s) => Math.floor(dailyXp(s) / 5);
   function ledger() {
     try { return Object.assign({ xp: 0, day: '' }, JSON.parse(localStorage.getItem(XP_KEY))); } catch (e) { return { xp: 0, day: '' }; }
   }
@@ -173,14 +173,18 @@
   // Ear runs: XP is Sonuscore ÷ 10. Brots are Sonuscore ÷ 50. No daily cap, so playing longer always earns more.
   // Legacy XP from older runs stays in RUN_KEY.
   const ECON_KEY = 'meh.econ';
-  const freshEcon = () => ({ runXp: 0, runBrots: 0 });
+  // runXp and runBrots are totals from before this change. score is the Sonuscore added up over every run since then.
+  const freshEcon = () => ({ runXp: 0, runBrots: 0, score: 0 });
   function econ() { try { return Object.assign(freshEcon(), JSON.parse(localStorage.getItem(ECON_KEY))); } catch (e) { return freshEcon(); } }
   // Called once for every finished scored run. Returns what was credited.
   AT.addRun = (score) => {
     const e = econ();
-    const xp = Math.max(0, Math.floor(score / 10));
-    const brots = Math.max(0, Math.floor(score / 50));
-    e.runXp += xp; e.runBrots += brots;
+    const before = e.score || 0;
+    const after = before + Math.max(0, Number(score) || 0);
+    e.score = after;
+    // XP and Brots are worked out from the running total, so short runs add up instead of rounding to zero.
+    const xp = Math.floor(after / 10) - Math.floor(before / 10);
+    const brots = Math.floor(after / 50) - Math.floor(before / 50);
     try { localStorage.setItem(ECON_KEY, JSON.stringify(e)); } catch (err) { /* not saved */ }
     renderChip();
     return { xp, brots };
@@ -219,7 +223,7 @@
   const hasBadge = (b) => previewOn() || b.ok();
 
   /* ---------- Brots, levels and the shop ---------- */
-  // Brots are the shop currency. You earn one for every XP you earn, and spending them never lowers your XP.
+  // Brots are the shop currency. From play you earn one Brot for every five XP, and spending them never lowers your XP.
   const FREE_THEMES = ['modern', 'moderndark'];
   // The Frutiger themes come with one pack, which only a verified school email can unlock. No Brots.
   const FRUTIGER = ['aero', 'dark', 'technozen', 'xp'];
@@ -270,9 +274,9 @@
   const earnedBadges = () => BADGES.filter((b) => !STATUS_BADGES.includes(b.id) && hasBadge(b));
   AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS, status: STATUS_BADGES.includes(b.id) }));
   // XP: level progress. Streak XP, ear-run XP, badge XP and referral XP.
-  const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
+  const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + Math.floor((econ().score || 0) / 10) + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
   // Brots: the shop currency. Streak Brots, ear-run Brots and badge Brots. Spending never lowers either total.
-  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + earnedBadges().length * BADGE_BROTS + (AT.refBonus || 0));
+  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + Math.floor((econ().score || 0) / 50) + earnedBadges().length * BADGE_BROTS + (AT.refBonus || 0));
   const earned = () => (previewOn() ? Math.max(realEarned(), LEVEL_START[MAX_LEVEL]) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
   const balance = () => brotsEarned() + previewBrots() - spent();
@@ -825,7 +829,7 @@
       <div class="pf-friend">
         <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${f.card && !f.pending ? '' : ' disabled'}>
           <i>${avatar}</i>
-          <span><b>${esc(f.name)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}</b><small>@${esc(f.user)}${status ? ' · ' + status : ''}</small></span>
+          <span><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></span>
         </button>
         ${act}
         <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
@@ -1153,7 +1157,7 @@
     const bal = balance();
     shopRoot.innerHTML = `
       <div class="pf">
-        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots are earned at the same rate and spent here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
+        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at one fifth of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats">
           <div class="pf-stat big"><b>${brotIcon()} ${bal}</b><span>Brots</span></div>
           ${realStats().lastBrots ? `<div class="brot-gain"><b>+${realStats().lastBrots}</b>${brotIcon()}<span>from your last run</span></div>` : ''}

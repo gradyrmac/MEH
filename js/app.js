@@ -381,7 +381,10 @@
     const n = bumpStreak();
     if (AT.creditDay) AT.creditDay();
     const line = $('splashStreak');
-    if (line) line.innerHTML = `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${n}</b></span>`;
+    // The MEH face shows during the first week. The fire and the day count appear at a 7-day streak.
+    if (line) line.innerHTML = n >= 7
+      ? `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${n}</b></span>`
+      : `<span class="streak-face"><img src="img/meh-logo.png" alt=""><b>Day ${n}</b></span>`;
     const logo = $('splashLogo');
     if (logo) logo.addEventListener('click', () => {
       const from = logo.querySelector('img').getBoundingClientRect();

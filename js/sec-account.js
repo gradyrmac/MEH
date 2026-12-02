@@ -89,6 +89,7 @@
       AT.refBonus = 250 + refs * 250;
       if (AT.renderChip) AT.renderChip();
       state.msg = 'Referral saved. You both get 250 Brots and 250 XP.';
+      if (AT.toast) AT.toast(state.msg);
     } else {
       state.msg = (r.data && r.data.error) || 'That did not work. Try again.';
     }
@@ -99,8 +100,11 @@
     renderTools();
     const root = state.root;
     if (!root) return;
+    root.hidden = false;
     document.body.classList.toggle('signed-in', !!state.user);
     if (state.user) {
+      // Signed in and referred: the box goes, and the profile card is the top of the page.
+      if ((state.referral || {}).referredBy) { root.hidden = true; root.innerHTML = ''; return; }
       root.innerHTML = `
         <b>Signed in as @${esc(state.user.username)}</b>
         <span>Sign in on a new device to load your saved progress.</span>

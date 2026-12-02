@@ -74,7 +74,7 @@
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
         <p><b>XP</b> decides your level. Each level costs 5 XP more than the one before: ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
-        <p><b>Brots</b> are the Shop currency. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
+        <p><b>Brots</b> are the Shop currency. From play they come at one fifth of your XP: a run with Sonuscore 500 gives 50 XP and 10 Brots. Badges and referrals pay the same amount of each. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
       </details>
 
       <details class="faq-item">
@@ -90,8 +90,8 @@
       <details class="faq-item">
         <summary>How do I get Brots?</summary>
         <ul>
-          <li><b>Opening MEH:</b> 1 Brot a day on your streak, plus 1 more for each full week. There is no cap.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50.</li>
+          <li><b>Opening MEH:</b> one fifth of your daily XP, so 2 Brots a day at first. There is no cap.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50, added up over all your runs, so short runs count too.</li>
           <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. The full list is below.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>

@@ -652,3 +652,27 @@ body.signed-in .pf-signed-only { display: contents; }
 
 .td-answer:disabled { opacity: 1; color: var(--text); }
 .td-answer.on:disabled { color: var(--on-accent); }
+
+/* Round twelve: sign-in box hides once you are referred, Edit Public Profile has room, the streak face, and the phone header as one grid. */
+.pf-account[hidden] { display: none; }
+.pb-top { margin-bottom: 14px; }
+.streak-face { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-head); font-size: 18px; color: var(--text); }
+.streak-face img { width: 40px; height: 40px; object-fit: contain; }
+@media (max-width: 720px) {
+  .bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand chips profile" "tabs tabs tabs" "tools tools tools";
+    align-items: center; row-gap: 14px; column-gap: 10px;
+  }
+  .bar .brand { grid-area: brand; padding-right: 0; min-width: 0; }
+  .bar .chip-group { grid-area: chips; position: static; width: auto; margin: 0; order: 0; justify-content: flex-end; }
+  .bar .profile-chip { grid-area: profile; position: static; justify-self: end; margin: 0 18px 0 0; }
+  .bar .tabs { grid-area: tabs; min-width: 0; }
+  .bar .tools { grid-area: tools; }
+}
+@media (max-width: 720px) {
+  .pf-card-edit { position: static; order: 5; }
+}
+/* The online dot sits right after the @username on the same line (the general span rule made it a block). */
+.fr-who .presence { display: inline-block; vertical-align: middle; margin-left: 8px; }
