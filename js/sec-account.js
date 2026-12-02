@@ -3,7 +3,7 @@
   'use strict';
   const AT = window.AT;
   const esc = AT.esc;
-  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp'];
+  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats'];
   const SAVE_EVERY = 60 * 1000;
 
   const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '' };

@@ -378,6 +378,7 @@
     const r = E.run;
     E.card = r && show && r.total > 0 ? buildCard(r) : null;
     if (E.card && E.card.score != null && AT.addRunXp) AT.addRunXp(E.card.score / 20);
+    if (E.card && AT.recordRun) AT.recordRun({ answers: r.total, correct: r.correct, score: E.card.score });
     AT.halt(GROUP);
     AT.refresh();
   }

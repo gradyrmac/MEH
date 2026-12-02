@@ -27,7 +27,22 @@
   const previewBrots = () => (previewOn() ? 10000 : 0);
 
   // Sample numbers for the preview. Nothing here reads a real account yet.
-  const SAMPLE = { wins: 14, losses: 9, bestScore: 812.4, speedruns: 23, quizzes: 6, answers: 1240, accuracy: 84, misses: 3, cleanRuns: 1 };
+  // Real stats for this player. Filled in by finished runs (see AT.recordRun), never shared between players.
+  const STATS_KEY = 'meh.stats';
+  const EMPTY_STATS = { answers: 0, correct: 0, misses: 0, runs: 0, clean: 0, bestScore: 0 };
+  function realStats() {
+    try { return Object.assign({}, EMPTY_STATS, JSON.parse(localStorage.getItem(STATS_KEY)) || {}); } catch (e) { return Object.assign({}, EMPTY_STATS); }
+  }
+  // Called when a scored run finishes. Ear runs pass answers and correct; Audiate passes only a score.
+  AT.recordRun = ({ answers = 0, correct = 0, score = null } = {}) => {
+    const s = realStats();
+    s.answers += answers; s.correct += correct; s.misses += Math.max(0, answers - correct);
+    s.runs += 1;
+    if (answers > 0 && correct === answers) s.clean += 1;
+    if (score != null) s.bestScore = Math.max(s.bestScore, score);
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) { /* not saved */ }
+    renderChip();
+  };
 
   const P = {
     display: 'Your name',
@@ -122,9 +137,9 @@
     { id: 'week', name: 'Week Warrior', desc: '7-day streak', ok: () => streak() >= 7 },
     { id: 'hundred', name: 'Hundred Club', desc: '100-day streak', ok: () => streak() >= 100 },
     { id: 'magnet', name: 'L’aimant', desc: '10 friends', ok: () => accepted().length >= 10 },
-    { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => SAMPLE.misses >= 1 },
-    { id: 'pitch', name: 'Pitch Perfect', desc: '100% on a quiz', ok: () => SAMPLE.accuracy >= 100 },
-    { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => SAMPLE.cleanRuns >= 1 },
+    { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => realStats().misses >= 1 },
+    { id: 'pitch', name: 'Pitch Perfect', desc: '100% on a quiz', ok: () => realStats().answers > 0 && realStats().misses === 0 },
+    { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => realStats().runs >= 1 },
     { id: 'discord', name: 'Discord linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
     { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified }
   ];
@@ -213,19 +228,19 @@
   AT.renderChip = renderChip;
 
   /* ---------- stats, rings, MIDI and the public card ---------- */
-  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Speedruns'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
   const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
 
   function statsList() {
-    const ratio = SAMPLE.losses ? (SAMPLE.wins / SAMPLE.losses).toFixed(2) : SAMPLE.wins.toFixed(2);
+    const s = realStats();
     return {
-      wins: SAMPLE.wins + ' / ' + SAMPLE.losses,
-      ratio,
-      best: SAMPLE.bestScore.toFixed(1),
-      speed: SAMPLE.speedruns,
-      quizzes: SAMPLE.quizzes,
-      answers: SAMPLE.answers.toLocaleString(),
-      accuracy: SAMPLE.accuracy + '%',
+      wins: '—',              // wins and losses are not tracked yet
+      ratio: '—',
+      best: s.bestScore ? s.bestScore.toFixed(1) : '—',
+      speed: s.runs,
+      quizzes: '—',           // quizzes are not tracked yet
+      answers: s.answers.toLocaleString(),
+      accuracy: s.answers ? Math.round((100 * s.correct) / s.answers) + '%' : '—',
       streak: streak(),
       referrals: 0
     };
