@@ -54,7 +54,7 @@
   function publicSnapshot() {
     try {
       const p = JSON.parse(localStorage.getItem('meh.profile') || '{}');
-      return { name: p.display || '', pfp: p.avatarUrl || null, level: AT.myLevel ? AT.myLevel() : 1, published: !!p.published, card: p.published ? (p.pub || null) : null };
+      return { name: p.display || '', pfp: p.avatarUrl || null, level: AT.myLevel ? AT.myLevel() : 1, published: !!p.published, card: p.published ? (p.pub || null) : null, values: AT.publicValues ? AT.publicValues() : {}, joined: AT.memberSince ? AT.memberSince() : '' };
     } catch (e) { return null; }
   }
   async function sync(reload) {
@@ -64,10 +64,15 @@
     const server = got.data.save || null;
     const merged = mergeSave(server);
     const localChanged = canon(merged) !== canon(snapshot());
-    if (canon(merged) !== canon(server || {})) {
-      const r = await api('save', 'POST', { save: merged, pub: publicSnapshot() });
+    // Send when the progress changed, or when the public snapshot differs from the last one the server got (for example after a picture was set before friends could see it).
+    const pub = publicSnapshot();
+    const pubJson = JSON.stringify(pub);
+    const pubChanged = pubJson !== (localStorage.getItem('meh.pubSent') || '');
+    if (canon(merged) !== canon(server || {}) || pubChanged) {
+      const r = await api('save', 'POST', { save: merged, pub });
       if (!r.ok) return false;
       state.lastSaved = JSON.stringify(merged);
+      localStorage.setItem('meh.pubSent', pubJson);
     }
     if (reload) {
       applySave(merged);

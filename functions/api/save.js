@@ -31,6 +31,11 @@ export async function onRequestPost({ request, env }) {
 function cleanPublic(p) {
   const pfp = typeof p.pfp === 'string' && p.pfp.startsWith('data:image/') && p.pfp.length < 60000 ? p.pfp : null;
   const card = p.published && p.card && typeof p.card === 'object' ? p.card : null;
-  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card };
-  return JSON.stringify(out).length > 80000 ? { name: '', pfp: null, level: 1, card: null } : out;
+  const values = {};
+  if (p.values && typeof p.values === 'object') {
+    Object.keys(p.values).slice(0, 6).forEach((k) => { if (k.length <= 20) values[k] = String(p.values[k]).slice(0, 24); });
+  }
+  const joined = typeof p.joined === 'string' ? p.joined.slice(0, 60) : '';
+  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card, values, joined };
+  return JSON.stringify(out).length > 80000 ? { name: '', pfp: null, level: 1, card: null, values: {}, joined: '' } : out;
 }

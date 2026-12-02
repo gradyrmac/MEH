@@ -24,7 +24,9 @@ export async function onRequestGet({ request, env }) {
       status: accepted ? 'accepted' : (r.requested_by === me.id ? 'outgoing' : 'incoming'),
       pfp: pub.pfp || null,
       level: pub.level || 1,
-      card: pub.card || null
+      card: pub.card || null,
+      values: pub.values || {},
+      joined: pub.joined || ''
     };
   });
   return json({ friends });

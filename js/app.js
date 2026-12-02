@@ -234,7 +234,7 @@
       info.innerHTML = `<summary>Info</summary><p>${room.guide}</p>`;
       view.appendChild(info);
       const grid = document.createElement('div');
-      grid.className = 'room-grid';
+      grid.className = 'room-grid' + (id === 'social' ? ' room-grid-social' : '');
       view.appendChild(grid);
       const secs = id === 'custom' ? APP.custom : room.sections;
       if (!secs.length) grid.innerHTML = '<p class="muted empty-room">Nothing here yet. Tap a window above to add it.</p>';
