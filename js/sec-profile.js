@@ -29,12 +29,6 @@
   // Sample numbers for the preview. Nothing here reads a real account yet.
   const SAMPLE = { wins: 14, losses: 9, bestScore: 812.4, speedruns: 23, quizzes: 6, answers: 1240, accuracy: 84, misses: 3, cleanRuns: 1 };
 
-  // A sample friend for testing the friend list, challenges and friend cards.
-  const GRADY = {
-    name: 'Grady MacNaughton', user: 'gradymacnaughton', online: true, pending: false, level: 100, pfp: 'img/grady.jpg',
-    card: { stats: ['wins', 'accuracy', 'streak'], badges: ['og', 'pitch', 'week'], ring: 'reef', theme: 'xp', discord: true, midi: null }
-  };
-
   const P = {
     display: 'Your name',
     username: 'yourname',
@@ -51,9 +45,8 @@
   function load() {
     try { Object.assign(P, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* storage blocked: defaults */ }
     // Drop the old sample friends from devices that saved them before.
-    const SAMPLE_USERS = ['sinewave', 'hertzbreaker', 'overtonefan'];
+    const SAMPLE_USERS = ['sinewave', 'hertzbreaker', 'overtonefan', 'gradymacnaughton'];
     P.friends = (P.friends || []).filter((f) => !SAMPLE_USERS.includes(f.user));
-    if (!P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
   }
   function save() {
     try {
@@ -737,7 +730,7 @@
           <span><b>${esc(f.name)}</b><small>@${esc(f.user)} · ${status}</small></span>
         </button>
         ${act}
-        ${f.user === GRADY.user ? '' : `<button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>`}
+        <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
       </div>
       ${challenge}
       ${card}
@@ -762,10 +755,10 @@
     if (!AT.friends || !AT.friends.signedIn()) return;
     AT.friends.list().then((r) => {
       if (!r.ok || !r.data.friends) return;
-      P.friends = [Object.assign({ challenge: null }, GRADY)].concat(r.data.friends.map((f) => ({
+      P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: false,
         pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null
-      })));
+      }));
       save();
       socUpdate();
     });

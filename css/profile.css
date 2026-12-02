@@ -500,3 +500,10 @@ input.hp { display: none !important; }
   .bar .tools { padding-right: 306px; }
   .bar .brand { padding-right: 0; }
 }
+
+/* Round eleven: on phones the header chips sit in their own row under the brand, so they never cover the logo. */
+@media (max-width: 720px) {
+  .bar .brand { padding-right: 0; }
+  .chip-group { position: static; order: 3; justify-content: flex-end; width: 100%; margin: 0; }
+  .chip-btn { width: 40px; height: 40px; }
+}
