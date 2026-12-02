@@ -425,6 +425,7 @@
       el.innerHTML = `
         <div class="pf">
           <div class="pf-account" data-role="account"></div>
+          <div class="pf-signed-only">
           <div class="pf-card">
             <div class="pf-avatar" data-role="avatar"></div>
             <div class="pf-id">
@@ -458,6 +459,7 @@
             <b>School email</b>
             <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
             <button class="btn sm" data-act="schoolSoon">Verify school email</button>
+          </div>
           </div>
         </div>`;
       if (AT.renderAccount) AT.renderAccount(el.querySelector('[data-role="account"]'));

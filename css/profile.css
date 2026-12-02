@@ -507,3 +507,15 @@ input.hp { display: none !important; }
   .chip-group { position: static; order: 3; justify-content: flex-end; width: 100%; margin: 0; }
   .chip-btn { width: 40px; height: 40px; }
 }
+
+/* Round twelve: bigger Create account / Sign in buttons; on desktop the social links sit to the side of the sign-in box. */
+.pf-account .pf-account-btns .btn { padding: 12px 22px; font-size: 16px; border-radius: 999px; }
+.pf-account .social-row { margin: 6px 0 0; gap: 12px; }
+@media (min-width: 721px) {
+  .pf-account:has(.social-row) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-items: start; }
+  .pf-account .social-row { grid-column: 2; grid-row: 1 / 9; flex-direction: column; flex-wrap: nowrap; margin: 0; padding-left: 24px; border-left: 1px solid var(--accent); }
+}
+
+/* Round thirteen: until you sign in, the profile room shows only the account box. */
+.pf-signed-only { display: none; }
+body.signed-in .pf-signed-only { display: contents; }

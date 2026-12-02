@@ -6,7 +6,7 @@
   const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp'];
   const SAVE_EVERY = 60 * 1000;
 
-  const state = { user: null, mode: 'signup', busy: false, lastSaved: '', timer: null, root: null, msg: '' };
+  const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '' };
 
   async function api(path, method, body) {
     const opts = { method: method || 'GET', credentials: 'same-origin', headers: {} };
@@ -63,6 +63,7 @@
   function render() {
     const root = state.root;
     if (!root) return;
+    document.body.classList.toggle('signed-in', !!state.user);
     const social = AT.socialRowHTML ? AT.socialRowHTML() : '';
     if (state.user) {
       root.innerHTML = `
@@ -73,6 +74,17 @@
           <button class="btn sm" data-act="signOut" ${state.busy ? 'disabled' : ''}>Sign out</button>
         </div>
         ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}
+        ${social}`;
+      return;
+    }
+    if (!state.open) {
+      root.innerHTML = `
+        <b>You are using MEH without an account.</b>
+        <span>Your streak, XP, Brots and unlocks are saved on this device only. We strongly suggest making an account, so your progress follows you.</span>
+        <div class="pf-account-btns">
+          <button class="btn sm go" data-act="mode" data-mode="signup">Create account</button>
+          <button class="btn sm" data-act="mode" data-mode="login">Sign in</button>
+        </div>
         ${social}`;
       return;
     }
@@ -254,7 +266,7 @@
     if (!root || !root.contains(e.target)) return;
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    if (b.dataset.act === 'mode') { state.mode = b.dataset.mode; state.msg = ''; render(); }
+    if (b.dataset.act === 'mode') { state.mode = b.dataset.mode; state.open = true; state.msg = ''; render(); }
     else if (b.dataset.act === 'syncNow') {
       state.busy = true; render();
       state.msg = (await push()) ? 'Synced just now.' : 'Could not sync. Try again.';
