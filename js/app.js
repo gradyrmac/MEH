@@ -181,8 +181,7 @@
     const tiles = modeRooms().map((r) => (
       `<button class="room-tile" data-room="${r.id}" aria-label="${r.name}"><span class="ico ${ICON[r.id] || 'ico-sound'}" aria-hidden="true"></span><b>${r.name}</b></button>`
     )).join('');
-    const inboxTile = `<button class="room-tile inbox-tile" data-act="inbox" aria-label="Inbox"><span class="ico ico-inbox" aria-hidden="true"></span><b>Inbox</b><span class="inbox-badge" data-role="inboxBadge" hidden></span></button>`;
-    view.innerHTML = `<section class="room-tiles">${tiles}${inboxTile}</section>`;
+    view.innerHTML = `<section class="room-tiles">${tiles}</section>`;
     if (AT.inboxBadgeSync) AT.inboxBadgeSync();
   }
 

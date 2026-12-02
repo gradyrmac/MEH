@@ -90,20 +90,22 @@
     }
     const isSignup = state.mode === 'signup';
     root.innerHTML = `
-      <b>${isSignup ? 'Create an account' : 'Sign in'}</b>
-      <span>${isSignup
-        ? 'Your progress follows you to any device. Your username is public. Your email is optional, and is only used for sign-in help.'
-        : 'Sign in to load your saved progress on this device.'}</span>
-      <div class="pf-account-btns">
-        <button class="btn sm ${isSignup ? 'go' : ''}" data-act="mode" data-mode="signup">Create account</button>
-        <button class="btn sm ${isSignup ? '' : 'go'}" data-act="mode" data-mode="login">Sign in</button>
+      <div class="pf-auth-head">
+        <b>${isSignup ? 'Create your account' : 'Welcome back'}</b>
+        <span>${isSignup
+          ? 'Your progress follows you to any device. Your username is public. Your email is optional and is only used for sign-in help.'
+          : 'Sign in to load your saved progress on this device.'}</span>
+      </div>
+      <div class="seg" role="group" aria-label="Account">
+        <button class="seg-btn${isSignup ? ' on' : ''}" data-act="mode" data-mode="signup" aria-pressed="${isSignup}">Create account</button>
+        <button class="seg-btn${isSignup ? '' : ' on'}" data-act="mode" data-mode="login" aria-pressed="${!isSignup}">Sign in</button>
       </div>
       <form class="pf-auth" data-role="authForm" autocomplete="on">
         <label class="field">@username <input name="username" maxlength="20" required autocomplete="username" placeholder="letters, numbers or _"></label>
-        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="24" placeholder="How your name shows"></label>' : ''}
+        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="24" placeholder="How your name shows"></label>' : '<span></span>'}
         <label class="field">Password <input name="password" type="password" minlength="8" maxlength="200" required autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 8 characters' : ''}"></label>
-        ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : ''}
-        <div class="pf-account-btns"><button class="btn sm go" type="submit" ${state.busy ? 'disabled' : ''}>${isSignup ? 'Create account' : 'Sign in'}</button></div>
+        ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : '<span></span>'}
+        <button class="btn go pf-submit" type="submit" ${state.busy ? 'disabled' : ''}>${isSignup ? 'Create account' : 'Sign in'}</button>
       </form>
       ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}
       ${social}`;

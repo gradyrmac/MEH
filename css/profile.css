@@ -519,3 +519,26 @@ input.hp { display: none !important; }
 /* Round thirteen: until you sign in, the profile room shows only the account box. */
 .pf-signed-only { display: none; }
 body.signed-in .pf-signed-only { display: contents; }
+
+/* Round fourteen: six equal gate buttons; cleaner sign-in form. */
+.gate-btn.g-tools, .gate-btn.g-training, .gate-btn.g-social { min-height: 150px; grid-column: auto; }
+.gate-btn.g-inbox { position: relative; min-height: 150px; }
+.gate-btn.g-inbox .inbox-badge { top: 10px; right: 10px; }
+.gate.show .g-inbox { animation: gateRise .6s cubic-bezier(.2,.8,.2,1) .34s both; }
+@media (max-width: 720px) { .gate-btn.g-tools, .gate-btn.g-training, .gate-btn.g-social, .gate-btn.g-inbox { min-height: 110px; } }
+
+.pf-auth-head { display: grid; gap: 4px; }
+.pf-auth-head b { font-family: var(--font-head); font-size: 20px; }
+.pf-auth-head span { font-size: 14px; color: var(--text-dim); }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--panel-solid, #fff); border: 1px solid var(--btn-edge); width: fit-content; }
+.seg-btn { border: 0; background: transparent; color: var(--text-dim); font-family: var(--font-head); font-size: 15px; padding: 10px 20px; border-radius: 999px; cursor: pointer; }
+.seg-btn.on { background: var(--accent); color: var(--on-accent); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-auth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pf-auth .field { display: grid; gap: 6px; font-size: 13px; color: var(--text-dim); }
+.pf-auth .field input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 15px; border-radius: 12px; border: 1px solid var(--btn-edge); background: var(--panel-solid, #fff); color: var(--text); }
+.pf-auth .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pf-auth .pf-submit { grid-column: 1 / -1; padding: 14px; font-size: 16px; border-radius: 999px; }
+@media (max-width: 720px) { .pf-auth { grid-template-columns: 1fr; } }
+.gate-btn { min-height: 150px; }
+@media (max-width: 720px) { .gate-btn { min-height: 110px; } }
