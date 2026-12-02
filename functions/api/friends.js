@@ -1,0 +1,67 @@
+import { json, readJson, currentUser } from './_lib.js';
+
+// Friendships are stored once per pair, with the smaller user id in user_lo.
+// status is 'pending' until the other person accepts, then 'accepted'. requested_by says who asked.
+
+export async function onRequestGet({ request, env }) {
+  const me = await currentUser(request, env);
+  if (!me) return json({ error: 'Sign in first.' }, 401);
+  const rows = await env.DB.prepare(
+    `SELECT u.username, u.display, f.status, f.requested_by
+       FROM friendships f
+       JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
+      WHERE ? IN (f.user_lo, f.user_hi)
+      ORDER BY u.username`
+  ).bind(me.id, me.id).all();
+  const friends = (rows.results || []).map((r) => ({
+    username: r.username,
+    display: r.display,
+    status: r.status === 'accepted' ? 'accepted' : (r.requested_by === me.id ? 'outgoing' : 'incoming')
+  }));
+  return json({ friends });
+}
+
+export async function onRequestPost({ request, env }) {
+  const me = await currentUser(request, env);
+  if (!me) return json({ error: 'Sign in first.' }, 401);
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Something went wrong. Try again.' }, 400);
+  const action = String(body.action || '');
+  const username = String(body.username || '').trim().replace(/^@/, '').toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) return json({ error: 'That username does not look right.' }, 400);
+  if (username === me.username) return json({ error: 'That is you.' }, 400);
+
+  const other = await env.DB.prepare('SELECT id, username, display FROM users WHERE username = ?').bind(username).first();
+  if (!other) return json({ error: 'No account has that username.' }, 404);
+  const lo = Math.min(me.id, other.id);
+  const hi = Math.max(me.id, other.id);
+  const row = await env.DB.prepare('SELECT status, requested_by FROM friendships WHERE user_lo = ? AND user_hi = ?').bind(lo, hi).first();
+
+  if (action === 'request') {
+    if (row && row.status === 'accepted') return json({ error: 'You are already friends.' }, 409);
+    if (row && row.requested_by === me.id) return json({ error: 'Request already sent. Waiting for them.' }, 409);
+    if (row) {
+      // They already asked you, so asking back means yes.
+      await env.DB.prepare("UPDATE friendships SET status = 'accepted' WHERE user_lo = ? AND user_hi = ?").bind(lo, hi).run();
+      return json({ ok: true, message: `You are now friends with @${other.username}.` });
+    }
+    await env.DB.prepare(
+      "INSERT INTO friendships (user_lo, user_hi, status, requested_by, created) VALUES (?, ?, 'pending', ?, ?)"
+    ).bind(lo, hi, me.id, Date.now()).run();
+    return json({ ok: true, message: `Request sent to @${other.username}.` });
+  }
+
+  if (action === 'accept') {
+    if (!row || row.status !== 'pending' || row.requested_by === me.id) return json({ error: 'No request from them to accept.' }, 404);
+    await env.DB.prepare("UPDATE friendships SET status = 'accepted' WHERE user_lo = ? AND user_hi = ?").bind(lo, hi).run();
+    return json({ ok: true, message: `You are now friends with @${other.username}.` });
+  }
+
+  if (action === 'remove') {
+    // Unfriend, cancel your request, or decline theirs. All remove the same row.
+    await env.DB.prepare('DELETE FROM friendships WHERE user_lo = ? AND user_hi = ?').bind(lo, hi).run();
+    return json({ ok: true });
+  }
+
+  return json({ error: 'Unknown action.' }, 400);
+}

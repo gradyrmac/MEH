@@ -28,3 +28,13 @@ A free, in-browser tone lab for musicians. It is plain HTML, CSS and JavaScript 
 
 - Nothing is saved on a server. Share links carry your setup in the link itself.
 - Everything the feedback form sends goes to Web3Forms, then to your inbox.
+
+## Accounts and friends (server)
+
+The server runs as Cloudflare Pages Functions in `functions/`. Accounts, sessions, progress saves and friends live in a D1 database.
+
+1. **Database:** the database is called `meh`. Its tables are in `functions/schema.sql`. They are already created. The file is safe to run again.
+2. **Binding (required):** in Cloudflare, open Workers & Pages, then your MEH project, then Settings, then Bindings (or Functions). Add a D1 database binding with variable name `DB` and database `meh`. Save, then redeploy. Without this, sign-up, sign-in, saves and friends return an error. The rest of the site still works.
+3. **Before launch:** turn off `PREVIEW_MAX` and set `PREVIEW_BROTS` to 0 in `js/sec-profile.js`. Add sign-in rate limiting and password reset (needs Resend).
+
+Endpoints: `/api/signup`, `/api/login`, `/api/logout`, `/api/me`, `/api/save` (GET and POST), `/api/friends` (GET, and POST with `action`: `request`, `accept` or `remove`).

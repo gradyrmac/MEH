@@ -207,6 +207,7 @@
     { href: 'https://www.tiktok.com/@myearhertz', img: 'img/icon-tiktok.png', label: 'TikTok' }
   ];
   const socialRowHTML = () => `<div class="social-row">${SOCIAL.map((s) => `<a class="social-link" href="${s.href}" target="_blank" rel="noopener" aria-label="${s.label}, @myearhertz"><img src="${s.img}" alt=""><span>${s.label}</span></a>`).join('')}</div>`;
+  AT.socialRowHTML = socialRowHTML;
   AT.brotIcon = brotIcon;
 
   /* ---------- header chip: your picture and name ---------- */
@@ -429,15 +430,7 @@
       pRoot = el;
       el.innerHTML = `
         <div class="pf">
-          <div class="pf-account">
-            <b>You are using MEH without an account.</b>
-            <span>Your streak, XP, Brots and unlocks are saved on this device only. We strongly suggest making an account, so your progress follows you.</span>
-            <div class="pf-account-btns">
-              <button class="btn sm go" data-act="accountSoon">Create account</button>
-              <button class="btn sm" data-act="accountSoon">Sign in</button>
-            </div>
-            ${socialRowHTML()}
-          </div>
+          <div class="pf-account" data-role="account"></div>
           <div class="pf-school">
             <b>School email</b>
             <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
@@ -473,6 +466,7 @@
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
           </div>
         </div>`;
+      if (AT.renderAccount) AT.renderAccount(el.querySelector('[data-role="account"]'));
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-act]');
         if (!b) return;
@@ -725,9 +719,9 @@
 
   function friendRowHTML(f) {
     const open = openCards.has(f.user);
-    const status = f.pending ? 'Request pending' : `<span class="pf-dot${f.online ? '' : ' off'}"></span>${f.online ? 'Online' : 'Offline'}`;
+    const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : `<span class="pf-dot${f.online ? '' : ' off'}"></span>${f.online ? 'Online' : 'Offline'}`;
     const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
-    let act = '';
+    let act = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${esc(f.user)}">Accept</button>` : '';
     if (!f.pending) act = f.challenge
       ? `<span class="fr-sent">Challenge sent</span>`
       : `<button class="btn sm go" data-act="challenge" data-user="${esc(f.user)}">Challenge</button>`;
@@ -761,6 +755,19 @@
       <p class="muted">Tap a name to see their card. Challenge picks the game, length and sound, then sends the request.</p>
       <div class="pf-friends" data-role="friends"></div>
     </div>`;
+  }
+  // When signed in, the friend list comes from the server: accepted friends, plus requests in either direction.
+  function refreshServerFriends() {
+    if (!AT.friends || !AT.friends.signedIn()) return;
+    AT.friends.list().then((r) => {
+      if (!r.ok || !r.data.friends) return;
+      P.friends = r.data.friends.map((f) => ({
+        name: f.display || f.username, user: f.username, online: false,
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null
+      }));
+      save();
+      socUpdate();
+    });
   }
   // Copies your referral link. Friends can also type your @username when they make an account.
   function copyRefLink() {
@@ -925,10 +932,19 @@
         if (m) playMidi(m, u);
       } else if (act === 'challenge') {
         openChallenge(b.dataset.user);
+      } else if (act === 'accept') {
+        AT.friends.act('accept', b.dataset.user).then((r) => {
+          AT.toast(r.ok ? r.data.message : (r.data.error || 'Could not accept.'));
+          refreshServerFriends();
+        });
       } else if (act === 'unfriend') {
-        P.friends = P.friends.filter((f) => f.user !== b.dataset.user);
-        save();
-        socUpdate();
+        if (AT.friends && AT.friends.signedIn()) {
+          AT.friends.act('remove', b.dataset.user).then(() => refreshServerFriends());
+        } else {
+          P.friends = P.friends.filter((f) => f.user !== b.dataset.user);
+          save();
+          socUpdate();
+        }
       } else if (act === 'leaderboard') {
         const board = sq('[data-role="board"]');
         if (!board) return;
@@ -974,12 +990,13 @@
       const input = el.querySelector('[data-role="addUser"]');
       const u = input.value.trim().replace(/^@/, '').toLowerCase();
       if (!USER_RE.test(u)) { AT.toast('That username does not look right'); return; }
-      if (u === P.username || P.friends.some((f) => f.user === u)) { AT.toast('Already friends, or that is you'); return; }
-      P.friends.push({ name: u, user: u, online: false, pending: true, challenge: null });
+      if (u === P.username) { AT.toast("That's you"); return; }
+      if (!AT.friends || !AT.friends.signedIn()) { AT.toast('Sign in above to send friend requests.'); return; }
       input.value = '';
-      save();
-      socUpdate();
-      AT.toast('Request sent. Preview only.');
+      AT.friends.act('request', u).then((r) => {
+        AT.toast(r.ok ? r.data.message : (r.data.error || 'Could not send the request.'));
+        refreshServerFriends();
+      });
     });
   }
 
@@ -1011,6 +1028,7 @@
       el.innerHTML = friendsHTML();
       bindSocialEvents(el);
       socUpdate();
+      refreshServerFriends();
     },
     update: socUpdate,
     serialize() { return {}; },
