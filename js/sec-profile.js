@@ -27,7 +27,7 @@
   const UNLOCK_KEY = 'meh.unlocks';
   const STREAK_KEY = 'tonewright.streak';
   const XP_KEY = 'meh.xp';          // { xp, day }: XP from streak days, credited once per day
-  const RUN_KEY = 'meh.runxp';      // XP from finished ear runs (score ÷ 20)
+  const RUN_KEY = 'meh.runxp';      // legacy XP from older ear runs (score ÷ 20). New runs are stored in meh.econ.
   const FILTER_KEY = 'meh.filter';  // '0' turns the profanity filter off
   const OG_BEFORE = '2027-01-01';
   const USER_RE = /^[a-z0-9_]{3,20}$/;
@@ -45,22 +45,44 @@
   // Sample numbers for the preview. Nothing here reads a real account yet.
   // Real stats for this player. Filled in by finished runs (see AT.recordRun), never shared between players.
   const STATS_KEY = 'meh.stats';
-  const EMPTY_STATS = { answers: 0, correct: 0, misses: 0, runs: 0, clean: 0, bestScore: 0, fastAvg: null, lastBrots: 0 };
+  const EMPTY_STATS = { answers: 0, correct: 0, misses: 0, runs: 0, clean: 0, bestScore: 0, fastAvg: null, lastBrots: 0, easyRuns: 0, maxClean: 0, zeros: 0, jumps: 0, longestStreak: 0, pendingBest: 0, perfect: 0, quizRuns: 0 };
   function realStats() {
     try { return Object.assign({}, EMPTY_STATS, JSON.parse(localStorage.getItem(STATS_KEY)) || {}); } catch (e) { return Object.assign({}, EMPTY_STATS); }
   }
   // Called when a scored run finishes. Ear runs pass answers and correct; Audiate passes only a score.
-  AT.recordRun = ({ answers = 0, correct = 0, score = null, avgCorrect = null } = {}) => {
+  AT.recordRun = ({ answers = 0, correct = 0, score = null, avgCorrect = null, easy = false, maxed = false, flagged = false, jumps = 0, zeroQuiz = false, brots = 0, best = 0, perfect = false, quiz = false } = {}) => {
     const s = realStats();
     s.answers += answers; s.correct += correct; s.misses += Math.max(0, answers - correct);
     s.runs += 1;
     if (answers > 0 && correct === answers) s.clean += 1;
-    if (score != null) s.bestScore = Math.max(s.bestScore, score);
+    if (score != null) {
+      // A run the bot check flagged does not count for your best until you pass that check.
+      if (flagged) s.pendingBest = Math.max(s.pendingBest || 0, score);
+      else s.bestScore = Math.max(s.bestScore, score);
+      s.lastBrots = brots;
+    }
     // Fastest average answer: only runs with at least 10 correct answers count.
-    if (avgCorrect != null && correct >= 10 && (s.fastAvg == null || avgCorrect < s.fastAvg)) s.fastAvg = avgCorrect;
-    if (score != null) s.lastBrots = Math.round(score / 20);
+    if (avgCorrect != null && correct >= 10 && !flagged && (s.fastAvg == null || avgCorrect < s.fastAvg)) s.fastAvg = avgCorrect;
+    if (easy) s.easyRuns = (s.easyRuns || 0) + 1;
+    if (maxed) s.maxClean = (s.maxClean || 0) + 1;
+    if (zeroQuiz) s.zeros = (s.zeros || 0) + 1;
+    s.jumps = (s.jumps || 0) + jumps;
+    if (perfect) s.perfect = (s.perfect || 0) + 1;
+    if (quiz) s.quizRuns = (s.quizRuns || 0) + 1;
+    s.longestStreak = Math.max(s.longestStreak || 0, best);
     try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) { /* not saved */ }
     renderChip();
+  };
+
+  // Called when someone passes the bot check. A flagged run's score only counts from here on.
+  AT.passBotCheck = () => {
+    const s = realStats();
+    s.verified = true;
+    s.bestScore = Math.max(s.bestScore, s.pendingBest || 0);
+    s.pendingBest = 0;
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) { /* not saved */ }
+    renderChip();
+    AT.toast && AT.toast('Thanks, you are verified.');
   };
 
   const P = {
@@ -125,6 +147,8 @@
   /* ---------- XP: streak days, badges and ear runs ---------- */
   // Each day you open the site earns 10 XP, plus 1 more for every full week of streak, capped at 20 a day.
   const dailyXp = (s) => (s < 1 ? 10 : Math.min(20, 10 + Math.floor((s - 1) / 7)));
+  // Each day you open the site also earns Brots: 1, plus 1 more for every full week of streak, capped at 10 a day.
+  const streakBrots = (s) => (s < 1 ? 1 : Math.min(10, 1 + Math.floor((s - 1) / 7)));
   function ledger() {
     try { return Object.assign({ xp: 0, day: '' }, JSON.parse(localStorage.getItem(XP_KEY))); } catch (e) { return { xp: 0, day: '' }; }
   }
@@ -135,21 +159,37 @@
     const today = localDay();
     if (l.day === today) return;
     l.xp += dailyXp(streak());
+    l.brots = (l.brots || 0) + streakBrots(streak());
     l.day = today;
     saveLedger(l);
     renderChip();
   }
   AT.creditDay = creditDay;
   function runXp() { try { return Number(localStorage.getItem(RUN_KEY)) || 0; } catch (e) { return 0; } }
-  // Every finished scored ear run adds its Sonuscore ÷ 20.
-  AT.addRunXp = (x) => {
-    const v = runXp() + Math.max(0, x);
-    try { localStorage.setItem(RUN_KEY, String(v)); } catch (e) { /* not saved */ }
+  // Ear runs: XP is Sonuscore ÷ 10 (up to 100 XP a day). Brots are Sonuscore ÷ 50 (up to 20 Brots a day).
+  // The daily caps keep a whole day of playing from buying much. Legacy XP from older runs stays in RUN_KEY.
+  const DAILY_RUN_XP = 100;
+  const DAILY_RUN_BROTS = 20;
+  const ECON_KEY = 'meh.econ';
+  const freshEcon = () => ({ day: '', xpDay: 0, brotDay: 0, runXp: 0, runBrots: 0 });
+  function econ() { try { return Object.assign(freshEcon(), JSON.parse(localStorage.getItem(ECON_KEY))); } catch (e) { return freshEcon(); } }
+  // Called once for every finished scored run. Returns what was actually credited.
+  AT.addRun = (score) => {
+    const e = econ();
+    const today = localDay();
+    if (e.day !== today) { e.day = today; e.xpDay = 0; e.brotDay = 0; }
+    const xp = Math.max(0, Math.min(DAILY_RUN_XP - e.xpDay, Math.floor(score / 10)));
+    const brots = Math.max(0, Math.min(DAILY_RUN_BROTS - e.brotDay, Math.floor(score / 50)));
+    e.xpDay += xp; e.brotDay += brots; e.runXp += xp; e.runBrots += brots;
+    try { localStorage.setItem(ECON_KEY, JSON.stringify(e)); } catch (err) { /* not saved */ }
     renderChip();
+    return { xp, brots };
   };
 
   // Badges are placeholders. Names and wording are drafts for the real creative pass later.
   const BADGE_XP = 50;
+  // Read by the FAQ, so its numbers always match the code.
+  AT.rules = { DAILY_RUN_XP, DAILY_RUN_BROTS, BADGE_XP, REFERRAL_XP: 250, MAX_LEVEL };
   const BADGES = [
     { id: 'brovertone', name: 'Brovertone', desc: 'Add 5 friends', ok: () => accepted().length >= 5 },
     { id: 'og', name: 'OG', desc: 'Joined before 2027', ok: () => isOG() },
@@ -157,10 +197,19 @@
     { id: 'hundred', name: 'Hundred Club', desc: '100-day streak', ok: () => streak() >= 100 },
     { id: 'magnet', name: 'L’aimant', desc: '10 friends', ok: () => accepted().length >= 10 },
     { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => realStats().misses >= 1 },
-    { id: 'pitch', name: 'Pitch Perfect', desc: '100% on a quiz', ok: () => realStats().answers > 0 && realStats().misses === 0 },
+    { id: 'pitch', name: 'Test Taker', desc: '100% on a quiz', ok: () => (realStats().perfect || 0) >= 1 },
     { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => realStats().runs >= 1 },
     { id: 'discord', name: 'Discord linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
-    { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified }
+    { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified },
+    { id: 'locked', name: 'Locked In', desc: '100% on the maximum question count', ok: () => (realStats().maxClean || 0) >= 1 },
+    { id: 'bread', name: 'Bread', desc: 'Earn 1,000 Brots', ok: () => earned() >= 1000 },
+    { id: 'bakery', name: 'Bakery', desc: 'Earn 10,000 Brots', ok: () => earned() >= 10000 },
+    { id: 'better', name: 'I’m Better', desc: 'Reach level 100', ok: () => level() >= MAX_LEVEL },
+    { id: 'wheels', name: 'Training Wheels', desc: 'Finish a training run on the easiest settings', ok: () => (realStats().easyRuns || 0) >= 1 },
+    { id: 'master', name: 'Master', desc: 'Sonuscore above 900', ok: () => realStats().bestScore > 900 },
+    { id: 'jumped', name: 'Jumped the gun', desc: 'Answer before the second note', ok: () => (realStats().jumps || 0) >= 1 },
+    { id: 'yikes', name: 'Yikes', desc: 'Score 0 on a quiz', ok: () => (realStats().zeros || 0) >= 1 },
+    { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified }
   ];
   const badgeById = (id) => BADGES.find((b) => b.id === id);
   const hasBadge = (b) => previewOn() || b.ok();
@@ -211,10 +260,19 @@
     try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(list)); } catch (e) { /* not saved */ }
   }
   // Total XP: streak XP, badge XP and ear-run XP. Spending Brots never changes it.
-  const realEarned = () => Math.floor(ledger().xp + runXp() + BADGES.filter(hasBadge).length * BADGE_XP + (AT.refBonus || 0));
+  // Status badges depend on XP or Brots, so they are left out of those totals (otherwise they would count themselves).
+  const STATUS_BADGES = ['bread', 'bakery', 'better'];
+  // Brots for each badge, paid once while you hold it.
+  const BADGE_BROTS = { brovertone: 10, og: 20, week: 10, hundred: 50, magnet: 15, hertz: 2, pitch: 10, sound: 5, discord: 10, nerd: 15, locked: 25, jumped: 2, yikes: 2, human: 5, wheels: 5, master: 50 };
+  const earnedBadges = () => BADGES.filter((b) => !STATUS_BADGES.includes(b.id) && hasBadge(b));
+  AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: BADGE_BROTS[b.id] || 0, status: STATUS_BADGES.includes(b.id) }));
+  // XP: level progress. Streak XP, ear-run XP, badge XP and referral XP.
+  const realEarned = () => Math.floor(ledger().xp + runXp() + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
+  // Brots: the shop currency. Streak Brots, ear-run Brots and badge Brots. Spending never lowers either total.
+  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + earnedBadges().reduce((sum, b) => sum + (BADGE_BROTS[b.id] || 0), 0));
   const earned = () => (previewOn() ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
-  const balance = () => earned() + previewBrots() - spent();
+  const balance = () => brotsEarned() + previewBrots() - spent();
   const level = () => Math.min(MAX_LEVEL, Math.floor(earned() / 100) + 1);
   const xpInLevel = () => (level() >= MAX_LEVEL ? 100 : earned() % 100);
 
@@ -247,18 +305,18 @@
   AT.renderChip = renderChip;
 
   /* ---------- stats, rings, MIDI and the public card ---------- */
-  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STATS = [['wl', 'W / L (1v1 only)'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['longest', 'Longest answer streak'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
   const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
 
   function statsList() {
     const s = realStats();
     return {
-      wins: '—',              // wins and losses are not tracked yet
-      ratio: '—',
+      wl: '—',                // W / L counts only 1v1 matches against other players. Those results are not recorded yet.
       best: s.bestScore ? s.bestScore.toFixed(1) : '—',
       speed: s.runs,
       fastest: s.fastAvg == null ? '—' : s.fastAvg.toFixed(2) + ' s',
-      quizzes: '—',           // quizzes are not tracked yet
+      quizzes: s.quizRuns || 0,
+      longest: s.longestStreak || 0,
       answers: s.answers.toLocaleString(),
       accuracy: s.answers ? Math.round((100 * s.correct) / s.answers) + '%' : '—',
       streak: streak(),
@@ -760,7 +818,7 @@
       <div class="pf-friend">
         <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${f.card && !f.pending ? '' : ' disabled'}>
           <i>${avatar}</i>
-          <span><b>${esc(f.name)}${f.pending || f.incoming ? '' : `<i class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></i>`}</b><small>@${esc(f.user)}${status ? ' · ' + status : ''}</small></span>
+          <span><b>${esc(f.name)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}</b><small>@${esc(f.user)}${status ? ' · ' + status : ''}</small></span>
         </button>
         ${act}
         <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
@@ -1095,7 +1153,7 @@
           <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1)}</span></div>
           <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>
         </div>
-        <div class="shop-grid">${SHOP.map((item) => {
+        <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {
           const has = shopIsOwned(item);
           const can = !has && bal >= item.price;
           let act;

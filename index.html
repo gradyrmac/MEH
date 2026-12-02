@@ -116,14 +116,23 @@
 
 <div class="gate" id="gate" role="dialog" aria-label="Where to?" hidden>
   <img class="gate-logo" id="gateLogo" src="img/meh-logo.png" alt="">
-  <div class="gate-row">
+  <section class="gate-group">
+    <h2 class="gate-title">Workshop</h2>
+    <div class="gate-row gate-main">
     <button class="gate-btn g-tools" type="button" data-act="gatePick" data-pick="tools"><b>Tools</b><span>Sound Lab, Theory, MIDI, Custom Build</span></button>
     <button class="gate-btn g-training" type="button" data-act="gatePick" data-pick="training"><b>Training</b><span>Ear Training, Auditation, Practice</span></button>
+    <button class="gate-btn g-daw" type="button" disabled aria-disabled="true"><b>DAW</b><span>Coming soon</span></button>
+    </div>
+  </section>
+  <section class="gate-group gate-small">
+    <div class="gate-row gate-mini">
     <button class="gate-btn g-shop" type="button" data-act="gatePick" data-pick="shop"><b>Shop</b><span>Themes for your Brots</span></button>
     <button class="gate-btn g-profile" type="button" data-act="gatePick" data-pick="profile"><b>Profile</b><span>Level, card and name</span></button>
     <button class="gate-btn g-social" type="button" data-act="gatePick" data-pick="social"><b>Social</b><span>Friends, 1v1 and guilds</span></button>
     <button class="gate-btn g-inbox" type="button" data-act="inbox" aria-label="Inbox"><b>Inbox</b><span>Friend requests and news</span><span class="inbox-badge" data-role="inboxBadge" hidden></span></button>
-  </div>
+    <button class="gate-btn g-faq" type="button" data-act="gatePick" data-pick="faq"><b>FAQ</b><span>How XP, Brots and Sonuscore work</span></button>
+    </div>
+  </section>
 </div>
 
 <div class="wrap">
@@ -134,7 +143,6 @@
         <img class="logo-img" id="brandLogo" src="img/meh-logo.png" alt="MEH logo, tap to pick a house" title="Pick a house" tabindex="0" role="button">
         <div>
           <h1>MEH</h1>
-          <span class="brand-sub">Music Megatool</span>
           <span class="roomname" id="roomName">Home</span>
         </div>
       </div>
@@ -251,6 +259,7 @@
 <script src="js/sec-profile.js"></script>
 <script src="js/sec-account.js"></script>
 <script src="js/sec-audiate.js"></script>
+<script src="js/sec-faq.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

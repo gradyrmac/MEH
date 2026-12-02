@@ -530,10 +530,10 @@ body.signed-in .pf-signed-only { display: contents; }
 .pf-auth-head { display: grid; gap: 4px; }
 .pf-auth-head b { font-family: var(--font-head); font-size: 20px; }
 .pf-auth-head span { font-size: 14px; color: var(--text-dim); }
-.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--panel-solid, #fff); border: 1px solid var(--btn-edge); width: fit-content; }
-.seg-btn { border: 0; background: transparent; color: var(--text-dim); font-family: var(--font-head); font-size: 15px; padding: 10px 20px; border-radius: 999px; cursor: pointer; }
-.seg-btn.on { background: var(--accent); color: var(--on-accent); }
-.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.authseg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--panel-solid, #fff); border: 1px solid var(--btn-edge); width: fit-content; }
+.authseg-btn { border: 0; background: transparent; color: var(--text-dim); font-family: var(--font-head); font-size: 15px; padding: 10px 20px; border-radius: 999px; cursor: pointer; }
+.authseg-btn.on { background: var(--accent); color: var(--on-accent); }
+.authseg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pf-auth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .pf-auth .field { display: grid; gap: 6px; font-size: 13px; color: var(--text-dim); }
 .pf-auth .field input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 15px; border-radius: 12px; border: 1px solid var(--btn-edge); background: var(--panel-solid, #fff); color: var(--text); }
@@ -575,3 +575,52 @@ body.signed-in .pf-signed-only { display: contents; }
 .refer-form .field { display: grid; gap: 6px; font-size: 13px; color: var(--text-dim); }
 .refer-form .field input { padding: 11px 13px; border-radius: 12px; border: 1px solid var(--btn-edge); font-size: 15px; background: var(--panel-solid, #fff); color: var(--text); }
 .refer-done { font-size: 15px; color: var(--text-dim); }
+
+/* Brots figure on the profile panel: bigger so it reads as the headline number. */
+.pf-stat.big b { font-size: 44px; line-height: 1.05; }
+.pf-stat.big b .ico { width: 34px; height: 34px; vertical-align: -6px; }
+
+/* Default profile picture: brighter, so it reads as a soft placeholder, not a dimmed one. */
+.pic-default { opacity: .95; filter: brightness(1.25); }
+
+/* Level "More" button: bigger on desktop so it is easy to find. */
+@media (min-width: 721px) {
+  [data-act="more"] { min-height: 46px; padding: 12px 24px; font-size: 16px; }
+}
+
+/* Gate groups: Workshop (Tools, Training, later the DAW) and a smaller row for the rest. */
+.gate-group { width: min(760px, 100%); display: grid; gap: 10px; }
+.gate-title { margin: 0; font-family: var(--font-head); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); text-align: left; }
+.gate-mini { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.gate-mini .gate-btn { min-height: 96px; padding: 14px; }
+.gate-mini .gate-btn b { font-size: 17px; }
+.gate-mini .gate-btn > span:not(.inbox-badge) { display: none; }
+.gate-mini .gate-btn.g-social { grid-column: auto; min-height: 96px; }
+@media (max-width: 720px) {
+  .gate-mini { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gate-mini .gate-btn { min-height: 80px; }
+}
+
+/* Bot check popup: shown after a run whose answers were all almost exactly the same speed. */
+.bot-check { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(8, 10, 18, .55); }
+.bot-box { max-width: 380px; width: 100%; padding: 22px; border-radius: 18px; background: var(--panel-solid, #fff); border: 1px solid var(--btn-edge); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); display: grid; gap: 12px; }
+.bot-box b { font-family: var(--font-head); font-size: 22px; }
+.bot-box p { margin: 0; color: var(--text-dim); line-height: 1.5; }
+
+/* FAQ page */
+.faq { display: grid; gap: 10px; max-width: 760px; margin: 0 auto; }
+.faq-lead { margin: 0 0 6px; color: var(--text-dim); }
+.faq-item { border: 1px solid var(--btn-edge); border-radius: 14px; background: var(--panel-solid, #fff); padding: 12px 16px; }
+.faq-item summary { cursor: pointer; font-family: var(--font-head); font-size: 17px; padding: 4px 0; }
+.faq-item > *:not(summary) { margin: 10px 0 0; line-height: 1.55; }
+.faq-item ul, .faq-item ol { padding-left: 20px; }
+.faq-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.faq-table th, .faq-table td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--btn-edge); vertical-align: top; }
+.faq-table thead th { border-top: 0; color: var(--text-dim); font-weight: 600; }
+.faq-opt { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+
+/* Workshop: three tiles in a row on a desktop. The DAW tile is a placeholder until it exists. */
+.gate-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gate-btn.g-daw { opacity: .6; cursor: default; }
+.gate-btn.g-daw:hover, .gate-btn.g-daw:focus-visible { border-color: var(--btn-edge); }
+@media (max-width: 720px) { .gate-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

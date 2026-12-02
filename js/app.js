@@ -68,6 +68,12 @@
       blurb: 'Friends, 1v1 and guilds.',
       sections: ['publicprofile', 'friends', 'guilds'],
       guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, length and sound. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
+    },
+    {
+      id: 'faq', name: 'FAQ',
+      blurb: 'How XP, Brots, Sonuscore and badges work.',
+      sections: ['faq'],
+      guide: 'Tap a question to open it. The numbers here are the ones the site uses.'
     }
   ];
 
@@ -417,7 +423,7 @@
   function chooseGate(pick) {
     if (pick === 'tools' || pick === 'training') APP.mode = pick;
     else if (!APP.mode) APP.mode = 'tools';
-    renderRoom(pick === 'shop' || pick === 'profile' || pick === 'social' ? pick : 'home');
+    renderRoom(pick === 'shop' || pick === 'profile' || pick === 'social' || pick === 'faq' ? pick : 'home');
     const gate = $('gate');
     const brand = $('brandLogo');
     const from = $('gateLogo').getBoundingClientRect();
@@ -546,6 +552,17 @@
 
   function bind() {
     initDropdowns();
+    // Easter egg: tapping the MEH face on the house screen makes it look mad for a second.
+    const gateFace = $('gateLogo');
+    if (gateFace) {
+      let madTimer = null;
+      gateFace.addEventListener('click', () => {
+        if (!gateFace.dataset.normal) gateFace.dataset.normal = gateFace.getAttribute('src');
+        gateFace.setAttribute('src', 'img/emote-mad.png');
+        clearTimeout(madTimer);
+        madTimer = setTimeout(() => gateFace.setAttribute('src', gateFace.dataset.normal), 1000);
+      });
+    }
     $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
     $('menu').addEventListener('click', (e) => e.stopPropagation());
     document.addEventListener('click', () => toggleMenu(false));

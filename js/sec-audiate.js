@@ -119,7 +119,7 @@
     cancelAnimationFrame(S.raf);
     stopMic();
     AT.halt(GROUP);
-    AT.addRunXp && AT.addRunXp(score / 20);
+    AT.addRun && AT.addRun(score);
     AT.recordRun && AT.recordRun({ score });
     setText('[data-role="target"]', 'Score ' + score.toFixed(1) + ' / 1000');
     setText('[data-role="status"]', 'Run finished. Faster matches score higher. The score is worth ' + (score / 10).toFixed(1) + ' XP.');

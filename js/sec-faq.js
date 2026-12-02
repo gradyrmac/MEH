@@ -1,0 +1,190 @@
+/* Section: FAQ. How XP, Brots, Sonuscore, streaks and badges work, plus what MEH records and how to opt out.
+   The numbers come from AT.rules and AT.badgeList (set in sec-profile.js), so this page always matches the code.
+   Also holds AT.track, which sends anonymous visit and run records (see the privacy policy). */
+(function () {
+  'use strict';
+  const AT = window.AT;
+
+  /* ---------- anonymous records ---------- */
+  const OPT_OUT = 'meh.noStats';
+  const optedOut = () => { try { return localStorage.getItem(OPT_OUT) === '1'; } catch (e) { return false; } };
+  AT.setStatsOptOut = (off) => { try { localStorage.setItem(OPT_OUT, off ? '1' : '0'); } catch (e) { /* not saved */ } };
+
+  // A random ID kept on this device. It is not your name, email or IP address.
+  function visitorId() {
+    try {
+      let v = localStorage.getItem('meh.visitor');
+      if (!v) {
+        v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('meh.visitor', v);
+      }
+      return v;
+    } catch (e) { return ''; }
+  }
+
+  // Where this device first came from: a ?src= tag on the link, else the site host that linked to MEH, else direct.
+  function sourceOf() {
+    try {
+      let s = localStorage.getItem('meh.src');
+      if (s === null) {
+        const tag = new URLSearchParams(location.search).get('src');
+        let host = '';
+        try { host = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { host = ''; }
+        s = tag ? 'tag:' + tag.slice(0, 40) : (host && host !== location.hostname ? 'site:' + host.slice(0, 80) : 'direct');
+        localStorage.setItem('meh.src', s);
+      }
+      return s;
+    } catch (e) { return ''; }
+  }
+
+  AT.trackEvent = (kind, data) => {
+    if (optedOut()) return;
+    const body = JSON.stringify({ kind, data: data || {}, visitor: visitorId(), src: sourceOf() });
+    try { fetch('/api/event', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {}); } catch (e) { /* offline or blocked */ }
+  };
+
+  // One visit record per day.
+  (function trackVisit() {
+    const today = new Date().toDateString();
+    try {
+      if (localStorage.getItem('meh.visitDay') === today) return;
+      localStorage.setItem('meh.visitDay', today);
+    } catch (e) { return; }
+    AT.trackEvent('visit');
+  })();
+
+  /* ---------- the FAQ page ---------- */
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const n = (x) => Number(x).toLocaleString();
+
+  function badgeRows() {
+    const list = AT.badgeList ? AT.badgeList() : [];
+    return list.map((b) => {
+      const reward = b.status ? 'Level and Brots badge, no extra reward' : (b.brots ? '+' + n(b.brots) + ' Brots' : 'No Brots') + ' and ' + n(AT.rules.BADGE_XP) + ' XP';
+      return `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.desc)}</td><td>${esc(reward)}</td></tr>`;
+    }).join('');
+  }
+
+  function faqHTML() {
+    const R = AT.rules || { DAILY_RUN_XP: 100, DAILY_RUN_BROTS: 20, BADGE_XP: 50, REFERRAL_XP: 250, MAX_LEVEL: 100 };
+    return `
+    <div class="faq">
+      <p class="faq-lead">Short answers first, then the detail. Every number here is the number the site uses.</p>
+
+      <details class="faq-item" open>
+        <summary>What is the difference between XP and Brots?</summary>
+        <p><b>XP</b> decides your level. Every 100 XP is one level, up to level ${R.MAX_LEVEL}.</p>
+        <p><b>Brots</b> are the Shop currency. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I get XP?</summary>
+        <ul>
+          <li><b>Opening MEH:</b> 10 XP a day on your streak, plus 1 more for each full week of streak, up to 20 a day.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 10, up to ${n(R.DAILY_RUN_XP)} XP a day from runs.</li>
+          <li><b>Badges:</b> ${n(R.BADGE_XP)} XP for each badge you hold.</li>
+          <li><b>Referrals:</b> ${n(R.REFERRAL_XP)} XP when you refer someone, and ${n(R.REFERRAL_XP)} XP when someone refers you.</li>
+        </ul>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I get Brots?</summary>
+        <ul>
+          <li><b>Opening MEH:</b> 1 Brot a day on your streak, plus 1 more for each full week, up to 10 a day.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50, up to ${n(R.DAILY_RUN_BROTS)} Brots a day from runs.</li>
+          <li><b>Badges:</b> each badge pays its own amount once. The full list is below.</li>
+        </ul>
+        <p>Playing all day adds at most ${n(R.DAILY_RUN_BROTS)} Brots from runs and 10 from your streak. Referrals pay XP, not Brots.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why do quiz runs give nothing?</summary>
+        <p>Quizzes have no clock, so they have no Sonuscore. They still count for your stats, your accuracy, your grade, and badges such as Test Taker, Locked In and Yikes. They give no XP or Brots.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is Sonuscore?</summary>
+        <p>Sonuscore is your score for a timed run. It is <b>ceiling × accuracy × speed</b>.</p>
+        <ul>
+          <li><b>Ceiling:</b> how hard the setup is. Interval runs start at 400, and each of the six harder settings below adds 100.</li>
+          <li><b>Accuracy:</b> correct answers ÷ all answers.</li>
+          <li><b>Speed:</b> answers up to 0.5 seconds keep full speed. It falls gently after that, down to half speed.</li>
+        </ul>
+        <p>An answer given before the second note has started counts as a miss, and the card says "Too early".</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I get a higher Sonuscore?</summary>
+        <p>Turn on the six harder interval settings. Each one adds 100 to the ceiling, so only all six reach 1000:</p>
+        <ol>
+          <li>Any ninth or above in the pool.</li>
+          <li>Simultaneous notes, instead of one after another.</li>
+          <li>Just tuning.</li>
+          <li>Instant next question.</li>
+          <li>A 120 second run.</li>
+          <li>Every interval in the pool.</li>
+        </ol>
+        <p>Then answer correctly and in about a second or less. A run with all six settings, perfect accuracy and answers near one second scores about 950. That is the Master range. Master is above 900.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the bot check?</summary>
+        <p>If 10 or more of your correct answers in one run all land within 0.05 seconds of each other, MEH asks you to confirm you are a person. Passing earns the Verified Human badge. Until you pass, that run's score does not count toward your best Sonuscore.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What do streaks count?</summary>
+        <p>Your streak is how many days in a row you have opened MEH on this device. Miss a day and it starts again at 1. Longest answer streak is different: it is the longest run of correct answers you have had inside one run.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What do W and L mean?</summary>
+        <p>Wins and losses only count in 1v1 matches against other players. They do not count solo runs. The 1v1 results are not recorded yet, so the stat shows a dash for now.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do levels and the Shop work?</summary>
+        <p>Level is your XP ÷ 100, plus one, up to level ${R.MAX_LEVEL}. Open the Shop from the gate, and buy a theme with Brots. Once bought, it stays yours, and you pick it under Use this theme.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do referrals work?</summary>
+        <p>Under Profile, use Who referred you? and enter the @username of the person who referred you. You can do this once. It pays ${n(R.REFERRAL_XP)} XP to both of you.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are the badges, and what do they pay?</summary>
+        <table class="faq-table">
+          <thead><tr><th scope="col">Badge</th><th scope="col">How to earn it</th><th scope="col">Reward</th></tr></thead>
+          <tbody>${badgeRows()}</tbody>
+        </table>
+        <p>Bread, Bakery and I'm Better are status badges. They come from your totals, so they do not pay extra.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What does MEH record about me?</summary>
+        <ul>
+          <li><b>Once a day:</b> a visit record, with where you came from (a link tag, the site that linked to MEH, or direct).</li>
+          <li><b>Each finished run:</b> its mode, category, length, number of questions, score, accuracy, average answer time, and whether a bot check or a jump happened.</li>
+          <li><b>Linked to:</b> a random ID kept on this device, and your account ID if you are signed in. We do not store your name, email or IP address in these records.</li>
+        </ul>
+        <p>These records feed the statistics in the <a href="privacy.html">privacy policy</a>. You can turn them off below. Your own stats and progress stay on this device either way.</p>
+        <label class="chk faq-opt"><input type="checkbox" data-role="optout"> Do not record my anonymous play on this device</label>
+      </details>
+    </div>`;
+  }
+
+  AT.define({
+    id: 'faq',
+    title: 'FAQ',
+    wide: true,
+    mount(el) {
+      el.innerHTML = faqHTML();
+      const box = el.querySelector('[data-role="optout"]');
+      if (box) {
+        box.checked = optedOut();
+        box.addEventListener('change', () => AT.setStatsOptOut(box.checked));
+      }
+    }
+  });
+})();

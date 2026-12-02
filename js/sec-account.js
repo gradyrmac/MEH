@@ -70,7 +70,7 @@
   // The one-time referral: once set, it can't be changed.
   function referralHTML() {
     const ref = state.referral || {};
-    if (ref.referredBy) return `<div class="refer-done"><span>Referred by <b>@${esc(ref.referredBy)}</b></span></div>`;
+    if (ref.referredBy) return '';
     if (!state.referOpen) return `<div class="pf-account-btns"><button class="btn sm go" data-act="openRefer">Who referred you?</button></div>`;
     return `<form class="refer-form" data-role="referForm">
       <label class="field">Username of the person who referred you<input name="referrer" maxlength="21" placeholder="@username" required autocomplete="off"></label>
@@ -126,9 +126,9 @@
           ? 'Your progress follows you to any device. Your username is public. Your email is optional and is only used for sign-in help.'
           : 'Sign in to load your saved progress on this device.'}</span>
       </div>
-      <div class="seg" role="group" aria-label="Account">
-        <button class="seg-btn${isSignup ? ' on' : ''}" data-act="mode" data-mode="signup" aria-pressed="${isSignup}">Create account</button>
-        <button class="seg-btn${isSignup ? '' : ' on'}" data-act="mode" data-mode="login" aria-pressed="${!isSignup}">Sign in</button>
+      <div class="authseg" role="group" aria-label="Account">
+        <button class="authseg-btn${isSignup ? ' on' : ''}" data-act="mode" data-mode="signup" aria-pressed="${isSignup}">Create account</button>
+        <button class="authseg-btn${isSignup ? '' : ' on'}" data-act="mode" data-mode="login" aria-pressed="${!isSignup}">Sign in</button>
       </div>
       <form class="pf-auth" data-role="authForm" autocomplete="on">
         <label class="field">@username <input name="username" maxlength="20" required autocomplete="username" placeholder="letters, numbers or _"></label>
@@ -203,7 +203,7 @@
     state.user = r.ok && r.data.user ? r.data.user : null;
     const ref = (r.ok && r.data.referral) || {};
     state.referral = state.user ? ref : null;
-    // Brots from referrals: 250 for being referred, and 250 for each person you referred.
+    // XP from referrals: 250 for being referred, and 250 for each person you referred.
     AT.refBonus = state.user ? (ref.referredBy ? 250 : 0) + (Number(ref.referrals) || 0) * 250 : 0;
     if (AT.renderChip) AT.renderChip();
     const isAdmin = !!(state.user && state.user.admin);

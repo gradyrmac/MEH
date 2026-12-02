@@ -223,7 +223,8 @@
     E.card = null;
     E.run = {
       mode: E.mode, len: E.len, target: E.count, startedAt: performance.now(), deadline: performance.now() + E.len * 1000,
-      correct: 0, total: 0, streak: 0, best: 0, points: 0, times: [], answers: [], items: {}
+      correct: 0, total: 0, streak: 0, best: 0, points: 0, times: [], answers: [], items: {}, jumps: 0,
+      cat: E.cat, hard: E.cat === 'intervals' ? hardSettingsOn() : 0
     };
     AT.every(GROUP, 200, tick);
     E.queued = makeQuestion();
@@ -252,14 +253,18 @@
     const secs = (performance.now() - q.start) / 1000;
     q.answered = true;
     q.picked = opt.id;
-    q.ok = opt.id === q.answer;
+    // Answering before the second note has started counts as a miss.
+    const jumped = E.melodic && E.cat === 'intervals' && !E.arp && performance.now() < q.start;
+    q.jumped = jumped;
+    q.ok = !jumped && opt.id === q.answer;
+    if (jumped) r.jumps += 1;
     // Flash the chosen button green (or red for a miss), and the right answer green, for about a second.
     const flash = (i, cls) => { const el = document.querySelector('[data-act="answer"][data-idx="' + i + '"]'); if (!el) return; el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 950); };
     flash(idx, q.ok ? 'flash-good' : 'flash-bad');
     if (!q.ok) { const ci = q.options.findIndex((o) => o.id === q.answer); if (ci >= 0) flash(ci, 'flash-good'); }
-    q.secs = secs;
+    q.secs = jumped ? 0 : secs;
     r.total++;
-    r.times.push(secs);
+    if (!jumped) r.times.push(secs);
     // Quality: a correct answer earns its weight, scaled by its speed factor (see speedFactor).
     // A miss earns nothing here; accuracy is applied in the score instead.
     const speed = speedFactor(secs, TAU[E.cat]);
@@ -271,7 +276,7 @@
     const it = r.items[itemKey] || (r.items[itemKey] = { label: itemLabel, n: 0, ok: 0, t: 0 });
     it.n++;
     if (q.ok) it.ok++;
-    it.t += secs;
+    if (!jumped) it.t += secs;
     if (q.ok) {
       r.correct++; r.streak++; r.best = Math.max(r.best, r.streak);
     } else {
@@ -323,7 +328,8 @@
     const right = r.answers.filter((a) => a.ok);
     const speed = right.length ? right.reduce((sum, a) => sum + a.quality / a.w, 0) / right.length : 0;
     const meanW = r.answers.length ? r.answers.reduce((sum, a) => sum + a.w, 0) / r.answers.length : 1;
-    const ceiling = Math.min(1000, 400 + (600 * Math.max(0, meanW - 1)) / 0.7);
+    // Interval runs: 400 base, plus 100 for each of six harder settings (see HARD_SETTINGS). Other kinds keep the weight-based ceiling.
+    const ceiling = r.cat === 'intervals' ? 400 + 100 * (r.hard || 0) : Math.min(1000, 400 + (600 * Math.max(0, meanW - 1)) / 0.7);
     return { quality: r.points, acc, speed, ceiling, meanW, score: Math.round(ceiling * acc * speed * 10) / 10 };
   }
 
@@ -385,11 +391,23 @@
   function endSession(show) {
     const r = E.run;
     E.card = r && show && r.total > 0 ? buildCard(r) : null;
-    if (E.card && E.card.score != null && AT.addRunXp) AT.addRunXp(E.card.score / 20);
+    if (E.card && E.card.score != null && AT.addRun) E.card.brots = AT.addRun(E.card.score).brots;
     if (E.card && AT.recordRun) {
       const okTimes = r.answers.filter((a) => a.ok).map((a) => a.secs);
       const avgCorrect = okTimes.length ? okTimes.reduce((x, y) => x + y, 0) / okTimes.length : null;
-      AT.recordRun({ answers: r.total, correct: r.correct, score: E.card.score, avgCorrect });
+      // Bot check: 10 or more correct answers that all land within 0.05 s of each other.
+      const flagged = okTimes.length >= 10 && Math.max(...okTimes) - Math.min(...okTimes) <= 0.05;
+      AT.recordRun({
+        answers: r.total, correct: r.correct, score: E.card.score, avgCorrect, easy: E.card.ceiling <= 400, flagged,
+        jumps: r.jumps || 0, zeroQuiz: r.mode === 'quiz' && r.total > 0 && r.correct === 0, brots: E.card.brots || 0, best: r.best,
+        maxed: r.mode === 'quiz' && r.target >= 100 && r.total > 0 && r.correct === r.total,
+        perfect: r.mode === 'quiz' && r.total > 0 && r.correct === r.total, quiz: r.mode === 'quiz'
+      });
+      // Shown after AT.halt below, so it is not cancelled with the run.
+      // Anonymous run record for the statistics in the privacy policy. Skipped if the player opted out.
+      if (AT.trackEvent) AT.trackEvent('run', { mode: r.mode, cat: E.cat, len: r.len, count: r.target, score: E.card.score, correct: r.correct, total: r.total,
+        hard: r.hard, ceiling: E.card.ceiling, accuracy: r.total ? r.correct / r.total : 0, avgSecs: avgCorrect, jumps: r.jumps || 0, flagged });
+      if (flagged) setTimeout(showBotCheck, 700);
     }
     AT.halt(GROUP);
     AT.refresh();
@@ -425,7 +443,28 @@
       <div class="stat"><b>${avg == null ? '—' : avg.toFixed(2) + ' s'}</b><span>Avg answer</span></div>`;
   }
 
-  const SCORING = 'Score = ceiling × accuracy × speed. Harder setups have a higher ceiling, so easy setups top out lower.';
+  const SCORING = 'Score = ceiling × accuracy × speed. Interval ceilings rise by 100 for each of six harder settings, so only all six reach 1000.';
+  // The six harder interval settings. Each one adds 100 to the ceiling, so 1000 needs all six, and no single setting dominates.
+  const HARD_SETTINGS = [
+    ['Any ninth or above in the pool', () => [...E.pools.intervals].some((x) => x > 12)],
+    ['Simultaneous notes', () => !E.melodic],
+    ['Just tuning', () => E.just],
+    ['Instant next question', () => E.next === 0],
+    ['120 second run', () => E.len === 120],
+    ['Every interval in the pool', () => Object.keys(INT_BY).every((k) => E.pools.intervals.has(+k))]
+  ];
+  function hardSettingsOn() { return HARD_SETTINGS.filter(([, on]) => on()).length; }
+  // Quick check popup for runs whose answers were all almost exactly the same speed.
+  function showBotCheck() {
+    const wrap = document.createElement('div');
+    wrap.className = 'bot-check';
+    wrap.innerHTML = '<div class="bot-box" role="dialog" aria-modal="true" aria-label="Quick check">' +
+      '<b>Quick check</b>' +
+      '<p>Every correct answer in that run landed at almost exactly the same speed. Confirm you are a real person to keep the score and earn the Verified Human badge.</p>' +
+      '<button class="btn go" type="button" data-role="human">I am a real person</button></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-role="human"]').addEventListener('click', () => { wrap.remove(); if (AT.passBotCheck) AT.passBotCheck(); });
+  }
 
   const listHTML = (xs, empty = 'Not enough answers yet') => (xs.length
     ? '<ul>' + xs.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>'
@@ -438,7 +477,7 @@
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
       <div class="aero-score"><span>${c.grade ? 'Grade' : c.score == null ? 'Not ranked' : 'Sonuscore'}</span><b>${c.grade || (c.score == null ? '—' : c.score.toFixed(1))}</b></div>
-      ${c.score != null ? `<div class="brot-gain"><b>+${Math.round(c.score / 20)}</b><span class="ico ico-brots" aria-hidden="true"></span><span>Brots from this run</span></div>` : ''}
+      ${c.score != null ? `<div class="brot-gain"><b>+${c.brots || 0}</b><span class="ico ico-brots" aria-hidden="true"></span><span>Brots from this run</span></div>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>
@@ -553,6 +592,7 @@
     }
     if (feedback) {
       if (!q.answered) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
+      else if (q.jumped) { feedback.className = 'ear-feedback bad'; feedback.textContent = 'Too early. Wait for the second note.'; }
       else if (q.ok) { feedback.className = 'ear-feedback good'; feedback.textContent = 'Correct · ' + q.secs.toFixed(2) + ' s'; }
       else {
         const right = q.options.find((o) => o.id === q.answer);
@@ -731,7 +771,7 @@
             <div class="aero-step"><b>Speed</b><span>Quick correct answers count fully. Slow ones count for less.</span></div>
           </div>
           <p class="formula">score = ceiling × accuracy × speed</p>
-          <p class="muted">Ceiling rises with harder setups: 9ths and up, stacked intervals, 7th chords and big scales. Quiz runs have no clock, so they show stats and no score.</p>
+          <p class="muted">Interval ceiling is 400, plus 100 for each of six harder settings: any ninth or above, simultaneous notes, just tuning, instant next question, a 120 second run, and every interval in the pool. All six reach 1000. Chord and scale ceilings rise with their own harder setups. Quiz runs have no clock, so they show stats and no score.</p>
         </details>`;
       bind(el);
       render(el);
