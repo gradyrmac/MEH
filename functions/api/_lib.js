@@ -2,7 +2,7 @@
 const enc = new TextEncoder();
 const ITER = 100000; // Cloudflare Workers allow at most 100,000 PBKDF2 iterations
 
-export const SAVE_KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats'];
+export const SAVE_KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
 export const SAVE_MAX = 600000; // characters in one saved snapshot
 const SESSION_DAYS = 30;
 

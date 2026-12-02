@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env }) {
   const me = await currentUser(request, env);
   if (!me) return json({ error: 'Sign in first.' }, 401);
   const rows = await env.DB.prepare(
-    `SELECT u.username, u.display, f.status, f.requested_by
+    `SELECT u.username, u.display, u.last_seen, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
       WHERE ? IN (f.user_lo, f.user_hi)
@@ -16,6 +16,7 @@ export async function onRequestGet({ request, env }) {
   const friends = (rows.results || []).map((r) => ({
     username: r.username,
     display: r.display,
+    online: !!r.last_seen && Date.now() - r.last_seen < 120000,
     status: r.status === 'accepted' ? 'accepted' : (r.requested_by === me.id ? 'outgoing' : 'incoming')
   }));
   return json({ friends });

@@ -5,6 +5,22 @@
   const AT = window.AT;
   const esc = AT.esc;
   const DAY = 864e5;
+  // Shrinks a picked picture to a square of the given size, returned as a small JPEG data address that can be saved.
+  AT.resizeImage = (file, size) => new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const x = c.getContext('2d');
+      const s = Math.min(img.width, img.height);
+      x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('picture')); };
+    img.src = url;
+  });
 
   const KEY = 'meh.profile';
   const JOIN_KEY = 'meh.joined';
@@ -29,17 +45,20 @@
   // Sample numbers for the preview. Nothing here reads a real account yet.
   // Real stats for this player. Filled in by finished runs (see AT.recordRun), never shared between players.
   const STATS_KEY = 'meh.stats';
-  const EMPTY_STATS = { answers: 0, correct: 0, misses: 0, runs: 0, clean: 0, bestScore: 0 };
+  const EMPTY_STATS = { answers: 0, correct: 0, misses: 0, runs: 0, clean: 0, bestScore: 0, fastAvg: null, lastBrots: 0 };
   function realStats() {
     try { return Object.assign({}, EMPTY_STATS, JSON.parse(localStorage.getItem(STATS_KEY)) || {}); } catch (e) { return Object.assign({}, EMPTY_STATS); }
   }
   // Called when a scored run finishes. Ear runs pass answers and correct; Audiate passes only a score.
-  AT.recordRun = ({ answers = 0, correct = 0, score = null } = {}) => {
+  AT.recordRun = ({ answers = 0, correct = 0, score = null, avgCorrect = null } = {}) => {
     const s = realStats();
     s.answers += answers; s.correct += correct; s.misses += Math.max(0, answers - correct);
     s.runs += 1;
     if (answers > 0 && correct === answers) s.clean += 1;
     if (score != null) s.bestScore = Math.max(s.bestScore, score);
+    // Fastest average answer: only runs with at least 10 correct answers count.
+    if (avgCorrect != null && correct >= 10 && (s.fastAvg == null || avgCorrect < s.fastAvg)) s.fastAvg = avgCorrect;
+    if (score != null) s.lastBrots = Math.round(score / 20);
     try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) { /* not saved */ }
     renderChip();
   };
@@ -54,7 +73,7 @@
     schoolVerified: false,        // set once a school email is verified (accounts are not built yet)
     pub: null,                    // the published card, see normalizePub()
     published: false,             // true once you have pressed Publish at least once
-    avatarUrl: ''                 // this session only, never saved
+    avatarUrl: ''                 // a 128 pixel picture, saved with your profile
   };
 
   function load() {
@@ -66,7 +85,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        display: P.display, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
+        display: P.display, avatarUrl: P.avatarUrl, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
         friends: P.friends, discordLinked: P.discordLinked, schoolVerified: P.schoolVerified,
         pub: P.pub, published: P.published
       }));
@@ -192,7 +211,7 @@
     try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(list)); } catch (e) { /* not saved */ }
   }
   // Total XP: streak XP, badge XP and ear-run XP. Spending Brots never changes it.
-  const realEarned = () => Math.floor(ledger().xp + runXp() + BADGES.filter(hasBadge).length * BADGE_XP);
+  const realEarned = () => Math.floor(ledger().xp + runXp() + BADGES.filter(hasBadge).length * BADGE_XP + (AT.refBonus || 0));
   const earned = () => (previewOn() ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
   const balance = () => earned() + previewBrots() - spent();
@@ -228,7 +247,7 @@
   AT.renderChip = renderChip;
 
   /* ---------- stats, rings, MIDI and the public card ---------- */
-  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STATS = [['wins', 'Wins / losses'], ['ratio', 'Win:loss ratio'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
   const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
 
   function statsList() {
@@ -238,6 +257,7 @@
       ratio: '—',
       best: s.bestScore ? s.bestScore.toFixed(1) : '—',
       speed: s.runs,
+      fastest: s.fastAvg == null ? '—' : s.fastAvg.toFixed(2) + ' s',
       quizzes: '—',           // quizzes are not tracked yet
       answers: s.answers.toLocaleString(),
       accuracy: s.answers ? Math.round((100 * s.correct) / s.answers) + '%' : '—',
@@ -476,6 +496,8 @@
             <button class="btn sm" data-act="schoolSoon">Verify school email</button>
           </div>
           </div>
+          <div class="pf-account-tools" data-role="accountTools"></div>
+          ${AT.socialRowHTML ? AT.socialRowHTML() : ''}
         </div>`;
       if (AT.renderAccount) AT.renderAccount(el.querySelector('[data-role="account"]'));
       el.addEventListener('click', (e) => {
@@ -484,7 +506,7 @@
         if (b.dataset.act === 'more') { trackOpen = !trackOpen; profileUpdate(); }
         else if (b.dataset.act === 'copyRef') copyRefLink();
         else if (b.dataset.act === 'accountSoon') AT.toast('Accounts are not built yet. Everything stays on this device for now.');
-        else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server. Coming with accounts.');
+        else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server.');
         else if (b.dataset.act === 'playMidi') playMidi(midiFor(b.dataset.user), b.dataset.user);
         else if (b.dataset.act === 'stopMidi') stopMidi();
       });
@@ -497,12 +519,6 @@
   });
 
   /* ---------- Social rooms: public profile, friends and guilds ---------- */
-  const GUILD_BOARD = [
-    { tag: 'JUST', name: 'Just Intonation Club', members: 51, score: 3510 },
-    { tag: 'MEHX', name: 'Phrygian Pals', members: 38, score: 4120 },
-    { tag: 'TNSN', name: 'Tonal Tuesday', members: 24, score: 3880 },
-    { tag: 'TUES', name: 'Tonal Tuesday', members: 9, score: 2290 }
-  ];
 
   // The games you can challenge a friend to. Single-note games have no interval, so no just intonation option.
   const GAMES = [
@@ -730,7 +746,7 @@
 
   function friendRowHTML(f) {
     const open = openCards.has(f.user);
-    const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : `<span class="pf-dot${f.online ? '' : ' off'}"></span>${f.online ? 'Online' : 'Offline'}`;
+    const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : '';
     const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
     let act = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${esc(f.user)}">Accept</button>` : '';
     if (!f.pending) act = f.challenge
@@ -744,7 +760,7 @@
       <div class="pf-friend">
         <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${f.card && !f.pending ? '' : ' disabled'}>
           <i>${avatar}</i>
-          <span><b>${esc(f.name)}</b><small>@${esc(f.user)} · ${status}</small></span>
+          <span><b>${esc(f.name)}${f.pending || f.incoming ? '' : `<i class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></i>`}</b><small>@${esc(f.user)}${status ? ' · ' + status : ''}</small></span>
         </button>
         ${act}
         <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
@@ -773,7 +789,7 @@
     AT.friends.list().then((r) => {
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
-        name: f.display || f.username, user: f.username, online: false,
+        name: f.display || f.username, user: f.username, online: !!f.online,
         pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null
       }));
       save();
@@ -794,11 +810,9 @@
       <p class="muted">Guilds are invite only. Each guild has a unique tag, but names can repeat.</p>
       <div class="guild-make">
         <button class="btn go" data-act="makeGuild">Make a guild</button>
-        <span class="muted">Unlocks at level ${GUILD_LEVEL} for a fee. A school email makes guilds free. A guild unlocks ranked play. Coming with accounts.</span>
+        <span class="muted">Unlocks at level ${GUILD_LEVEL} for a fee. A school email makes guilds free. A guild unlocks ranked play.</span>
       </div>
       <p class="muted">You are not in a guild yet.</p>
-      <button class="btn" data-act="leaderboard" aria-expanded="false">Leaderboard</button>
-      <ol class="board" data-role="board" hidden>${GUILD_BOARD.map((g, i) => `<li><b>#${i + 1}</b><span class="guild-tag">[${esc(g.tag)}]</span><span>${esc(g.name)}</span><small>${g.members} members · ${g.score} pts</small></li>`).join('')}</ol>
     </div>`;
   }
 
@@ -973,10 +987,8 @@
       if (t.dataset.role === 'file') {
         const f = t.files && t.files[0];
         if (!f) return;
-        if (P.avatarUrl) URL.revokeObjectURL(P.avatarUrl);
-        P.avatarUrl = URL.createObjectURL(f);
-        AT.toast('Picture shown for this session. Not saved.');
-        socUpdate();
+        AT.resizeImage(f, 128).then((url) => { P.avatarUrl = url; save(); socUpdate(); AT.toast('Picture saved.'); })
+          .catch(() => AT.toast('That picture could not be used.'));
       }
       if (t.dataset.role === 'midiFile') {
         const f = t.files && t.files[0];
@@ -1079,6 +1091,7 @@
         <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots are earned at the same rate and spent here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats">
           <div class="pf-stat big"><b>${brotIcon()} ${bal}</b><span>Brots</span></div>
+          ${realStats().lastBrots ? `<div class="brot-gain"><b>+${realStats().lastBrots}</b>${brotIcon()}<span>from your last run</span></div>` : ''}
           <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1)}</span></div>
           <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>
         </div>

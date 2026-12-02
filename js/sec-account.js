@@ -3,10 +3,10 @@
   'use strict';
   const AT = window.AT;
   const esc = AT.esc;
-  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats'];
+  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
   const SAVE_EVERY = 60 * 1000;
 
-  const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '' };
+  const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '', referral: null, referOpen: false };
 
   async function api(path, method, body) {
     const opts = { method: method || 'GET', credentials: 'same-origin', headers: {} };
@@ -43,7 +43,8 @@
 
   function startAutoSave() {
     stopAutoSave();
-    state.timer = setInterval(() => { push(); refreshInbox(); }, SAVE_EVERY);
+    api('heartbeat', 'POST', {});   // friends see a green dot while this is recent
+    state.timer = setInterval(() => { push(); refreshInbox(); api('heartbeat', 'POST', {}); }, SAVE_EVERY);
   }
   function stopAutoSave() {
     if (state.timer) clearInterval(state.timer);
@@ -60,21 +61,51 @@
     } catch (e) { /* storage blocked */ }
   }
 
+  // Sync and sign-out live at the bottom of the profile, out of the sign-in box.
+  function renderTools() {
+    const box = document.querySelector('[data-role="accountTools"]');
+    if (!box) return;
+    box.innerHTML = state.user ? `<div class="pf-account-tools-box"><b>Account</b><span class="muted">Your progress saves to your account every minute and when you leave the page.</span><div class="pf-account-btns"><button class="btn sm go" data-act="syncNow" ${state.busy ? 'disabled' : ''}>Sync now</button><button class="btn sm" data-act="signOut" ${state.busy ? 'disabled' : ''}>Sign out</button></div></div>` : '';
+  }
+  // The one-time referral: once set, it can't be changed.
+  function referralHTML() {
+    const ref = state.referral || {};
+    if (ref.referredBy) return `<div class="refer-done"><span>Referred by <b>@${esc(ref.referredBy)}</b></span></div>`;
+    if (!state.referOpen) return `<div class="pf-account-btns"><button class="btn sm go" data-act="openRefer">Who referred you?</button></div>`;
+    return `<form class="refer-form" data-role="referForm">
+      <label class="field">Username of the person who referred you<input name="referrer" maxlength="21" placeholder="@username" required autocomplete="off"></label>
+      <div class="pf-account-btns"><button class="btn sm go" type="submit" ${state.busy ? 'disabled' : ''}>Submit referral</button><button class="btn sm" type="button" data-act="closeRefer">Cancel</button></div>
+    </form>`;
+  }
+  async function submitRefer(form) {
+    state.busy = true; state.msg = 'Working...'; render();
+    const name = String(new FormData(form).get('referrer') || '').trim();
+    const r = await api('refer', 'POST', { username: name });
+    state.busy = false;
+    if (r.ok) {
+      const refs = (state.referral && state.referral.referrals) || 0;
+      state.referral = { referredBy: r.data.referredBy, referrals: refs };
+      state.referOpen = false;
+      AT.refBonus = 250 + refs * 250;
+      if (AT.renderChip) AT.renderChip();
+      state.msg = 'Referral saved. You both get 250 Brots.';
+    } else {
+      state.msg = (r.data && r.data.error) || 'That did not work. Try again.';
+    }
+    render();
+  }
+
   function render() {
+    renderTools();
     const root = state.root;
     if (!root) return;
     document.body.classList.toggle('signed-in', !!state.user);
-    const social = AT.socialRowHTML ? AT.socialRowHTML() : '';
     if (state.user) {
       root.innerHTML = `
         <b>Signed in as @${esc(state.user.username)}</b>
-        <span>Your progress saves to your account every minute and when you leave the page. Sign-in on a new device loads it.</span>
-        <div class="pf-account-btns">
-          <button class="btn sm go" data-act="syncNow" ${state.busy ? 'disabled' : ''}>Sync now</button>
-          <button class="btn sm" data-act="signOut" ${state.busy ? 'disabled' : ''}>Sign out</button>
-        </div>
-        ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}
-        ${social}`;
+        <span>Sign in on a new device to load your saved progress.</span>
+        ${referralHTML()}
+        ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}`;
       return;
     }
     if (!state.open) {
@@ -84,8 +115,7 @@
         <div class="pf-account-btns">
           <button class="btn sm go" data-act="mode" data-mode="signup">Create account</button>
           <button class="btn sm" data-act="mode" data-mode="login">Sign in</button>
-        </div>
-        ${social}`;
+        </div>`;
       return;
     }
     const isSignup = state.mode === 'signup';
@@ -107,8 +137,7 @@
         ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : '<span></span>'}
         <button class="btn go pf-submit" type="submit" ${state.busy ? 'disabled' : ''}>${isSignup ? 'Create account' : 'Sign in'}</button>
       </form>
-      ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}
-      ${social}`;
+      ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}`;
   }
 
   async function signUp(form) {
@@ -172,6 +201,11 @@
     const r = await api('me');
     if (!r.ok && r.status !== 401) return;   // network trouble: keep what we had
     state.user = r.ok && r.data.user ? r.data.user : null;
+    const ref = (r.ok && r.data.referral) || {};
+    state.referral = state.user ? ref : null;
+    // Brots from referrals: 250 for being referred, and 250 for each person you referred.
+    AT.refBonus = state.user ? (ref.referredBy ? 250 : 0) + (Number(ref.referrals) || 0) * 250 : 0;
+    if (AT.renderChip) AT.renderChip();
     const isAdmin = !!(state.user && state.user.admin);
     const wasAdmin = previewFlag();
     try { if (isAdmin) localStorage.setItem(PREVIEW_KEY, '1'); else localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* storage blocked */ }
@@ -247,7 +281,17 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
-    if (act === 'inbox') { openInbox(); return; }
+    if (act === 'inbox') {
+      // Before sign-in the inbox has nothing to show yet, so it opens the profile instead.
+      if (!state.user) {
+        const gate = document.getElementById('gate');
+        const pick = document.querySelector('.gate-btn[data-pick="profile"]');
+        if (pick && gate && !gate.hidden) pick.click();
+        else { const hb = document.getElementById('profileBtn'); if (hb) hb.click(); }
+        return;
+      }
+      openInbox(); return;
+    }
     if (act === 'closeInbox') { closeInbox(); return; }
     if (act !== 'inboxAccept' && act !== 'inboxDecline') return;
     if (!panel || !panel.contains(b)) return;
@@ -265,7 +309,9 @@
 
   document.addEventListener('click', async (e) => {
     const root = state.root;
-    if (!root || !root.contains(e.target)) return;
+    if (!root || (!root.contains(e.target) && !e.target.closest('[data-role="accountTools"]'))) return;
+    const rb = e.target.closest('[data-act="openRefer"],[data-act="closeRefer"]');
+    if (rb) { state.referOpen = rb.dataset.act === 'openRefer'; render(); return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'mode') { state.mode = b.dataset.mode; state.open = true; state.msg = ''; render(); }
@@ -282,6 +328,7 @@
 
   document.addEventListener('submit', async (e) => {
     const form = e.target;
+    if (form.dataset && form.dataset.role === 'referForm' && state.root && state.root.contains(form)) { e.preventDefault(); submitRefer(form); return; }
     if (!state.root || !state.root.contains(form) || form.dataset.role !== 'authForm') return;
     e.preventDefault();
     state.busy = true; state.msg = 'Working...'; render();

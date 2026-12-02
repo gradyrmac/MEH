@@ -160,6 +160,9 @@
 
   // Typical answer time per kind, in seconds. A quicker answer earns more of each point.
   const TAU = { intervals: 3.0, chords: 4.0, scales: 7.0, pitch: 2.5 };
+  // Speed factor for one correct answer, from 0.5 to 1. Answers in 0.5 seconds or less keep all of it, then it falls gently.
+  // At TAU 3 (intervals): 1.0 at 0.5 s, 0.9 at 1.7 s, 0.8 at 2.9 s, 0.5 from 6.5 s on.
+  function speedFactor(secs, tau) { return Math.min(1, Math.max(0.5, 1 - (0.5 * Math.max(0, secs - 0.5)) / (2 * tau))); }
 
   function makeQuestion() {
     const q = makeRaw();
@@ -234,7 +237,8 @@
     if (!q) { endSession(false); return; }
     E.q = Object.assign(q, { start: 0, answered: false, picked: null, ok: null });
     E.q.play();
-    E.q.start = performance.now();
+    // The clock starts at the second note for melodic interval questions, so the first note and the gap are not counted.
+    E.q.start = performance.now() + (E.melodic && E.cat === 'intervals' && !E.arp ? E.gap * 1000 : 0);
     E.queued = makeQuestion();   // prepared while the notes ring
     AT.refresh();
   }
@@ -249,13 +253,17 @@
     q.answered = true;
     q.picked = opt.id;
     q.ok = opt.id === q.answer;
+    // Flash the chosen button green (or red for a miss), and the right answer green, for about a second.
+    const flash = (i, cls) => { const el = document.querySelector('[data-act="answer"][data-idx="' + i + '"]'); if (!el) return; el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 950); };
+    flash(idx, q.ok ? 'flash-good' : 'flash-bad');
+    if (!q.ok) { const ci = q.options.findIndex((o) => o.id === q.answer); if (ci >= 0) flash(ci, 'flash-good'); }
     q.secs = secs;
     r.total++;
     r.times.push(secs);
-    // Quality: a correct answer earns its weight, scaled by speed (a sharp answer keeps 35% of it).
+    // Quality: a correct answer earns its weight, scaled by its speed factor (see speedFactor).
     // A miss earns nothing here; accuracy is applied in the score instead.
-    const speed = Math.exp(-secs / TAU[E.cat]);
-    const quality = q.ok ? q.weight * (0.35 + 0.65 * speed) : 0;
+    const speed = speedFactor(secs, TAU[E.cat]);
+    const quality = q.ok ? q.weight * speed : 0;
     r.answers.push({ ok: q.ok, secs, w: q.weight, quality });
     // Per-item record for the strongest and weakest lists on the result card.
     const itemKey = String(q.answer);
@@ -378,7 +386,11 @@
     const r = E.run;
     E.card = r && show && r.total > 0 ? buildCard(r) : null;
     if (E.card && E.card.score != null && AT.addRunXp) AT.addRunXp(E.card.score / 20);
-    if (E.card && AT.recordRun) AT.recordRun({ answers: r.total, correct: r.correct, score: E.card.score });
+    if (E.card && AT.recordRun) {
+      const okTimes = r.answers.filter((a) => a.ok).map((a) => a.secs);
+      const avgCorrect = okTimes.length ? okTimes.reduce((x, y) => x + y, 0) / okTimes.length : null;
+      AT.recordRun({ answers: r.total, correct: r.correct, score: E.card.score, avgCorrect });
+    }
     AT.halt(GROUP);
     AT.refresh();
   }
@@ -426,6 +438,7 @@
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
       <div class="aero-score"><span>${c.grade ? 'Grade' : c.score == null ? 'Not ranked' : 'Sonuscore'}</span><b>${c.grade || (c.score == null ? '—' : c.score.toFixed(1))}</b></div>
+      ${c.score != null ? `<div class="brot-gain"><b>+${Math.round(c.score / 20)}</b><span class="ico ico-brots" aria-hidden="true"></span><span>Brots from this run</span></div>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>

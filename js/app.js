@@ -72,7 +72,9 @@
   ];
 
   const DEFAULT_CUSTOM = [];
-  const APP = { room: 'home', theme: 'modern', custom: DEFAULT_CUSTOM.slice(), master: 'wave', mode: null };
+  // Saved per browser. The account save copies these too, so they follow a signed-in player.
+  const readPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const APP = { room: 'home', theme: readPref('meh.theme', 'modern'), custom: DEFAULT_CUSTOM.slice(), master: readPref('meh.master', 'wave'), mode: null };
 
   // Two halves of the site. Tools and Training each show only their own rooms, so the page is less crowded.
   const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both' };
@@ -88,6 +90,15 @@
   /* ---------- theme ---------- */
   // Some themes show another MEH face in the top left, so the logo matches the colours.
   const LOGO_BY_THEME = { heat: 'emote-mad.png', mono: 'emote-desaturated.png', aero: 'emote-happy.png', dark: 'emote-happy.png', forest: 'emote-happy.png', xmas: 'emote-happy.png' };
+  // Wave or piano is the default instrument. It was never defined before, so changing it threw an error.
+  function setMaster(m) {
+    const v = m === 'piano' ? 'piano' : 'wave';
+    APP.master = v;
+    AT.defInstr = v;
+    try { localStorage.setItem('meh.master', v); } catch (e) { /* not saved */ }
+    const sel = $('masterInstr');
+    if (sel && sel.value !== v) sel.value = v;
+  }
   function setTheme(t) {
     if (!THEMES.some(([id]) => id === t)) t = 'modern';
     if (AT.isUnlocked && !AT.isUnlocked(t)) {
@@ -97,6 +108,7 @@
       return;
     }
     APP.theme = t;
+    try { localStorage.setItem('meh.theme', t); } catch (e) { /* not saved */ }
     document.body.setAttribute('data-theme', t);
     const bl = $('brandLogo');
     if (bl) bl.src = 'img/' + (LOGO_BY_THEME[t] || 'meh-logo.png');

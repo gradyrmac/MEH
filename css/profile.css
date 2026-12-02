@@ -542,3 +542,36 @@ body.signed-in .pf-signed-only { display: contents; }
 @media (max-width: 720px) { .pf-auth { grid-template-columns: 1fr; } }
 .gate-btn { min-height: 150px; }
 @media (max-width: 720px) { .gate-btn { min-height: 110px; } }
+
+/* Round fifteen: gate buttons come in from their sides, one row at a time. */
+.gate.show .gate-row > .gate-btn { animation-duration: .65s; animation-fill-mode: both; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+.gate.show .gate-row > .gate-btn:nth-child(odd) { animation-name: gateFromLeft; }
+.gate.show .gate-row > .gate-btn:nth-child(even) { animation-name: gateFromRight; }
+.gate.show .gate-row > .gate-btn:nth-child(-n+2) { animation-delay: .08s; }
+.gate.show .gate-row > .gate-btn:nth-child(n+3):nth-child(-n+4) { animation-delay: .28s; }
+.gate.show .gate-row > .gate-btn:nth-child(n+5) { animation-delay: .48s; }
+
+/* Answer buttons: a quick green flash for a right answer, red for a miss. */
+.ear-options button.flash-good { animation: flashGood .95s ease-out; }
+.ear-options button.flash-bad { animation: flashBad .95s ease-out; }
+@keyframes flashGood { 0% { background-color: #22c55e; color: #fff; border-color: #16a34a; transform: scale(1.04); } 100% { transform: none; } }
+@keyframes flashBad { 0% { background-color: #ef4444; color: #fff; border-color: #b91c1c; transform: scale(.98); } 100% { transform: none; } }
+
+/* Online dot next to a friend's name. Green is on, grey is off. */
+.presence { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
+.presence.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); }
+.presence.off { background: #9ca3af; }
+
+/* Brots gained from a run: big, in the accent colour, with the Brots icon. */
+.brot-gain { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; font-size: 20px; color: var(--accent); }
+.brot-gain b { font-size: 30px; font-family: var(--font-head); }
+.brot-gain .ico, .brot-gain .brot-ico { width: 26px; height: 26px; background-color: var(--accent); }
+.brot-gain span { font-size: 15px; color: var(--text-dim); }
+
+/* Account tools at the bottom of the profile, and the referral area. */
+.pf-account-tools { margin-top: 18px; }
+.pf-account-tools-box { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--btn-edge); border-radius: 14px; background: var(--panel-solid, #fff); }
+.refer-form { display: grid; gap: 12px; margin-top: 8px; max-width: 420px; }
+.refer-form .field { display: grid; gap: 6px; font-size: 13px; color: var(--text-dim); }
+.refer-form .field input { padding: 11px 13px; border-radius: 12px; border: 1px solid var(--btn-edge); font-size: 15px; background: var(--panel-solid, #fff); color: var(--text); }
+.refer-done { font-size: 15px; color: var(--text-dim); }

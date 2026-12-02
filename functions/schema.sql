@@ -35,3 +35,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   read INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read);
+
+-- Round fifteen (run once in D1): presence, referrals and tester role.
+-- ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0;
+-- ALTER TABLE users ADD COLUMN referred_by INTEGER;
+-- ALTER TABLE users ADD COLUMN role TEXT;
