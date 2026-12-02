@@ -28,6 +28,7 @@
 
   /* ---------- microphone ---------- */
   async function startMic() {
+    if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
     const c = AT.ensureAudio();
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) throw new Error('no mic api');
     const stream = await navigator.mediaDevices.getUserMedia({

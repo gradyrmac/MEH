@@ -57,6 +57,7 @@
   AT.preload = () => loadSample('piano');
 
   AT.pluck = (key, freq, when, dur, level = 0.16) => {
+    if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
     const c = AT.ensureAudio();
     const t = when == null ? c.currentTime : when;
     loadSample('piano');

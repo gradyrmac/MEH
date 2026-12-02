@@ -361,7 +361,7 @@
   }
 
   // Default sound: Wave or Piano for every section. Changing it clears the sections' own switches.
-  // Daily streak: how many days in a row the site was opened on this device.
+  // Daily streak: how many days in a row you used a tool or training on this device. Just opening the site does not count.
   const dayKey = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   function bumpStreak() {
     let s = { last: '', count: 0 };
@@ -374,17 +374,47 @@
     return s.count;
   }
 
+  // The streak you have. It stays alive through today, so the splash shows yesterday's count until you use something today.
+  function shownStreak() {
+    let s = { last: '', count: 0 };
+    try { s = Object.assign(s, JSON.parse(localStorage.getItem('tonewright.streak')) || {}); } catch (e) { /* storage blocked */ }
+    const today = new Date();
+    const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    return s.last === dayKey(today) || s.last === dayKey(yest) ? s.count : 0;
+  }
+  function renderSplashStreak() {
+    const line = $('splashStreak');
+    if (line) line.innerHTML = `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
+  }
+  // Called whenever a tone plays or a mic starts. The first one each day counts the day toward the streak and credits today's XP.
+  let usedDay = '';
+  AT.markUse = () => {
+    const today = dayKey(new Date());
+    if (usedDay === today) return;
+    usedDay = today;
+    bumpStreak();
+    if (AT.creditDay) AT.creditDay();
+    renderSplashStreak();
+  };
+
+  // Hard reset (Settings): drop the cached copies of this site's files, then reload. Progress, account and settings stay on this device.
+  async function hardReset() {
+    toggleMenu(false);
+    if (AT.toast) AT.toast('Reloading fresh copies of the site...');
+    try {
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+      if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    } catch (e) { /* not available here: the reload still runs */ }
+    const urls = [location.href, ...[...document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]')].map((el) => el.src || el.href)];
+    await Promise.all([...new Set(urls)].map((u) => fetch(u, { cache: 'reload', credentials: 'same-origin' }).catch(() => {})));
+    location.reload();
+  }
+
   // Splash: the streak line. Tapping the logo lifts it, and the picker opens.
   function showSplash() {
     const el = $('splash');
     if (!el) return;
-    const n = bumpStreak();
-    if (AT.creditDay) AT.creditDay();
-    const line = $('splashStreak');
-    // The MEH face shows during the first week. The fire and the day count appear at a 7-day streak.
-    if (line) line.innerHTML = n >= 7
-      ? `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${n}</b></span>`
-      : `<span class="streak-face"><img src="img/meh-logo.png" alt=""><b>Day ${n}</b></span>`;
+    renderSplashStreak();
     const logo = $('splashLogo');
     if (logo) logo.addEventListener('click', () => {
       const from = logo.querySelector('img').getBoundingClientRect();
@@ -579,6 +609,8 @@
     // FAQ lives in Settings: close the menu and open the FAQ room.
     const faqBtn = $('faqBtn');
     if (faqBtn) faqBtn.addEventListener('click', () => { toggleMenu(false); AT.openRoom('faq'); });
+    const hardBtn = $('hardResetBtn');
+    if (hardBtn) hardBtn.addEventListener('click', hardReset);
     $('menu').addEventListener('click', (e) => e.stopPropagation());
     document.addEventListener('click', () => toggleMenu(false));
     $('feedbackForm').addEventListener('submit', sendFeedback);

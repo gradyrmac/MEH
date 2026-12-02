@@ -38,6 +38,7 @@
   async function startMic() {
     if (S.mic) return true;
     try {
+      if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const Ctor = window.AudioContext || window.webkitAudioContext;
       const ctx = new Ctor();

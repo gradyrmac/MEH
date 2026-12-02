@@ -114,6 +114,7 @@
   };
   // A single note with a short envelope, routed through the group's output.
   AT.tone = (key, type, freq, when, dur, level = 0.2, attack = 0.012, release = 0.09) => {
+    if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
     const c = AT.ensureAudio();
     const t = when == null ? c.currentTime : when;
     const o = AT.track(key, AT.makeOsc(type, freq));
