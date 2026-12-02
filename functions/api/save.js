@@ -21,5 +21,16 @@ export async function onRequestPost({ request, env }) {
   if (text.length > SAVE_MAX) return json({ error: 'Saved progress is too big. Remove a profile MIDI and try again.' }, 413);
   const now = Date.now();
   await env.DB.prepare('UPDATE users SET save_json = ?, saved_at = ? WHERE id = ?').bind(text, now, user.id).run();
+  if (body.pub && typeof body.pub === 'object') {
+    await env.DB.prepare('UPDATE users SET public_json = ? WHERE id = ?').bind(JSON.stringify(cleanPublic(body.pub)), user.id).run();
+  }
   return json({ ok: true, savedAt: now });
+}
+
+// What friends may see: a picture, a level, a name, and the card only when it is published. Anything else is dropped.
+function cleanPublic(p) {
+  const pfp = typeof p.pfp === 'string' && p.pfp.startsWith('data:image/') && p.pfp.length < 60000 ? p.pfp : null;
+  const card = p.published && p.card && typeof p.card === 'object' ? p.card : null;
+  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card };
+  return JSON.stringify(out).length > 80000 ? { name: '', pfp: null, level: 1, card: null } : out;
 }

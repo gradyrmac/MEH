@@ -50,6 +50,13 @@
     });
   }
   // reload: true on page load. It adopts the merged progress and reloads if anything changed, so every part of the page shows it.
+  // The part of your profile other players see: picture, level and published card. The server keeps it so friends can load it.
+  function publicSnapshot() {
+    try {
+      const p = JSON.parse(localStorage.getItem('meh.profile') || '{}');
+      return { name: p.display || '', pfp: p.avatarUrl || null, level: AT.myLevel ? AT.myLevel() : 1, published: !!p.published, card: p.published ? (p.pub || null) : null };
+    } catch (e) { return null; }
+  }
   async function sync(reload) {
     if (!state.user) return false;
     const got = await api('save');
@@ -58,7 +65,7 @@
     const merged = mergeSave(server);
     const localChanged = canon(merged) !== canon(snapshot());
     if (canon(merged) !== canon(server || {})) {
-      const r = await api('save', 'POST', { save: merged });
+      const r = await api('save', 'POST', { save: merged, pub: publicSnapshot() });
       if (!r.ok) return false;
       state.lastSaved = JSON.stringify(merged);
     }

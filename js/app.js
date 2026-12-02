@@ -18,7 +18,7 @@
     {
       id: 'sound', name: 'Sound Lab',
       blurb: 'Make tones and watch the wave.',
-      sections: ['tone', 'beats', 'visuals'],
+      sections: ['tone', 'beats', 'visuals', 'tonedeaf'],
       guide: 'Pick a wave, or drop in your own wavetable (a .json of harmonics, or any audio file). Add a frequency, lock it as the root, then stack justly tuned notes above it. Every window has its own Halt. Halt all stops everything, and Delete all clears the room.'
     },
     {
@@ -68,12 +68,6 @@
       blurb: 'Friends, 1v1 and guilds.',
       sections: ['publicprofile', 'friends', 'guilds'],
       guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, length and sound. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
-    },
-    {
-      id: 'tonedeaf', name: 'Tone Deaf',
-      blurb: 'Hear two notes, then say sharp, flat or tuned.',
-      sections: ['tonedeaf'],
-      guide: 'Pick a difficulty and press Play. The second note may be sharp, flat, or the same as the first. Tap your answer. This quiz does not affect your Sonuscore, stats or Training.'
     },
     {
       id: 'faq', name: 'FAQ',

@@ -29,6 +29,40 @@
   const clampF2 = (v) => (B.full ? v : Math.min(B.f1 + B_SPAN, Math.max(B.f1 - B_SPAN, v)));
   AT.group(BEAT).onHalt = () => { B.live = null; };
 
+  // Teaching diagram: two equally loud tones (A = 4 cycles, B = 5 cycles across the picture, so one beat fits it), and their sum below.
+  // Where the two waves pull against each other with equal strength, the sum falls to zero: that is the moment of silence.
+  function beatDiagram() {
+    const W = 560, N = 240, A = 4, B = 5;
+    const X = (x) => 20 + x * (W - 40);
+    const line = (fn, cy, scale) => {
+      let d = '';
+      for (let i = 0; i <= N; i++) { const x = i / N; d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + (cy - scale * fn(x)).toFixed(1); }
+      return d;
+    };
+    const tone = (k) => (x) => Math.sin(2 * Math.PI * k * x);
+    const sum = (x) => (tone(A)(x) + tone(B)(x)) / 2;   // shown at half height so it fits its row
+    const sx = X(0.5).toFixed(1);
+    return `<svg class="beat-diagram" viewBox="0 0 ${W} 230" role="img" aria-label="Two tones, 4 and 5 cycles, and their sum. The sum falls to zero in the middle, where the two tones cancel.">
+      <text x="20" y="22" class="bd-label">Tone A</text><path d="${line(tone(A), 52, 22)}" fill="none" stroke="#2a8ee0" stroke-width="2"/>
+      <text x="20" y="98" class="bd-label">Tone B</text><path d="${line(tone(B), 128, 22)}" fill="none" stroke="#ff7a1a" stroke-width="2"/>
+      <text x="20" y="170" class="bd-label">Both together</text><path d="${line(sum, 200, 22)}" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <line x1="${sx}" y1="150" x2="${sx}" y2="222" stroke="currentColor" stroke-dasharray="4 4" opacity=".55"/>
+      <text x="${sx}" y="146" text-anchor="middle" class="bd-label">silence</text>
+    </svg>`;
+  }
+  const BEAT_TEACH = `<h4>What you hear</h4>
+<p>Two tones that are close in pitch, played together, sound like one tone that swells and fades. Each swell is a beat.</p>
+<h4>What the air is doing</h4>
+<p>Sound is air being pushed and pulled in waves. Each tone pushes the air in its own rhythm. When the two pushes line up, the air is pushed hard and it sounds loud. Because the tones are close, the pushes slowly drift out of line, then back in.</p>
+${beatDiagram()}
+<p>Halfway between two loud moments, one tone is pushing the air one way and the other is pulling it back with the same force. The two cancel, the air barely moves, and you hear a gap. This needs both tones to be equally loud. With unequal tones the gap only dips and never goes fully quiet.</p>
+<h4>How fast it pulses</h4>
+<p>The beat rate is the difference between the two frequencies: |f2 − f1|. Tones at 440 and 443 Hz beat 3 times a second, because 443 minus 440 is 3. The picture above is slowed down so one beat fits across it.</p>
+<h4>Why the tuners' trick works</h4>
+<p>As the tones get closer, the swells get slower. When they match, the pushes stay in line and the beat disappears. So a beat that has stopped means the two pitches match.</p>
+<h4>Try this</h4>
+<ol><li>Start with the two tones far apart, then move one slowly toward the other.</li><li>Watch the diagram: the swells stretch out as the tones get closer.</li><li>Set both tones to equal loudness, then compare the gap at the bottom of each swell with unequal loudness.</li></ol>`;
+
   function beatsSkeleton(root) {
     root.innerHTML = `
       <div class="sx-bar">
@@ -49,12 +83,7 @@
           <p>The two tones add up into a loudness that swells and fades at that rate.</p>
           <p>The picture is scaled so both tones fit the width. The ratio between them is exact, so the beat rate is too.</p>
         </div>
-      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
-<p>Two tones that are close in pitch make a pulse when played together. That pulse is called a beat.</p>
-<h4>How fast does it pulse?</h4>
-<p>The beat rate is the difference between the two frequencies. Tones at 440 and 443 Hz beat 3 times a second, because 443 minus 440 is 3.</p>
-<h4>Try this</h4>
-<ol><li>Start with the two tones far apart, then move one slowly toward the other.</li><li>Notice the pulse slow down as they get closer.</li><li>When they match, the pulse disappears. Piano tuners do exactly this by ear.</li></ol></div></details></div>`;
+      </details><details class="teach"><summary>Teach me</summary><div class="teachbox">${BEAT_TEACH}</div></details></div>`;
   }
 
   function drawBeatWave(cv) {

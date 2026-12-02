@@ -37,7 +37,7 @@
   const GUILD_LEVEL = 25;  // making or joining a guild
   const MAX_LEVEL = 100;
   // Level curve: each level costs 5 XP more than the one before. Level 2 costs 100 XP, and level 100 costs 590.
-  const levelCost = (L) => 100 + 5 * (L - 1);             // XP to go from level L to level L + 1
+  const levelCost = (L) => 150 + 10 * (L - 1);             // XP to go from level L to level L + 1
   const LEVEL_START = [0, 0];                             // LEVEL_START[n] = total XP needed to reach level n
   for (let n = 2; n <= MAX_LEVEL; n++) LEVEL_START[n] = LEVEL_START[n - 1] + levelCost(n - 1);
   const MIDI_MAX_BYTES = 300000;   // profile MIDI files are kept small so they fit on this device
@@ -53,6 +53,7 @@
   function realStats() {
     try { return Object.assign({}, EMPTY_STATS, JSON.parse(localStorage.getItem(STATS_KEY)) || {}); } catch (e) { return Object.assign({}, EMPTY_STATS); }
   }
+  AT.lifetime = () => realStats();
   // Called when a scored run finishes. Ear runs pass answers and correct; Audiate passes only a score.
   AT.recordRun = ({ answers = 0, correct = 0, score = null, avgCorrect = null, easy = false, maxed = false, flagged = false, jumps = 0, zeroQuiz = false, brots = 0, best = 0, perfect = false, quiz = false } = {}) => {
     const s = realStats();
@@ -281,6 +282,7 @@
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
   const balance = () => brotsEarned() + previewBrots() - spent();
   const level = () => { const x = earned(); let L = 1; while (L < MAX_LEVEL && x >= LEVEL_START[L + 1]) L++; return L; };
+  AT.myLevel = () => level();
   const levelNeed = () => levelCost(Math.min(level(), MAX_LEVEL - 1));
   const xpInLevel = () => (level() >= MAX_LEVEL ? levelNeed() : earned() - LEVEL_START[level()]);
 
@@ -303,6 +305,9 @@
   AT.socialRowHTML = socialRowHTML;
   AT.refreshFriends = () => refreshServerFriends();
   AT.brotIcon = brotIcon;
+  // XP symbol: until the XP icon file is added, XP shows as a small text tag.
+  const xpIcon = (cls = 'sym-ico') => `<span class="${cls} xp-ico" role="img" aria-label="XP">XP</span>`;
+  const symStat = (n, kind) => `<div class="pf-stat sym"><b>${n}</b>${kind === 'brots' ? brotIcon('sym-ico') : xpIcon()}</div>`;
 
   /* ---------- header chip: your picture and name ---------- */
   function renderChip() {
@@ -496,8 +501,8 @@
     const bar = pq('[data-role="lvlBar"]');
     if (bar) bar.style.width = (100 * xpInLevel() / levelNeed()) + '%';
     const pts = pq('[data-role="points"]');
-    if (pts) pts.innerHTML = `<div class="pf-stat"><b>${brotIcon()} ${balance()}</b><span>Brots</span></div>
-      <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>`;
+    if (pts) pts.innerHTML = `${symStat(balance(), 'brots')}
+      ${symStat(earned(), 'xp')}`;
     const all = pq('[data-role="allStats"]');
     if (all) all.innerHTML = allStatsHTML();
     const more = pq('[data-act="more"]');
@@ -830,8 +835,9 @@
           <i>${avatar}</i>
           <span><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></span>
         </button>
-        ${act}
-        <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
+        <button class="btn sm" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${f.card && !f.pending ? '' : ' disabled'}>View profile</button>
+        <span class="fr-actions">${act}
+        <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button></span>
       </div>
       ${challenge}
       ${card}
@@ -858,7 +864,7 @@
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: !!f.online,
-        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null, pfp: f.pfp || null, card: f.card || null, level: f.level || 1
       }));
       save();
       socUpdate();
@@ -1158,10 +1164,10 @@
       <div class="pf">
         <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at one fifth of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats">
-          <div class="pf-stat big"><b>${brotIcon()} ${bal}</b><span>Brots</span></div>
+          ${symStat(bal, 'brots')}
           ${realStats().lastBrots ? `<div class="brot-gain"><b>+${realStats().lastBrots}</b>${brotIcon()}<span>from your last run</span></div>` : ''}
           <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / ' + levelNeed() + ' XP to level ' + (level() + 1)}</span></div>
-          <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>
+          ${symStat(earned(), 'xp')}
         </div>
         <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {
           const has = shopIsOwned(item);

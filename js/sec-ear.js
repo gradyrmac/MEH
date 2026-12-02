@@ -349,7 +349,7 @@
     const avg = avgTime(r);
     const fastest = r.times.length ? Math.min(...r.times) : null;
     const pct = r.total ? Math.round((r.correct / r.total) * 100) : 0;
-    const scored = r.mode === 'speed' || r.mode === 'streak';
+    const scored = r.mode === 'speed' || r.mode === 'streak' || r.mode === 'quiz';
     const sc = scored ? scoreOf(r) : null;
     const grade = r.mode === 'quiz' ? gradeOf(r.total ? (r.correct / r.total) * 100 : 0) : null;
     const meanW = r.answers.length ? r.answers.reduce((s, a) => s + a.w, 0) / r.answers.length : 1;
@@ -433,14 +433,15 @@
   /* ---------- rendering ---------- */
   let root = null;
 
+  // All-time numbers from your saved stats. They do not reset between runs.
   function statsHTML() {
-    const r = E.run;
-    const avg = r ? avgTime(r) : null;
+    const s = AT.lifetime ? AT.lifetime() : {};
+    const pctOk = s.answers ? Math.round((s.correct / s.answers) * 100) + '%' : '—';
     return `
-      <div class="stat"><b>${r ? r.correct + ' / ' + r.total : '—'}</b><span>Correct</span></div>
-      <div class="stat"><b>${r ? r.streak : 0}</b><span>Streak</span></div>
-      <div class="stat"><b>${r ? r.best : 0}</b><span>Best streak</span></div>
-      <div class="stat"><b>${avg == null ? '—' : avg.toFixed(2) + ' s'}</b><span>Avg answer</span></div>`;
+      <div class="stat"><b>${s.answers ? s.correct + ' / ' + s.answers : '—'}</b><span>All-time correct (${pctOk})</span></div>
+      <div class="stat"><b>${s.longestStreak || 0}</b><span>Longest streak</span></div>
+      <div class="stat"><b>${s.bestScore ? s.bestScore.toFixed(1) : '—'}</b><span>Best Sonuscore</span></div>
+      <div class="stat"><b>${s.fastAvg == null ? '—' : s.fastAvg.toFixed(2) + ' s'}</b><span>Fastest average</span></div>`;
   }
 
   const SCORING = 'Score = ceiling × accuracy × speed. Interval ceilings rise by 100 for each of six harder settings, so only all six reach 1000.';
@@ -476,8 +477,8 @@
     return `<div class="aero-card" data-role="card">
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
-      <div class="aero-score"><span>${c.grade ? 'Grade' : c.score == null ? 'Not ranked' : 'Sonuscore'}</span><b>${c.grade || (c.score == null ? '—' : c.score.toFixed(1))}</b></div>
-      ${c.score != null ? `<div class="gain-row"><div class="gain gain-brots"><span>Brots</span><b>+${c.brots || 0}</b></div><div class="gain gain-xp"><span>XP</span><b>+${c.xp || 0}</b></div></div>` : ''}
+      <div class="aero-score"><span>${c.score == null ? (c.grade ? 'Grade' : 'Not ranked') : 'Sonuscore'}</span><b>${c.score == null ? (c.grade || '—') : c.score.toFixed(1)}</b>${c.grade && c.score != null ? `<small>Grade ${c.grade}</small>` : ''}</div>
+      ${c.score != null ? `<div class="gain-bar"><span class="gain-n"><b>+${c.brots || 0}</b><span class="sym-ico ico-brots" role="img" aria-label="Brots"></span></span><span class="gain-n"><b>+${c.xp || 0}</b><span class="sym-ico xp-ico" role="img" aria-label="XP">XP</span></span></div>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>

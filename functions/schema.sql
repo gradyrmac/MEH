@@ -40,6 +40,7 @@ CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read);
 -- ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0;
 -- ALTER TABLE users ADD COLUMN referred_by INTEGER;
 -- ALTER TABLE users ADD COLUMN role TEXT;
+-- ALTER TABLE users ADD COLUMN public_json TEXT;  -- picture, level and published card that friends can see (added 2026-12-02)
 
 -- Round sixteen (run once in D1): anonymous statistics records, see privacy.html and functions/api/event.js.
 CREATE TABLE IF NOT EXISTS events (

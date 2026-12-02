@@ -7,19 +7,31 @@ export async function onRequestGet({ request, env }) {
   const me = await currentUser(request, env);
   if (!me) return json({ error: 'Sign in first.' }, 401);
   const rows = await env.DB.prepare(
-    `SELECT u.username, u.display, u.last_seen, f.status, f.requested_by
+    `SELECT u.username, u.display, u.last_seen, u.public_json, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
       WHERE ? IN (f.user_lo, f.user_hi)
       ORDER BY u.username`
   ).bind(me.id, me.id).all();
-  const friends = (rows.results || []).map((r) => ({
-    username: r.username,
-    display: r.display,
-    online: !!r.last_seen && Date.now() - r.last_seen < 120000,
-    status: r.status === 'accepted' ? 'accepted' : (r.requested_by === me.id ? 'outgoing' : 'incoming')
-  }));
+  const friends = (rows.results || []).map((r) => {
+    const accepted = r.status === 'accepted';
+    // The picture, level and card are only shared once the friendship is accepted.
+    const pub = accepted ? publicOf(r.public_json) : {};
+    return {
+      username: r.username,
+      display: r.display,
+      online: !!r.last_seen && Date.now() - r.last_seen < 120000,
+      status: accepted ? 'accepted' : (r.requested_by === me.id ? 'outgoing' : 'incoming'),
+      pfp: pub.pfp || null,
+      level: pub.level || 1,
+      card: pub.card || null
+    };
+  });
   return json({ friends });
+}
+
+function publicOf(text) {
+  try { return JSON.parse(text) || {}; } catch (e) { return {}; }
 }
 
 async function notify(env, userId, kind, fromId) {

@@ -23,8 +23,8 @@
     const g = c.createGain();
     // A 12 ms ease in, so the sample never starts with a click.
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level * 1.8, t + 0.012);
-    g.gain.setValueAtTime(level * 1.8, t + Math.max(0.012, dur - 0.2));
+    g.gain.linearRampToValueAtTime(level * 2.6, t + 0.012);
+    g.gain.setValueAtTime(level * 2.6, t + Math.max(0.012, dur - 0.2));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(g);
     g.connect(AT.out(key));

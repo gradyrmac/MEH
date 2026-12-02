@@ -73,7 +73,7 @@
 
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
-        <p><b>XP</b> decides your level. Each level costs 5 XP more than the one before: ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
+        <p><b>XP</b> decides your level. Each level costs 10 XP more than the one before: ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
         <p><b>Brots</b> are the Shop currency. From play they come at one fifth of your XP: a run with Sonuscore 500 gives 50 XP and 10 Brots. Badges and referrals pay the same amount of each. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
       </details>
 
