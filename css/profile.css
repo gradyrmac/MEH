@@ -590,14 +590,14 @@ body.signed-in .pf-signed-only { display: contents; }
 
 /* Gate groups: Workshop (Tools, Training, later the DAW) and a smaller row for the rest. */
 .gate-group { width: min(760px, 100%); display: grid; gap: 10px; }
-.gate-title { margin: 0; font-family: var(--font-head); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); text-align: left; }
-.gate-mini { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.gate-title { margin: 0; font-family: var(--font-head); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); text-align: center; }
+.gate-mini { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .gate-mini .gate-btn { min-height: 96px; padding: 14px; }
 .gate-mini .gate-btn b { font-size: 17px; }
 .gate-mini .gate-btn > span:not(.inbox-badge) { display: none; }
 .gate-mini .gate-btn.g-social { grid-column: auto; min-height: 96px; }
 @media (max-width: 720px) {
-  .gate-mini { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gate-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gate-mini .gate-btn { min-height: 80px; }
 }
 
@@ -624,3 +624,31 @@ body.signed-in .pf-signed-only { display: contents; }
 .gate-btn.g-daw { opacity: .6; cursor: default; }
 .gate-btn.g-daw:hover, .gate-btn.g-daw:focus-visible { border-color: var(--btn-edge); }
 @media (max-width: 720px) { .gate-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Mini public profile card: Edit button at the top right. */
+.pf-card { position: relative; }
+.pf-card-edit { position: absolute; top: 12px; right: 12px; z-index: 1; }
+
+/* Social links: centred across the bottom of the profile, on phones and desktop. */
+.pf-account .social-row, .social-row { justify-content: center; }
+@media (min-width: 721px) {
+  .pf-account:has(.social-row) { grid-template-columns: minmax(0, 1fr); }
+  .pf-account .social-row { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; padding-left: 0; border-left: 0; margin: 16px 0 0; }
+}
+
+/* Tone Deaf quiz */
+.tonedeaf { display: grid; gap: 14px; max-width: 620px; margin: 0 auto; }
+.td-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.td-diff-note { font-size: 14px; }
+.td-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.td-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.td-answer { min-height: 64px; font-size: 18px; }
+.td-answer.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.td-feedback { margin: 0; min-height: 1.5em; font-family: var(--font-head); font-size: 18px; }
+.td-feedback.good { color: #15803d; }
+.td-feedback.bad { color: #b91c1c; }
+.td-tally { margin: 0; font-size: 14px; }
+@media (max-width: 720px) { .td-answers { grid-template-columns: 1fr; } .td-answer { min-height: 52px; } }
+
+.td-answer:disabled { opacity: 1; color: var(--text); }
+.td-answer.on:disabled { color: var(--on-accent); }

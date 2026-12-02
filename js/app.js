@@ -70,6 +70,12 @@
       guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, length and sound. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
     },
     {
+      id: 'tonedeaf', name: 'Tone Deaf',
+      blurb: 'Hear two notes, then say sharp, flat or tuned.',
+      sections: ['tonedeaf'],
+      guide: 'Pick a difficulty and press Play. The second note may be sharp, flat, or the same as the first. Tap your answer. This quiz does not affect your Sonuscore, stats or Training.'
+    },
+    {
       id: 'faq', name: 'FAQ',
       blurb: 'How XP, Brots, Sonuscore and badges work.',
       sections: ['faq'],
@@ -83,7 +89,7 @@
   const APP = { room: 'home', theme: readPref('meh.theme', 'modern'), custom: DEFAULT_CUSTOM.slice(), master: readPref('meh.master', 'wave'), mode: null };
 
   // Two halves of the site. Tools and Training each show only their own rooms, so the page is less crowded.
-  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both' };
+  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', tonedeaf: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both' };
   const MODE_NAME = { tools: 'Tools', training: 'Training' };
   const roomMode = (id) => MODE_OF[id] || 'both';
   // Profile, Shop and Social are not in the house tiles: they have their own buttons at the top right.
@@ -420,6 +426,9 @@
   }
 
   // Any choice moves the logo to the top left, where it normally sits, and fades the picker out.
+  // Other sections can open a room (for example, the profile's Edit public profile button).
+  AT.openRoom = (id) => { if (roomById(id)) renderRoom(id); };
+
   function chooseGate(pick) {
     if (pick === 'tools' || pick === 'training') APP.mode = pick;
     else if (!APP.mode) APP.mode = 'tools';
@@ -564,6 +573,9 @@
       });
     }
     $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+    // FAQ lives in Settings: close the menu and open the FAQ room.
+    const faqBtn = $('faqBtn');
+    if (faqBtn) faqBtn.addEventListener('click', () => { toggleMenu(false); AT.openRoom('faq'); });
     $('menu').addEventListener('click', (e) => e.stopPropagation());
     document.addEventListener('click', () => toggleMenu(false));
     $('feedbackForm').addEventListener('submit', sendFeedback);

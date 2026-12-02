@@ -3,7 +3,7 @@
   'use strict';
   const AT = window.AT;
   const esc = AT.esc;
-  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
+  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.econ', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
   const SAVE_EVERY = 60 * 1000;
 
   const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '', referral: null, referOpen: false };
@@ -88,7 +88,7 @@
       state.referOpen = false;
       AT.refBonus = 250 + refs * 250;
       if (AT.renderChip) AT.renderChip();
-      state.msg = 'Referral saved. You both get 250 Brots.';
+      state.msg = 'Referral saved. You both get 250 Brots and 250 XP.';
     } else {
       state.msg = (r.data && r.data.error) || 'That did not work. Try again.';
     }
@@ -205,6 +205,8 @@
     state.referral = state.user ? ref : null;
     // XP from referrals: 250 for being referred, and 250 for each person you referred.
     AT.refBonus = state.user ? (ref.referredBy ? 250 : 0) + (Number(ref.referrals) || 0) * 250 : 0;
+    // How many people you referred. The Leader badge and the Referrals stat read this.
+    AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
     if (AT.renderChip) AT.renderChip();
     const isAdmin = !!(state.user && state.user.admin);
     const wasAdmin = previewFlag();

@@ -60,28 +60,28 @@
   function badgeRows() {
     const list = AT.badgeList ? AT.badgeList() : [];
     return list.map((b) => {
-      const reward = b.status ? 'Level and Brots badge, no extra reward' : (b.brots ? '+' + n(b.brots) + ' Brots' : 'No Brots') + ' and ' + n(AT.rules.BADGE_XP) + ' XP';
+      const reward = b.status ? 'Status badge, no extra reward' : (b.brots ? '+' + n(b.brots) + ' Brots' : 'No Brots') + ' and ' + n(AT.rules.BADGE_XP) + ' XP';
       return `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.desc)}</td><td>${esc(reward)}</td></tr>`;
     }).join('');
   }
 
   function faqHTML() {
-    const R = AT.rules || { DAILY_RUN_XP: 100, DAILY_RUN_BROTS: 20, BADGE_XP: 50, REFERRAL_XP: 250, MAX_LEVEL: 100 };
+    const R = AT.rules || { BADGE_XP: 50, BADGE_BROTS: 50, REFERRAL_XP: 250, REFERRAL_BROTS: 250, MAX_LEVEL: 100 };
     return `
     <div class="faq">
       <p class="faq-lead">Short answers first, then the detail. Every number here is the number the site uses.</p>
 
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
-        <p><b>XP</b> decides your level. Every 100 XP is one level, up to level ${R.MAX_LEVEL}.</p>
+        <p><b>XP</b> decides your level. Each level costs 5 XP more than the one before: ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
         <p><b>Brots</b> are the Shop currency. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
       </details>
 
       <details class="faq-item">
         <summary>How do I get XP?</summary>
         <ul>
-          <li><b>Opening MEH:</b> 10 XP a day on your streak, plus 1 more for each full week of streak, up to 20 a day.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 10, up to ${n(R.DAILY_RUN_XP)} XP a day from runs.</li>
+          <li><b>Opening MEH:</b> 10 XP a day on your streak, plus 1 more for each full week of streak. There is no cap.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 10.</li>
           <li><b>Badges:</b> ${n(R.BADGE_XP)} XP for each badge you hold.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_XP)} XP when you refer someone, and ${n(R.REFERRAL_XP)} XP when someone refers you.</li>
         </ul>
@@ -90,11 +90,12 @@
       <details class="faq-item">
         <summary>How do I get Brots?</summary>
         <ul>
-          <li><b>Opening MEH:</b> 1 Brot a day on your streak, plus 1 more for each full week, up to 10 a day.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50, up to ${n(R.DAILY_RUN_BROTS)} Brots a day from runs.</li>
-          <li><b>Badges:</b> each badge pays its own amount once. The full list is below.</li>
+          <li><b>Opening MEH:</b> 1 Brot a day on your streak, plus 1 more for each full week. There is no cap.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50.</li>
+          <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. The full list is below.</li>
+          <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>
-        <p>Playing all day adds at most ${n(R.DAILY_RUN_BROTS)} Brots from runs and 10 from your streak. Referrals pay XP, not Brots.</p>
+        <p>There is no daily cap. Every run and every day adds to your totals, so playing more always pays more, but progress still takes time. Referrals pay Brots and XP to both people.</p>
       </details>
 
       <details class="faq-item">
@@ -144,12 +145,12 @@
 
       <details class="faq-item">
         <summary>How do levels and the Shop work?</summary>
-        <p>Level is your XP ÷ 100, plus one, up to level ${R.MAX_LEVEL}. Open the Shop from the gate, and buy a theme with Brots. Once bought, it stays yours, and you pick it under Use this theme.</p>
+        <p>Your level goes up as your total XP passes each level's cost, up to level ${R.MAX_LEVEL}. Open the Shop from the gate, and buy a theme with Brots. Once bought, it stays yours, and you pick it under Use this theme.</p>
       </details>
 
       <details class="faq-item">
         <summary>How do referrals work?</summary>
-        <p>Under Profile, use Who referred you? and enter the @username of the person who referred you. You can do this once. It pays ${n(R.REFERRAL_XP)} XP to both of you.</p>
+        <p>Under Profile, use Who referred you? and enter the @username of the person who referred you. You can do this once. It pays ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots to both of you.</p>
       </details>
 
       <details class="faq-item">
@@ -168,8 +169,7 @@
           <li><b>Each finished run:</b> its mode, category, length, number of questions, score, accuracy, average answer time, and whether a bot check or a jump happened.</li>
           <li><b>Linked to:</b> a random ID kept on this device, and your account ID if you are signed in. We do not store your name, email or IP address in these records.</li>
         </ul>
-        <p>These records feed the statistics in the <a href="privacy.html">privacy policy</a>. You can turn them off below. Your own stats and progress stay on this device either way.</p>
-        <label class="chk faq-opt"><input type="checkbox" data-role="optout"> Do not record my anonymous play on this device</label>
+        <p>These records feed the statistics in the <a href="privacy.html">privacy policy</a>. You can turn them off in Settings, under Privacy. Your own stats and progress stay on this device either way.</p>
       </details>
     </div>`;
   }
@@ -180,11 +180,10 @@
     wide: true,
     mount(el) {
       el.innerHTML = faqHTML();
-      const box = el.querySelector('[data-role="optout"]');
-      if (box) {
-        box.checked = optedOut();
-        box.addEventListener('change', () => AT.setStatsOptOut(box.checked));
-      }
     }
   });
+
+  // The opt-out lives in Settings, under Privacy.
+  const optBox = document.getElementById('statsOptChk');
+  if (optBox) { optBox.checked = optedOut(); optBox.addEventListener('change', () => AT.setStatsOptOut(optBox.checked)); }
 })();

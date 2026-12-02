@@ -36,6 +36,10 @@
   const MIDI_LEVEL = 10;   // the profile MIDI slot unlocks at this level
   const GUILD_LEVEL = 25;  // making or joining a guild
   const MAX_LEVEL = 100;
+  // Level curve: each level costs 5 XP more than the one before. Level 2 costs 100 XP, and level 100 costs 590.
+  const levelCost = (L) => 100 + 5 * (L - 1);             // XP to go from level L to level L + 1
+  const LEVEL_START = [0, 0];                             // LEVEL_START[n] = total XP needed to reach level n
+  for (let n = 2; n <= MAX_LEVEL; n++) LEVEL_START[n] = LEVEL_START[n - 1] + levelCost(n - 1);
   const MIDI_MAX_BYTES = 300000;   // profile MIDI files are kept small so they fit on this device
   // Preview unlocks (everything unlocked, max level, every badge, the sample friend, extra Brots) are for the admin account only.
   // The server sets the flag at sign-in. Everyone else sees the real numbers.
@@ -145,10 +149,10 @@
   const currentTheme = () => document.body.getAttribute('data-theme') || 'modern';
 
   /* ---------- XP: streak days, badges and ear runs ---------- */
-  // Each day you open the site earns 10 XP, plus 1 more for every full week of streak, capped at 20 a day.
-  const dailyXp = (s) => (s < 1 ? 10 : Math.min(20, 10 + Math.floor((s - 1) / 7)));
-  // Each day you open the site also earns Brots: 1, plus 1 more for every full week of streak, capped at 10 a day.
-  const streakBrots = (s) => (s < 1 ? 1 : Math.min(10, 1 + Math.floor((s - 1) / 7)));
+  // Each day you open the site earns 10 XP, plus 1 more for every full week of streak. No cap: progress is steady, it just takes time.
+  const dailyXp = (s) => (s < 1 ? 10 : 10 + Math.floor((s - 1) / 7));
+  // Each day you open the site also earns Brots: 1, plus 1 more for every full week of streak. No cap.
+  const streakBrots = (s) => (s < 1 ? 1 : 1 + Math.floor((s - 1) / 7));
   function ledger() {
     try { return Object.assign({ xp: 0, day: '' }, JSON.parse(localStorage.getItem(XP_KEY))); } catch (e) { return { xp: 0, day: '' }; }
   }
@@ -166,21 +170,17 @@
   }
   AT.creditDay = creditDay;
   function runXp() { try { return Number(localStorage.getItem(RUN_KEY)) || 0; } catch (e) { return 0; } }
-  // Ear runs: XP is Sonuscore ÷ 10 (up to 100 XP a day). Brots are Sonuscore ÷ 50 (up to 20 Brots a day).
-  // The daily caps keep a whole day of playing from buying much. Legacy XP from older runs stays in RUN_KEY.
-  const DAILY_RUN_XP = 100;
-  const DAILY_RUN_BROTS = 20;
+  // Ear runs: XP is Sonuscore ÷ 10. Brots are Sonuscore ÷ 50. No daily cap, so playing longer always earns more.
+  // Legacy XP from older runs stays in RUN_KEY.
   const ECON_KEY = 'meh.econ';
-  const freshEcon = () => ({ day: '', xpDay: 0, brotDay: 0, runXp: 0, runBrots: 0 });
+  const freshEcon = () => ({ runXp: 0, runBrots: 0 });
   function econ() { try { return Object.assign(freshEcon(), JSON.parse(localStorage.getItem(ECON_KEY))); } catch (e) { return freshEcon(); } }
-  // Called once for every finished scored run. Returns what was actually credited.
+  // Called once for every finished scored run. Returns what was credited.
   AT.addRun = (score) => {
     const e = econ();
-    const today = localDay();
-    if (e.day !== today) { e.day = today; e.xpDay = 0; e.brotDay = 0; }
-    const xp = Math.max(0, Math.min(DAILY_RUN_XP - e.xpDay, Math.floor(score / 10)));
-    const brots = Math.max(0, Math.min(DAILY_RUN_BROTS - e.brotDay, Math.floor(score / 50)));
-    e.xpDay += xp; e.brotDay += brots; e.runXp += xp; e.runBrots += brots;
+    const xp = Math.max(0, Math.floor(score / 10));
+    const brots = Math.max(0, Math.floor(score / 50));
+    e.runXp += xp; e.runBrots += brots;
     try { localStorage.setItem(ECON_KEY, JSON.stringify(e)); } catch (err) { /* not saved */ }
     renderChip();
     return { xp, brots };
@@ -188,8 +188,11 @@
 
   // Badges are placeholders. Names and wording are drafts for the real creative pass later.
   const BADGE_XP = 50;
+  const BADGE_BROTS = 50;   // every badge you hold pays this many Brots, once
   // Read by the FAQ, so its numbers always match the code.
-  AT.rules = { DAILY_RUN_XP, DAILY_RUN_BROTS, BADGE_XP, REFERRAL_XP: 250, MAX_LEVEL };
+  AT.rules = { BADGE_XP, BADGE_BROTS, REFERRAL_XP: 250, REFERRAL_BROTS: 250, MAX_LEVEL };
+  AT.levelCost = levelCost;
+  AT.xpForLevel = (n) => LEVEL_START[Math.max(1, Math.min(n, MAX_LEVEL))];
   const BADGES = [
     { id: 'brovertone', name: 'Brovertone', desc: 'Add 5 friends', ok: () => accepted().length >= 5 },
     { id: 'og', name: 'OG', desc: 'Joined before 2027', ok: () => isOG() },
@@ -209,7 +212,8 @@
     { id: 'master', name: 'Master', desc: 'Sonuscore above 900', ok: () => realStats().bestScore > 900 },
     { id: 'jumped', name: 'Jumped the gun', desc: 'Answer before the second note', ok: () => (realStats().jumps || 0) >= 1 },
     { id: 'yikes', name: 'Yikes', desc: 'Score 0 on a quiz', ok: () => (realStats().zeros || 0) >= 1 },
-    { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified }
+    { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified },
+    { id: 'leader', name: 'Leader', desc: 'Get 10 referrals', ok: () => (AT.refCount || 0) >= 10 }
   ];
   const badgeById = (id) => BADGES.find((b) => b.id === id);
   const hasBadge = (b) => previewOn() || b.ok();
@@ -263,18 +267,18 @@
   // Status badges depend on XP or Brots, so they are left out of those totals (otherwise they would count themselves).
   const STATUS_BADGES = ['bread', 'bakery', 'better'];
   // Brots for each badge, paid once while you hold it.
-  const BADGE_BROTS = { brovertone: 10, og: 20, week: 10, hundred: 50, magnet: 15, hertz: 2, pitch: 10, sound: 5, discord: 10, nerd: 15, locked: 25, jumped: 2, yikes: 2, human: 5, wheels: 5, master: 50 };
   const earnedBadges = () => BADGES.filter((b) => !STATUS_BADGES.includes(b.id) && hasBadge(b));
-  AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: BADGE_BROTS[b.id] || 0, status: STATUS_BADGES.includes(b.id) }));
+  AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS, status: STATUS_BADGES.includes(b.id) }));
   // XP: level progress. Streak XP, ear-run XP, badge XP and referral XP.
-  const realEarned = () => Math.floor(ledger().xp + runXp() + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
+  const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
   // Brots: the shop currency. Streak Brots, ear-run Brots and badge Brots. Spending never lowers either total.
-  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + earnedBadges().reduce((sum, b) => sum + (BADGE_BROTS[b.id] || 0), 0));
-  const earned = () => (previewOn() ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
+  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + earnedBadges().length * BADGE_BROTS + (AT.refBonus || 0));
+  const earned = () => (previewOn() ? Math.max(realEarned(), LEVEL_START[MAX_LEVEL]) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
   const balance = () => brotsEarned() + previewBrots() - spent();
-  const level = () => Math.min(MAX_LEVEL, Math.floor(earned() / 100) + 1);
-  const xpInLevel = () => (level() >= MAX_LEVEL ? 100 : earned() % 100);
+  const level = () => { const x = earned(); let L = 1; while (L < MAX_LEVEL && x >= LEVEL_START[L + 1]) L++; return L; };
+  const levelNeed = () => levelCost(Math.min(level(), MAX_LEVEL - 1));
+  const xpInLevel = () => (level() >= MAX_LEVEL ? levelNeed() : earned() - LEVEL_START[level()]);
 
   // The theme picker in app.js asks this before it switches.
   AT.isUnlocked = (id) => previewOn()
@@ -305,7 +309,7 @@
   AT.renderChip = renderChip;
 
   /* ---------- stats, rings, MIDI and the public card ---------- */
-  const PUB_STATS = [['wl', 'W / L (1v1 only)'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['longest', 'Longest answer streak'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STATS = [['wl', 'W / L (1v1 only)'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['longest', 'Longest answer streak'], ['friends', 'Friends'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
   const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
 
   function statsList() {
@@ -320,7 +324,8 @@
       answers: s.answers.toLocaleString(),
       accuracy: s.answers ? Math.round((100 * s.correct) / s.answers) + '%' : '—',
       streak: streak(),
-      referrals: 0
+      friends: accepted().length,
+      referrals: AT.refCount || 0
     };
   }
   const statValue = (id) => String(statsList()[id]);
@@ -483,9 +488,9 @@
     const lvlName = pq('[data-role="lvlName"]');
     if (lvlName) lvlName.textContent = 'Level ' + level();
     const lvl = pq('[data-role="lvlText"]');
-    if (lvl) lvl.textContent = level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1);
+    if (lvl) lvl.textContent = level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / ' + levelNeed() + ' XP to level ' + (level() + 1);
     const bar = pq('[data-role="lvlBar"]');
-    if (bar) bar.style.width = xpInLevel() + '%';
+    if (bar) bar.style.width = (100 * xpInLevel() / levelNeed()) + '%';
     const pts = pq('[data-role="points"]');
     if (pts) pts.innerHTML = `<div class="pf-stat"><b>${brotIcon()} ${balance()}</b><span>Brots</span></div>
       <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>`;
@@ -520,6 +525,7 @@
           <div class="pf-account" data-role="account"></div>
           <div class="pf-signed-only">
           <div class="pf-card">
+            <button class="btn sm pf-card-edit" type="button" data-act="editPublic">Edit public profile</button>
             <div class="pf-avatar" data-role="avatar"></div>
             <div class="pf-id">
               <h3 data-role="display"></h3>
@@ -545,7 +551,7 @@
           <div class="pf-live" data-role="live"></div>
           <div class="pf-refer">
             <b>Refer a friend</b>
-            <span>When your friend makes an account, they enter your @username. You both get 250 Brots, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
+            <span>When your friend makes an account, they enter your @username. You both get 250 Brots and 250 XP, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
           </div>
           <div class="pf-school">
@@ -565,6 +571,7 @@
         else if (b.dataset.act === 'copyRef') copyRefLink();
         else if (b.dataset.act === 'accountSoon') AT.toast('Accounts are not built yet. Everything stays on this device for now.');
         else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server.');
+        else if (b.dataset.act === 'editPublic') { if (AT.openRoom) AT.openRoom('social'); }
         else if (b.dataset.act === 'playMidi') playMidi(midiFor(b.dataset.user), b.dataset.user);
         else if (b.dataset.act === 'stopMidi') stopMidi();
       });
@@ -1150,7 +1157,7 @@
         <div class="pf-stats">
           <div class="pf-stat big"><b>${brotIcon()} ${bal}</b><span>Brots</span></div>
           ${realStats().lastBrots ? `<div class="brot-gain"><b>+${realStats().lastBrots}</b>${brotIcon()}<span>from your last run</span></div>` : ''}
-          <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / 100 XP to level ' + (level() + 1)}</span></div>
+          <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / ' + levelNeed() + ' XP to level ' + (level() + 1)}</span></div>
           <div class="pf-stat"><b>${earned()}</b><span>Total XP</span></div>
         </div>
         <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {
