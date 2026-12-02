@@ -30,15 +30,49 @@
     });
   }
 
-  // Uploads progress if it changed since the last upload. Quiet on failure; the next try will send it again.
+  // Keeps this device and the account in step. Each key is merged on its own: a key this device has changed keeps its
+  // new value, and a key it has not changed takes the account's value. So a picture changed on your phone reaches your desktop.
+  const BASE_KEY = 'meh.syncBase';   // the progress this device last agreed with the account
+  const canon = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  function syncBase() { try { return JSON.parse(localStorage.getItem(BASE_KEY)) || {}; } catch (e) { return {}; } }
+  function mergeSave(server) {
+    const local = snapshot(), base = syncBase(), out = {};
+    const keys = new Set([...Object.keys(server || {}), ...Object.keys(local), ...Object.keys(base)]);
+    keys.forEach((k) => {
+      const v = local[k] !== base[k] ? local[k] : (server ? server[k] : undefined);
+      if (typeof v === 'string') out[k] = v;
+    });
+    return out;
+  }
+  function applySave(data) {
+    KEYS.forEach((k) => {
+      try { if (typeof data[k] === 'string') localStorage.setItem(k, data[k]); else localStorage.removeItem(k); } catch (e) { /* blocked */ }
+    });
+  }
+  // reload: true on page load. It adopts the merged progress and reloads if anything changed, so every part of the page shows it.
+  async function sync(reload) {
+    if (!state.user) return false;
+    const got = await api('save');
+    if (!got.ok) return false;
+    const server = got.data.save || null;
+    const merged = mergeSave(server);
+    const localChanged = canon(merged) !== canon(snapshot());
+    if (canon(merged) !== canon(server || {})) {
+      const r = await api('save', 'POST', { save: merged });
+      if (!r.ok) return false;
+      state.lastSaved = JSON.stringify(merged);
+    }
+    if (reload) {
+      applySave(merged);
+      try { localStorage.setItem(BASE_KEY, JSON.stringify(merged)); } catch (e) { /* blocked */ }
+      if (localChanged) { sessionStorage.setItem('meh.syncReload', '1'); location.reload(); }
+    }
+    return true;
+  }
+  // Uploads progress (merged with the account) every minute and when the page is hidden. Quiet on failure.
   async function push() {
     if (!state.user) return false;
-    const data = snapshot();
-    const text = JSON.stringify(data);
-    if (text === state.lastSaved) return true;
-    const r = await api('save', 'POST', { save: data });
-    if (r.ok) state.lastSaved = text;
-    return r.ok;
+    return sync(false);
   }
 
   function startAutoSave() {
@@ -349,6 +383,8 @@
   });
 
   refresh().then(() => {
+    // On page load, bring this device up to date with the account first. The flag stops a second reload from the same visit.
+    if (state.user) { const was = sessionStorage.getItem('meh.syncReload'); sessionStorage.removeItem('meh.syncReload'); sync(!was); }
     if (sessionStorage.getItem('meh.afterLogin')) {
       sessionStorage.removeItem('meh.afterLogin');
       AT.toast('Signed in. Your saved progress is loaded.');

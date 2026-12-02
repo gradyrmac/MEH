@@ -391,7 +391,7 @@
   function endSession(show) {
     const r = E.run;
     E.card = r && show && r.total > 0 ? buildCard(r) : null;
-    if (E.card && E.card.score != null && AT.addRun) E.card.brots = AT.addRun(E.card.score).brots;
+    if (E.card && E.card.score != null && AT.addRun) { const got = AT.addRun(E.card.score); E.card.brots = got.brots; E.card.xp = got.xp; }
     if (E.card && AT.recordRun) {
       const okTimes = r.answers.filter((a) => a.ok).map((a) => a.secs);
       const avgCorrect = okTimes.length ? okTimes.reduce((x, y) => x + y, 0) / okTimes.length : null;
@@ -477,7 +477,7 @@
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
       <div class="aero-score"><span>${c.grade ? 'Grade' : c.score == null ? 'Not ranked' : 'Sonuscore'}</span><b>${c.grade || (c.score == null ? '—' : c.score.toFixed(1))}</b></div>
-      ${c.score != null ? `<div class="brot-gain"><b>+${c.brots || 0}</b><span class="ico ico-brots" aria-hidden="true"></span><span>Brots from this run</span></div>` : ''}
+      ${c.score != null ? `<div class="gain-row"><div class="gain gain-brots"><span>Brots</span><b>+${c.brots || 0}</b></div><div class="gain gain-xp"><span>XP</span><b>+${c.xp || 0}</b></div></div>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>

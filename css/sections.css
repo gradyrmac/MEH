@@ -184,7 +184,7 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 .pair-row.single .sx-card { max-width: 50%; }
 
 /* ---------- Pool chips in pairs (intervals and chords) ---------- */
-.ear-pool { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.ear-pool { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .pair-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pair-chips.single { grid-template-columns: 1fr; }
 .pair-chips .chip { width: 100%; justify-content: center; }
@@ -195,7 +195,7 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 .ear-options .opt { min-height: 64px; padding: 10px 12px; font-size: 18px; font-family: var(--font-head); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .ear-options.compact .opt { min-height: 40px; padding: 6px 10px; font-size: 15px; }
 /* Pool: small wrapping chips, closed by default */
-.ear-pool { display: flex; flex-wrap: wrap; gap: 4px; }
+.ear-pool { display: flex; flex-wrap: wrap; gap: 10px 8px; }
 .ear-pool .chip { min-height: 30px; padding: 4px 8px; font-size: 12px; }
 
 /* Result card: strongest and weakest items */

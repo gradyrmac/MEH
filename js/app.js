@@ -415,6 +415,9 @@
     const el = $('splash');
     if (!el) return;
     renderSplashStreak();
+    // The hint waits 5 seconds on this screen, unless the logo is pressed first.
+    const hint = document.querySelector('.splash-hint');
+    if (hint) { hint.classList.remove('on'); setTimeout(() => { if (!el.hidden) hint.classList.add('on'); }, 5000); }
     const logo = $('splashLogo');
     if (logo) logo.addEventListener('click', () => {
       const from = logo.querySelector('img').getBoundingClientRect();

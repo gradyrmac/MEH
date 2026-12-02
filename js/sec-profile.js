@@ -529,14 +529,13 @@
           <div class="pf-account" data-role="account"></div>
           <div class="pf-signed-only">
           <div class="pf-card">
-            <button class="btn sm pf-card-edit" type="button" data-act="editPublic">Edit public profile</button>
             <div class="pf-avatar" data-role="avatar"></div>
             <div class="pf-id">
               <h3 data-role="display"></h3>
               <small class="pf-user" data-role="user"></small>
               <p class="muted pf-joined" data-role="joined"></p>
             </div>
-            <button class="btn sm" data-room="social">Public profile</button>
+            <button class="btn pf-public-btn" data-room="social">Public profile</button>
           </div>
           <div class="pf-level">
             <div class="pf-lvl-head">
