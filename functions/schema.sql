@@ -26,3 +26,12 @@ CREATE TABLE IF NOT EXISTS friendships (
   CHECK (user_lo < user_hi)
 );
 CREATE INDEX IF NOT EXISTS friendships_hi ON friendships(user_hi);
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL,
+  from_id INTEGER,
+  created INTEGER NOT NULL,
+  read INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read);

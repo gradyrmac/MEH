@@ -43,7 +43,7 @@
 
   function startAutoSave() {
     stopAutoSave();
-    state.timer = setInterval(push, SAVE_EVERY);
+    state.timer = setInterval(() => { push(); refreshInbox(); }, SAVE_EVERY);
   }
   function stopAutoSave() {
     if (state.timer) clearInterval(state.timer);
@@ -145,18 +145,103 @@
   async function signOut() {
     await push();
     await api('logout', 'POST');
+    const wasAdmin = previewFlag();
     state.user = null;
     state.lastSaved = '';
     stopAutoSave();
+    setBadge(0);
+    if (wasAdmin) { try { localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* blocked */ } location.reload(); }
     return 'Signed out. Progress stays on this device.';
   }
 
   async function refresh() {
     const r = await api('me');
+    if (!r.ok && r.status !== 401) return;   // network trouble: keep what we had
     state.user = r.ok && r.data.user ? r.data.user : null;
-    if (state.user) startAutoSave();
+    const isAdmin = !!(state.user && state.user.admin);
+    const wasAdmin = previewFlag();
+    try { if (isAdmin) localStorage.setItem(PREVIEW_KEY, '1'); else localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* storage blocked */ }
+    if (wasAdmin !== isAdmin) { location.reload(); return; }
+    if (state.user) { startAutoSave(); refreshInbox(); }
     render();
   }
+  function previewFlag() {
+    try { return localStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  /* ---------- inbox ---------- */
+  const PREVIEW_KEY = 'meh.admin';   // '1' only for the admin account: turns on the preview unlocks
+  const inbox = { data: null, unread: 0 };
+  let panel = null;
+
+  function setBadge(n) {
+    inbox.unread = n;
+    document.querySelectorAll('[data-role="inboxBadge"]').forEach((b) => {
+      b.textContent = n > 99 ? '99+' : String(n);
+      b.hidden = !n;
+    });
+  }
+
+  async function refreshInbox() {
+    if (!state.user) { inbox.data = null; setBadge(0); return; }
+    const r = await api('inbox');
+    if (!r.ok) return;
+    inbox.data = r.data;
+    setBadge(r.data.unread);
+    if (panel) renderPanel();
+  }
+
+  function panelHTML() {
+    const head = '<div class="inbox-head"><b>Inbox</b><button class="btn sm" data-act="closeInbox">Close</button></div>';
+    if (!state.user) return head + '<p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p>';
+    const d = inbox.data;
+    if (!d) return head + '<p class="muted">Loading...</p>';
+    const requests = d.requests.length
+      ? d.requests.map((r) => `<div class="inbox-row"><span><b>${esc(r.display)}</b><small>@${esc(r.username)} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
+      : '<p class="muted">No friend requests waiting.</p>';
+    const notes = d.notes.filter((n) => n.kind !== 'friend_request');
+    const text = (n) => (n.kind === 'friend_accepted' ? `@${esc(n.from)} accepted your friend request.` : 'New message.');
+    const noteList = notes.length
+      ? notes.map((n) => `<div class="inbox-note${n.read ? '' : ' new'}">${text(n)} <small>${new Date(n.created).toLocaleDateString()}</small></div>`).join('')
+      : '<p class="muted">Nothing else yet. Challenges and messages will show up here.</p>';
+    return `${head}<h4>Friend requests</h4>${requests}<h4>Notes</h4>${noteList}`;
+  }
+
+  function renderPanel() {
+    if (!panel) return;
+    panel.querySelector('[data-role="inboxBody"]').innerHTML = panelHTML();
+  }
+
+  function openInbox() {
+    if (panel) return;
+    panel = document.createElement('div');
+    panel.className = 'ch-backdrop';
+    panel.innerHTML = '<div class="ch-box inbox-box" role="dialog" aria-label="Inbox" data-role="inboxBody"></div>';
+    panel.addEventListener('click', (e) => { if (e.target === panel) closeInbox(); });
+    document.body.appendChild(panel);
+    renderPanel();
+    if (state.user) {
+      refreshInbox().then(() => api('inbox', 'POST', { action: 'readAll' })).then(() => refreshInbox());
+    }
+  }
+  function closeInbox() {
+    if (panel) panel.remove();
+    panel = null;
+  }
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'inbox') { openInbox(); return; }
+    if (act === 'closeInbox') { closeInbox(); return; }
+    if (act !== 'inboxAccept' && act !== 'inboxDecline') return;
+    if (!panel || !panel.contains(b)) return;
+    const r = await AT.friends.act(act === 'inboxAccept' ? 'accept' : 'remove', b.dataset.user);
+    AT.toast(r.ok ? (r.data.message || 'Done.') : (r.data.error || 'Could not do that.'));
+    await refreshInbox();
+    if (AT.refreshFriends) AT.refreshFriends();
+  });
 
   // Called by the profile room after it draws itself.
   AT.renderAccount = (root) => {
@@ -203,6 +288,8 @@
     }
   });
   AT.account = { state, push };
+  AT.inboxBadgeSync = () => setBadge(inbox.unread);
+  AT.refreshInbox = refreshInbox;
   AT.friends = {
     signedIn: () => !!state.user,
     list: () => api('friends'),

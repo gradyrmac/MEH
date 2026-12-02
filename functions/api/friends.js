@@ -21,6 +21,17 @@ export async function onRequestGet({ request, env }) {
   return json({ friends });
 }
 
+async function notify(env, userId, kind, fromId) {
+  await env.DB.prepare('INSERT INTO notifications (user_id, kind, from_id, created, read) VALUES (?, ?, ?, ?, 0)')
+    .bind(userId, kind, fromId, Date.now()).run();
+}
+
+// Once a request is answered, its note is marked read so the badge goes down.
+async function clearRequestNote(env, userId, fromId) {
+  await env.DB.prepare("UPDATE notifications SET read = 1 WHERE user_id = ? AND from_id = ? AND kind = 'friend_request'")
+    .bind(userId, fromId).run();
+}
+
 export async function onRequestPost({ request, env }) {
   const me = await currentUser(request, env);
   if (!me) return json({ error: 'Sign in first.' }, 401);
@@ -48,16 +59,20 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare(
       "INSERT INTO friendships (user_lo, user_hi, status, requested_by, created) VALUES (?, ?, 'pending', ?, ?)"
     ).bind(lo, hi, me.id, Date.now()).run();
+    await notify(env, other.id, 'friend_request', me.id);
     return json({ ok: true, message: `Request sent to @${other.username}.` });
   }
 
   if (action === 'accept') {
     if (!row || row.status !== 'pending' || row.requested_by === me.id) return json({ error: 'No request from them to accept.' }, 404);
     await env.DB.prepare("UPDATE friendships SET status = 'accepted' WHERE user_lo = ? AND user_hi = ?").bind(lo, hi).run();
+    await clearRequestNote(env, me.id, other.id);
+    await notify(env, other.id, 'friend_accepted', me.id);
     return json({ ok: true, message: `You are now friends with @${other.username}.` });
   }
 
   if (action === 'remove') {
+    if (row && row.status === 'pending' && row.requested_by !== me.id) await clearRequestNote(env, me.id, other.id);
     // Unfriend, cancel your request, or decline theirs. All remove the same row.
     await env.DB.prepare('DELETE FROM friendships WHERE user_lo = ? AND user_hi = ?').bind(lo, hi).run();
     return json({ ok: true });

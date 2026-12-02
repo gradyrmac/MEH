@@ -21,10 +21,10 @@
   const GUILD_LEVEL = 25;  // making or joining a guild
   const MAX_LEVEL = 100;
   const MIDI_MAX_BYTES = 300000;   // profile MIDI files are kept small so they fit on this device
-  // PREVIEW ONLY: everything unlocked, max level, every badge, and a sample friend. Set to false before launch.
-  const PREVIEW_MAX = true;
-  // PREVIEW ONLY: extra Brots so every theme can be tried. Set this to 0 before launch.
-  const PREVIEW_BROTS = 10000;
+  // Preview unlocks (everything unlocked, max level, every badge, the sample friend, extra Brots) are for the admin account only.
+  // The server sets the flag at sign-in. Everyone else sees the real numbers.
+  const previewOn = () => { try { return localStorage.getItem('meh.admin') === '1'; } catch (e) { return false; } };
+  const previewBrots = () => (previewOn() ? 10000 : 0);
 
   // Sample numbers for the preview. Nothing here reads a real account yet.
   const SAMPLE = { wins: 14, losses: 9, bestScore: 812.4, speedruns: 23, quizzes: 6, answers: 1240, accuracy: 84, misses: 3, cleanRuns: 1 };
@@ -53,7 +53,8 @@
     // Drop the old sample friends from devices that saved them before.
     const SAMPLE_USERS = ['sinewave', 'hertzbreaker', 'overtonefan'];
     P.friends = (P.friends || []).filter((f) => !SAMPLE_USERS.includes(f.user));
-    if (PREVIEW_MAX && !P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
+    P.friends = P.friends.filter((f) => f.user !== GRADY.user || previewOn());
+    if (previewOn() && !P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
   }
   function save() {
     try {
@@ -136,7 +137,7 @@
     { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified }
   ];
   const badgeById = (id) => BADGES.find((b) => b.id === id);
-  const hasBadge = (b) => PREVIEW_MAX || b.ok();
+  const hasBadge = (b) => previewOn() || b.ok();
 
   /* ---------- Brots, levels and the shop ---------- */
   // Brots are the shop currency. You earn one for every XP you earn, and spending them never lowers your XP.
@@ -185,14 +186,14 @@
   }
   // Total XP: streak XP, badge XP and ear-run XP. Spending Brots never changes it.
   const realEarned = () => Math.floor(ledger().xp + runXp() + BADGES.filter(hasBadge).length * BADGE_XP);
-  const earned = () => (PREVIEW_MAX ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
+  const earned = () => (previewOn() ? Math.max(realEarned(), (MAX_LEVEL - 1) * 100) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
-  const balance = () => earned() + PREVIEW_BROTS - spent();
+  const balance = () => earned() + previewBrots() - spent();
   const level = () => Math.min(MAX_LEVEL, Math.floor(earned() / 100) + 1);
   const xpInLevel = () => (level() >= MAX_LEVEL ? 100 : earned() % 100);
 
   // The theme picker in app.js asks this before it switches.
-  AT.isUnlocked = (id) => PREVIEW_MAX
+  AT.isUnlocked = (id) => previewOn()
     || FREE_THEMES.includes(id)
     || unlocks().includes(id)
     || (FRUTIGER.includes(id) && unlocks().includes('frutiger'))
@@ -208,6 +209,7 @@
   ];
   const socialRowHTML = () => `<div class="social-row">${SOCIAL.map((s) => `<a class="social-link" href="${s.href}" target="_blank" rel="noopener" aria-label="${s.label}, @myearhertz"><img src="${s.img}" alt=""><span>${s.label}</span></a>`).join('')}</div>`;
   AT.socialRowHTML = socialRowHTML;
+  AT.refreshFriends = () => refreshServerFriends();
   AT.brotIcon = brotIcon;
 
   /* ---------- header chip: your picture and name ---------- */
@@ -243,7 +245,7 @@
     { id: 'none', name: 'None', need: '', ok: () => true },
     { id: 'reef', name: 'Reef', need: 'Joined before 2027', ok: () => isOG() }
   ];
-  const ringOk = (id) => { const r = RINGS.find((x) => x.id === id); return !!r && (PREVIEW_MAX || r.ok()); };
+  const ringOk = (id) => { const r = RINGS.find((x) => x.id === id); return !!r && (previewOn() || r.ok()); };
 
   // The published card: three stats, three badges, a ring, an optional MIDI song, a profile theme and the Discord switch.
   const emptyPub = () => ({ stats: [null, null, null], badges: [null, null, null], ring: 'none', theme: '', discord: false, midi: null });
@@ -1053,7 +1055,7 @@
 
   /* ---------- Shop ---------- */
   function shopIsOwned(item) {
-    if (PREVIEW_MAX) return true;
+    if (previewOn()) return true;
     if (item.og) return isOG() || unlocks().includes(item.id);
     return unlocks().includes(item.id);
   }
