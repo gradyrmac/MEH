@@ -53,8 +53,7 @@
     // Drop the old sample friends from devices that saved them before.
     const SAMPLE_USERS = ['sinewave', 'hertzbreaker', 'overtonefan'];
     P.friends = (P.friends || []).filter((f) => !SAMPLE_USERS.includes(f.user));
-    P.friends = P.friends.filter((f) => f.user !== GRADY.user || previewOn());
-    if (previewOn() && !P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
+    if (!P.friends.some((f) => f.user === GRADY.user)) P.friends.push(Object.assign({ challenge: null }, GRADY));
   }
   function save() {
     try {
@@ -433,11 +432,6 @@
       el.innerHTML = `
         <div class="pf">
           <div class="pf-account" data-role="account"></div>
-          <div class="pf-school">
-            <b>School email</b>
-            <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
-            <button class="btn sm" data-act="schoolSoon">Verify school email</button>
-          </div>
           <div class="pf-card">
             <div class="pf-avatar" data-role="avatar"></div>
             <div class="pf-id">
@@ -466,6 +460,11 @@
             <b>Refer a friend</b>
             <span>When your friend makes an account, they enter your @username. You both get 250 Brots, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
+          </div>
+          <div class="pf-school">
+            <b>School email</b>
+            <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
+            <button class="btn sm" data-act="schoolSoon">Verify school email</button>
           </div>
         </div>`;
       if (AT.renderAccount) AT.renderAccount(el.querySelector('[data-role="account"]'));
@@ -738,7 +737,7 @@
           <span><b>${esc(f.name)}</b><small>@${esc(f.user)} · ${status}</small></span>
         </button>
         ${act}
-        <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
+        ${f.user === GRADY.user ? '' : `<button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>`}
       </div>
       ${challenge}
       ${card}
@@ -763,10 +762,10 @@
     if (!AT.friends || !AT.friends.signedIn()) return;
     AT.friends.list().then((r) => {
       if (!r.ok || !r.data.friends) return;
-      P.friends = r.data.friends.map((f) => ({
+      P.friends = [Object.assign({ challenge: null }, GRADY)].concat(r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: false,
         pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null
-      }));
+      })));
       save();
       socUpdate();
     });

@@ -544,7 +544,12 @@
       const halt = e.target.closest('[data-halt]');
       if (halt) { AT.halt(halt.dataset.halt); AT.refresh(); return; }
       const room = e.target.closest('[data-room]');
-      if (room) { renderRoom(room.dataset.room); return; }
+      if (room) {
+        // Social needs an account. Until you are signed in, it opens your profile, where you make one.
+        const needsAccount = room.dataset.room === 'social' && AT.account && !AT.account.state.user;
+        renderRoom(needsAccount ? 'profile' : room.dataset.room);
+        return;
+      }
       const act = e.target.closest('[data-act]');
       if (!act) return;
       const a = act.dataset.act;
