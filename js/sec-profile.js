@@ -67,6 +67,8 @@
   // The server sets the flag at sign-in. Everyone else sees the real numbers.
   const previewOn = () => { try { return localStorage.getItem('meh.admin') === '1'; } catch (e) { return false; } };
   const previewBrots = () => (previewOn() ? 10000 : 0);
+  // Tester is a server role, copied here at sign-in (see sec-account.js).
+  const isTester = () => { try { return localStorage.getItem('meh.tester') === '1'; } catch (e) { return false; } };
 
   // Sample numbers for the preview. Nothing here reads a real account yet.
   // Real stats for this player. Filled in by finished runs (see AT.recordRun), never shared between players.
@@ -81,6 +83,10 @@
     const s = realStats();
     s.answers += answers; s.correct += correct; s.misses += Math.max(0, answers - correct);
     s.runs += 1;
+    // Night owl and early bird: which hour the run finished, on this device's clock.
+    const hour = new Date().getHours();
+    if (hour < BAL.BADGE_GOALS.nightOwlUntil) s.nightOwl = true;
+    if (hour >= BAL.BADGE_GOALS.earlyBirdFrom && hour < BAL.BADGE_GOALS.earlyBirdUntil) s.earlyBird = true;
     if (answers > 0 && correct === answers) s.clean += 1;
     if (score != null) {
       // A run the bot check flagged does not count for your best until you pass that check.
@@ -88,8 +94,8 @@
       else s.bestScore = Math.max(s.bestScore, score);
       s.lastBrots = brots;
     }
-    // Fastest average answer: only runs with at least 10 correct answers count.
-    if (avgCorrect != null && correct >= 10 && !flagged && (s.fastAvg == null || avgCorrect < s.fastAvg)) s.fastAvg = avgCorrect;
+    // Fastest average answer: only runs with at least fastestMinCorrect correct answers count.
+    if (avgCorrect != null && correct >= BAL.BADGE_GOALS.fastestMinCorrect && !flagged && (s.fastAvg == null || avgCorrect < s.fastAvg)) s.fastAvg = avgCorrect;
     if (easy) s.easyRuns = (s.easyRuns || 0) + 1;
     if (maxed) s.maxClean = (s.maxClean || 0) + 1;
     if (zeroQuiz) s.zeros = (s.zeros || 0) + 1;
@@ -181,9 +187,9 @@
   }
   function saveLedger(l) { try { localStorage.setItem(XP_KEY, JSON.stringify(l)); } catch (e) { /* not saved */ } }
   // The highest level you have ever reached. Rewards are kept at this level, so a change to the curve never takes one back.
-  function topLevel() { const l = ledger(); return l.top != null ? l.top : level(); }
+  function topLevel() { if (previewOn()) return BAL.MAX_LEVEL; const l = ledger(); return l.top != null ? l.top : level(); }
   // A level reward is open if you had it before, or your highest level has reached it.
-  function rewardOpen(key) { const l = ledger(); return !!(l.grants && l.grants[key]) || topLevel() >= BAL.UNLOCK[key.toUpperCase()]; }
+  function rewardOpen(key) { if (previewOn()) return true; const l = ledger(); return !!(l.grants && l.grants[key]) || topLevel() >= BAL.UNLOCK[key.toUpperCase()]; }
   // Stat and badge slots on your card, by the highest level reached.
   const slotN = () => BAL.statSlots(topLevel());
   // Brots for each new level reached, once. The first time this runs for an account it only records where that account is,
@@ -278,11 +284,16 @@
     { id: 'jumped', name: 'Jumped the gun', desc: 'Answer before the second note', ok: () => (realStats().jumps || 0) >= 1 },
     { id: 'yikes', name: 'Yikes', desc: 'Score 0 on a quiz', ok: () => (realStats().zeros || 0) >= 1 },
     { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified },
-    { id: 'leader', name: 'Leader', desc: `Get ${G.referralsLeader} referrals`, ok: () => (AT.refCount || 0) >= G.referralsLeader }
+    { id: 'leader', name: 'Leader', desc: `Get ${G.referralsLeader} referrals`, ok: () => (AT.refCount || 0) >= G.referralsLeader },
+    { id: 'nightowl', name: 'Night owl', desc: `Finish a run between midnight and ${G.nightOwlUntil}am`, ok: () => !!realStats().nightOwl },
+    { id: 'earlybird', name: 'Early bird', desc: `Finish a run between ${G.earlyBirdFrom}am and ${G.earlyBirdUntil}am`, ok: () => !!realStats().earlyBird },
+    { id: 'collector', name: 'Collector', desc: 'Own every priced theme in the Shop', ok: () => SHOP.filter((i) => i.price > 0 && !i.pack).every((i) => shopIsOwned(i)) },
+    { id: 'tester', name: 'Tester', desc: 'Helped test MEH', ok: () => isTester() }
   ];
   // Badges for reaching a level. Their list text says the level, and they pay nothing extra.
   BAL.LEVEL_BADGES.forEach((lb) => BADGES.push({ id: lb.id, name: lb.name, desc: 'Reach level ' + lb.level, ok: () => topLevel() >= lb.level }));
   const badgeById = (id) => BADGES.find((b) => b.id === id);
+  AT.badgeInfo = (id) => badgeById(id);
   const hasBadge = (b) => previewOn() || b.ok();
 
   /* ---------- Brots, levels and the shop ---------- */
@@ -309,9 +320,15 @@
     { id: 'mono', name: 'The Void', price: BAL.PRICE.mono, blurb: 'Black and white, inverted.' },
     { id: 'synth', name: 'Synthwave', price: BAL.PRICE.synth, blurb: 'Neon grid and a pink sun.' },
     { id: 'forest', name: 'Forest', price: BAL.PRICE.forest, blurb: 'Pines, moss and a serif heading.' },
-    { id: 'cat', name: 'Cat', price: 0, level: BAL.UNLOCK.CAT, needs: 'Reach level ' + BAL.UNLOCK.CAT, blurb: 'Pastel cat theme. Buttons that stand alone get cat ears.' },
-    { id: 'xmas', name: 'Christmas 2026', price: 0, og: true, needs: 'Joined before 2027', blurb: 'A winter theme for early accounts, like an OG token.' }
+    { id: 'gameboy', name: 'Gameboy', price: BAL.PRICE.gameboy, blurb: 'Four greens, pixel buttons and text boxes that look like a screen.' }
   ];
+  // Every theme's name. The Index and the Settings picker both use these.
+  const SKIN_NAME = {
+    modern: 'Light', moderndark: 'Dark', aero: 'Frutiger Aero', dark: 'Dark Aero', technozen: 'Technozen', xp: 'Windows XP',
+    blossom: 'Cherry Blossom', cat: 'Cat', synth: 'Synthwave', forest: 'Forest', sunflower: 'Sunflower', mono: 'The Void',
+    galaxy: 'Galaxy', royalty: 'Royalty', heat: 'Heat', cloud9: 'Cloud 9', xmas: 'Christmas 2026', gameboy: 'Gameboy',
+    neon: 'Neon Diner', sunset: 'Sunset', ocean: 'Ocean', terminal: 'Terminal'
+  };
 
 
   function unlocks() {
@@ -346,7 +363,8 @@
     || unlocks().includes(id)
     || (FRUTIGER.includes(id) && unlocks().includes('frutiger'))
     || (id === 'xmas' && isOG())
-    || (BAL.LEVEL_THEMES[id] != null && topLevel() >= BAL.LEVEL_THEMES[id]);
+    || (BAL.LEVEL_THEMES[id] != null && topLevel() >= BAL.LEVEL_THEMES[id])
+    || (BAL.BADGE_THEMES[id] != null && hasBadge(badgeById(BAL.BADGE_THEMES[id])));
 
   // The Brot symbol: a B with a line through it, inside a circle.
   const brotIcon = (cls = 'brot-ico') => `<span class="${cls} ico ico-brots" role="img" aria-label="Brots"></span>`;
@@ -367,6 +385,7 @@
   /* ---------- header chip: your picture and name ---------- */
   function renderChip() {
     creditLevels();
+    if (AT.checkCelebrations) AT.checkCelebrations();
     const b = document.getElementById('profileBtn');
     if (!b) return;
     b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span>`;
@@ -375,13 +394,65 @@
   }
   AT.renderChip = renderChip;
 
+  /* ---------- celebrations: level ups, new badges and invites. Queued here, shown after training (see sec-popup.js) ---------- */
+  const POP_KEY = 'meh.pops';
+  const SEEN_KEY = 'meh.seen';      // the level and badges already celebrated (or present on the first look)
+  const INV_KEY = 'meh.invSeen';    // invites and acceptances already queued
+  const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
+  const popQueue = readJSON(POP_KEY, []);
+  AT.celebrate = (item) => { popQueue.push(item); if (popQueue.length > 50) popQueue.splice(0, popQueue.length - 50); writeJSON(POP_KEY, popQueue); };
+  AT.popQueue = () => popQueue;
+  AT.popDone = () => { popQueue.shift(); writeJSON(POP_KEY, popQueue); };
+  // Looks for a new level or badge since the last look, and queues a pop-up for each. The first look only records where you are,
+  // so existing accounts get no pop-ups for what they already had. Admin previews never pop up.
+  AT.checkCelebrations = () => {
+    const s = Object.assign({ top: null, badges: null }, readJSON(SEEN_KEY, {}));
+    const top = topLevel();
+    const held = BADGES.filter(hasBadge).map((b) => b.id);
+    if (previewOn() || s.top == null || s.badges == null) { s.top = top; s.badges = held; }
+    else {
+      if (top > s.top) { AT.celebrate({ kind: 'level', from: s.top, level: top }); s.top = top; }
+      held.filter((id) => !s.badges.includes(id)).forEach((id) => AT.celebrate({ kind: 'badge', id }));
+      s.badges = held;
+    }
+    writeJSON(SEEN_KEY, s);
+  };
+  // Friend requests and acceptances from the inbox. The first look only records them.
+  AT.onInbox = (d) => {
+    if (!d) return;
+    const seen = readJSON(INV_KEY, null);
+    const keys = [];
+    const fresh = [];
+    (d.requests || []).forEach((r) => {
+      const k = 'req:' + r.username;
+      keys.push(k);
+      if (seen && !seen.includes(k)) fresh.push({ kind: 'invite', user: r.username, name: r.display || r.username });
+    });
+    (d.notes || []).forEach((n) => {
+      if (n.kind !== 'friend_accepted') return;
+      const k = 'note:' + n.id;
+      keys.push(k);
+      if (seen && !seen.includes(k)) fresh.push({ kind: 'accepted', user: n.from || '', name: n.display || n.from || 'Someone' });
+    });
+    fresh.forEach((f) => AT.celebrate(f));
+    writeJSON(INV_KEY, (seen || []).concat(keys).slice(-300));
+  };
+
   /* ---------- stats, rings, MIDI and the public card ---------- */
-  const PUB_STATS = [['wl', 'W / L (1v1 only)'], ['best', 'Best Sonuscore'], ['speed', 'Runs finished'], ['fastest', 'Fastest average answer'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['longest', 'Longest answer streak'], ['friends', 'Friends'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
+  const PUB_STATS = [['wl', 'W / L (1v1 only)'], ['best', 'Best Sonuscore'], ['speed', 'Total runs'], ['fastest', 'Fastest average answer'], ['days', 'Days since joined'], ['quizzes', 'Quizzes'], ['answers', 'Answers'], ['accuracy', 'Accuracy'], ['longest', 'Longest answer streak'], ['friends', 'Friends'], ['streak', 'Day streak'], ['referrals', 'Referrals']];
   const PUB_STAT_LABEL = Object.fromEntries(PUB_STATS);
 
+  // Days since your first visit, counted by calendar day. The day you join is day 0.
+  const daysSinceJoined = () => {
+    const start = new Date(joined() + 'T00:00:00');
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((today - start) / DAY));
+  };
   function statsList() {
     const s = realStats();
     return {
+      days: daysSinceJoined(),
       wl: '—',                // W / L counts only 1v1 matches against other players. Those results are not recorded yet.
       best: s.bestScore ? s.bestScore.toFixed(1) : '—',
       speed: s.runs,
@@ -408,7 +479,7 @@
   const ringOk = (id) => { const r = RINGS.find((x) => x.id === id); return !!r && (previewOn() || r.ok()); };
 
   // The published card: three stats, three badges, a ring, an optional MIDI song, a profile theme and the Discord switch.
-  const emptyPub = () => ({ stats: [null, null, null, null], badges: [null, null, null, null], ring: 'none', theme: '', discord: false, midi: null, banner: null, btnTheme: '' });
+  const emptyPub = () => ({ stats: [null, null, null, null], badges: [null, null, null, null], ring: 'none', theme: '', discord: false, midi: null, banner: null, btnTheme: '', frame: 'none' });
   function normalizeMidi(m) {
     if (!m || typeof m.data !== 'string' || !m.data || m.data.length > MIDI_MAX_BYTES * 1.4) return null;
     return { name: String(m.name || 'Song').slice(0, 40), data: m.data };
@@ -428,6 +499,7 @@
     e.midi = normalizeMidi(p.midi);
     e.banner = typeof p.banner === 'string' && /^data:image\/(jpeg|png);base64,/.test(p.banner) && p.banner.length <= BANNER_MAX() ? p.banner : null;
     e.btnTheme = typeof p.btnTheme === 'string' && /^[a-z0-9]{1,20}$/.test(p.btnTheme) ? p.btnTheme : '';
+    e.frame = p.frame === 'frame' ? 'frame' : 'none';
     return e;
   }
   const pub = () => normalizePub(P.pub);
@@ -512,7 +584,7 @@
     // Levels start at 2, so a level 1 card shows no level.
     const lvl = who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
     const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
-    return `<div class="card-live" data-theme="${esc(p.theme || currentTheme())}">
+    return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(p.theme || currentTheme())}">
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
@@ -548,12 +620,14 @@
   };
 
   function allStatsHTML() {
+    const held = BADGES.filter(hasBadge);
+    const badges = held.length
+      ? '<div class="pf-tiles3">' + held.map((b) => `<div class="pf-tile"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`).join('') + '</div>'
+      : '<p class="muted">No badges yet.</p>';
     return '<p class="pf-tile-label">Stats</p><div class="pf-tiles4">' + PUB_STATS.map(([id, label]) =>
       `<div class="pf-tile"><b>${esc(statValue(id))}</b><small>${esc(label)}</small></div>`).join('') + '</div>' +
-      '<p class="pf-tile-label">Badges</p><div class="pf-tiles3">' + BADGES.map((b) => {
-        const ok = hasBadge(b);
-        return `<div class="pf-tile${ok ? '' : ' locked'}"><b>${esc(b.name)}</b><small>${esc(ok ? b.desc : 'Locked: ' + b.desc)}</small></div>`;
-      }).join('') + '</div>';
+      '<p class="pf-tile-label">Badges</p>' + badges +
+      '<p class="muted">Badges you have not earned, and how to get them, are in the Index.</p>';
   }
 
   function profileUpdate() {
@@ -573,8 +647,7 @@
     if (bar) bar.style.width = (100 * xpInLevel() / levelNeed()) + '%';
     const pts = pq('[data-role="points"]');
     if (pts) pts.innerHTML = `${symStat(balance(), 'brots')}
-      ${symStat(earned(), 'xp')}
-      <div class="pf-stat lvl"><b>Level ${level()}</b></div>`;
+      ${symStat(earned(), 'xp')}`;
     const all = pq('[data-role="allStats"]');
     if (all) all.innerHTML = allStatsHTML();
     const more = pq('[data-act="more"]');
@@ -674,7 +747,7 @@
     { id: 'aud', name: 'Auditation', just: false }
   ];
   const LENGTHS = [['30', '30 seconds'], ['60', '60 seconds'], ['120', '2 minutes']];
-  const SOUNDS = [['piano', 'Piano'], ['wave', 'Wave']];
+  const soundOptions = () => [['piano', 'Piano'], ['wave', 'Wave']].concat(AT.soundUnlocked('meow') ? [['meow', 'Meow']] : []);
 
   function startDraft() { draft = pub(); }
   const placedAt = (kind, id) => draft[kind].indexOf(id);
@@ -732,6 +805,9 @@
         <h5>Card buttons</h5>
         <select class="sel" data-role="btnTheme" aria-label="Card button theme"></select>
         <p class="muted" data-role="btnHint"></p>
+        <h5>Card frame</h5>
+        <label class="pf-check"><input type="checkbox" data-role="draftFrame"> Frame around my card</label>
+        <p class="muted" data-role="frameHint"></p>
         <h5>Discord</h5>
         <label class="pf-check"><input type="checkbox" data-role="draftDiscord"> Show my linked Discord</label>
         <p class="muted" data-role="discordHint"></p>
@@ -751,7 +827,7 @@
     const locked = !hasBadge(b);
     const used = src === 'tray' && placedAt('badges', id) >= 0;
     const cls = ['pe-tile', locked ? 'locked' : '', used ? 'used' : ''].filter(Boolean).join(' ');
-    return `<div class="${cls}" data-kind="badges" data-id="${id}" data-src="${src}"${index != null ? ` data-index="${index}"` : ''}><b>${esc(b.name)}</b><small>${esc(locked ? 'Locked' : b.desc)}</small></div>`;
+    return `<div class="${cls}" data-kind="badges" data-id="${id}" data-src="${src}"${index != null ? ` data-index="${index}"` : ''}><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`;
   }
 
   // Draws the editor from the draft: the card, the trays, MIDI, rings, theme and Discord.
@@ -778,7 +854,8 @@
       <p class="pe-label">Badges</p>
       <div class="pe-slots">${Array.from({ length: slotN() }, (_, i) => slot('badges', i)).join('')}</div>`;
     sq('[data-role="trayStats"]').innerHTML = PUB_STATS.map(([id]) => tileHTML('stats', id, 'tray')).join('');
-    sq('[data-role="trayBadges"]').innerHTML = BADGES.map((b) => tileHTML('badges', b.id, 'tray')).join('');
+    sq('[data-role="trayBadges"]').innerHTML = BADGES.filter(hasBadge).map((b) => tileHTML('badges', b.id, 'tray')).join('') ||
+      '<p class="muted">Earn a badge to put it on your card. The Index shows how.</p>';
     // MIDI: its own slot, unlocked at level 10. It shows above the stats and badges on the public card.
     const midiOk = rewardOpen('midi');
     const mb = sq('[data-role="midiBox"]');
@@ -818,6 +895,12 @@
     sq('[data-role="btnHint"]').textContent = bannerOk
       ? 'The theme for the buttons on your card. Use my current theme follows your app theme.'
       : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '.';
+    const frameOk = rewardOpen('frame');
+    const dfr = sq('[data-role="draftFrame"]');
+    if (dfr) { dfr.checked = draft.frame === 'frame'; dfr.disabled = !frameOk; }
+    sq('[data-role="frameHint"]').textContent = frameOk
+      ? 'A frame around your whole card.'
+      : 'Unlocks at level ' + BAL.UNLOCK.FRAME + '. You are level ' + level() + '.';
     const dc = sq('[data-role="draftDiscord"]');
     dc.checked = !!draft.discord;
     dc.disabled = !P.discordLinked;
@@ -1016,7 +1099,7 @@
       <h3 id="chTitle">Challenge ${esc(f.name)}</h3>
       <label class="field">Game<select class="sel" name="game">${GAMES.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
       <label class="field">Length<select class="sel" name="len">${LENGTHS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
-      <label class="field">Sound<select class="sel" name="sound">${SOUNDS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="field">Sound<select class="sel" name="sound">${soundOptions().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
       <label class="pf-check" data-role="justRow"><input type="checkbox" name="just"> Just intonation</label>
       <p class="muted">This sends a request. Nothing is played until accounts are live.</p>
       <div class="ch-btns"><button class="btn" type="button" data-ch="cancel">Cancel</button><button class="btn go" type="submit">Send challenge</button></div>
@@ -1041,7 +1124,7 @@
       e.preventDefault();
       const g = GAMES.find((x) => x.id === game.value);
       const len = LENGTHS.find(([v]) => v === form.elements.len.value)[1];
-      const sound = SOUNDS.find(([v]) => v === form.elements.sound.value)[1];
+      const sound = soundOptions().find(([v]) => v === form.elements.sound.value)[1];
       const label = `${g.name}, ${len}, ${sound}${just.checked ? ', just intonation' : ''}`;
       f.challenge = label;
       save();
@@ -1163,6 +1246,7 @@
       if (t.dataset.role === 'draftTheme' && draft) { draft.theme = t.value; socUpdate(); return; }
       if (t.dataset.role === 'draftDiscord' && draft) { draft.discord = t.checked; socUpdate(); return; }
       if (t.dataset.role === 'btnTheme' && draft) { draft.btnTheme = t.value; socUpdate(); return; }
+      if (t.dataset.role === 'draftFrame' && draft) { draft.frame = t.checked ? 'frame' : 'none'; socUpdate(); return; }
       if (t.dataset.role === 'bannerFile') {
         const f = t.files && t.files[0];
         t.value = '';
@@ -1281,8 +1365,6 @@
         <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at ${BAL.BROT_SHARE_TEXT} of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats shop-stats">
           ${symStat(bal, 'brots')}
-          ${symStat(earned(), 'xp')}
-          <div class="pf-stat lvl"><b>Level ${level()}</b></div>
         </div>
         <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {
           const has = shopIsOwned(item);
@@ -1330,6 +1412,51 @@
     restore() {},
     reset() {}
   });
+
+  /* ---------- the Index: every badge, skin, ring, sound and stat, and how to get it ---------- */
+  // What it takes to get each stat. Shown in the Index.
+  const STAT_HOW = {
+    wl: 'Coming with 1v1 matches. Not recorded yet.',
+    best: 'Finish a scored run. A flagged run counts once you pass the bot check.',
+    speed: 'Finish any run: an ear training run, a quiz or Audiate.',
+    fastest: `Finish a run with ${BAL.BADGE_GOALS.fastestMinCorrect} or more correct answers. The fastest average of those runs is kept.`,
+    days: 'Counts from the day you first opened MEH.',
+    quizzes: 'Finish a quiz.',
+    answers: 'Answer any question.',
+    accuracy: 'Correct answers out of all answers.',
+    longest: 'Your longest run of correct answers in a row.',
+    friends: 'Friends who accepted your request.',
+    streak: 'Use a tool or training each day, in a row.',
+    referrals: 'People who made an account with your @username.'
+  };
+  // How to get a theme, in words.
+  function skinHow(id) {
+    if (id === 'modern' || id === 'moderndark') return 'Free.';
+    if (FRUTIGER.includes(id)) return 'In the Frutiger pack. Link a school email to unlock it.';
+    if (id === 'xmas') return 'Joined before 2027.';
+    if (BAL.LEVEL_THEMES[id] != null) return 'Reach level ' + BAL.LEVEL_THEMES[id] + '.';
+    if (BAL.BADGE_THEMES[id] != null) return 'Earn the ' + badgeById(BAL.BADGE_THEMES[id]).name + ' badge.';
+    const item = SHOP.find((i) => i.id === id);
+    return item && item.price ? 'Buy for ' + item.price + ' Brots in the Shop.' : '';
+  }
+  AT.indexStats = () => PUB_STATS.map(([id, label]) => ({ id, label, value: statValue(id), how: STAT_HOW[id] || '' }));
+  AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS }));
+  AT.indexSkins = () => [
+    { name: 'Free', ids: ['modern', 'moderndark'] },
+    { name: 'Frutiger pack', ids: FRUTIGER },
+    { name: 'Shop', ids: SHOP.filter((i) => i.price && !i.pack).map((i) => i.id) },
+    { name: 'From a level or a badge', ids: Object.keys(BAL.LEVEL_THEMES).concat(Object.keys(BAL.BADGE_THEMES)) },
+    { name: 'Special', ids: ['xmas'] }
+  ].map((g) => ({ name: g.name, items: g.ids.map((id) => ({ id, name: SKIN_NAME[id], ok: AT.isUnlocked(id), how: skinHow(id) })) }))
+    .concat([{ name: 'Card frame', items: [{ id: 'frame', name: 'Card frame', ok: rewardOpen('frame'), how: 'Reach level ' + BAL.UNLOCK.FRAME + '. Turn it on in your profile editor.' }] }]);
+  AT.indexRings = () => RINGS.map((r) => ({ id: r.id, name: r.name, ok: ringOk(r.id), how: r.need || 'Free.' }));
+  AT.indexSounds = () => [
+    { id: 'wave', name: 'Wave', ok: true, how: 'Free.' },
+    { id: 'piano', name: 'Piano', ok: true, how: 'Free.' },
+    { id: 'meow', name: 'Meow', ok: AT.soundUnlocked('meow'), how: 'Reach level ' + BAL.UNLOCK.MEOW + '.' }
+  ];
+  // The Meow sound is unlocked by level, like the other rewards. The admin preview has everything.
+  AT.soundUnlocked = (id) => id !== 'meow' || rewardOpen('meow');
 
   renderChip();
 })();

@@ -57,11 +57,26 @@
     bread: 1000,        // Brots earned
     bakery: 10000,      // Brots earned
     referralsLeader: 10,
-    masterScore: 900    // Sonuscore above this
+    masterScore: 900,   // Sonuscore above this
+    fastestMinCorrect: 10,  // a run needs this many correct answers to count for fastest average
+    nightOwlUntil: 4,   // Night owl: a run finished before this hour (midnight to 4am)
+    earlyBirdFrom: 5,   // Early bird: a run finished from this hour (5am)...
+    earlyBirdUntil: 7   // ...to just before this one (7am)
   };
 
   // Levels that unlock things. Each one has a line on the level track (LEVEL_REWARDS) below.
-  const UNLOCK = { THEME: 10, CAT: 9, MIDI: 25, GUILD: 30, BANNER: 50 };
+  const UNLOCK = {
+    CAT: 9,          // cat theme
+    MEOW: 9,         // the Meow sound (plays in place of piano or wave)
+    FRAME: 27,       // card frame for your profile card
+    MIDI: 25,        // profile MIDI
+    GUILD: 30,       // guilds
+    NEON: 40,        // Neon Diner theme
+    THEME: 10,       // profile card themes (any theme you own can sit on your card)
+    SUNSET: 51,      // Sunset theme
+    OCEAN: 58,       // Ocean theme
+    BANNER: 50       // custom profile banner and card button theme
+  };
   // Largest banner picture that can be saved, as text (a data URL). Kept small so a friend's card stays light.
   const BANNER_MAX_CHARS = 30000;
   // The same unlocks under the old curve, so existing accounts keep what they had.
@@ -82,21 +97,25 @@
     { level: 2, text: 'Your level shows on your profile card' },
     { level: 5, text: '2 stats and 2 badges on your profile card' },
     { level: 7, text: 'Lucky badge', badge: 'Lucky' },
-    { level: UNLOCK.CAT, text: 'Cat theme: buttons that stand alone get cat ears' },
+    { level: UNLOCK.CAT, text: 'Cat theme (buttons that stand alone get cat ears) and the Meow sound' },
     { level: 12, text: 'Octave badge', badge: 'Octave' },
     { level: 15, text: '3 stats and 3 badges on your profile card' },
     { level: 20, text: 'Perfect 4th badge', badge: 'Perfect 4th' },
+    { level: UNLOCK.FRAME, text: 'Card frame for your profile card' },
     { level: UNLOCK.MIDI, text: 'Profile MIDI: play your song with a start and stop button' },
     { level: UNLOCK.GUILD, text: 'Guilds, and ranked play with them (coming soon)' },
     { level: 31, text: 'Edo badge', badge: 'Edo' },
     { level: 33, text: 'Architect badge', badge: 'Architect' },
+    { level: UNLOCK.NEON, text: 'Neon Diner theme' },
     { level: UNLOCK.THEME, text: 'Profile card themes: any theme you own can sit on your card' },
     { level: 45, text: '4 stats and 4 badges on your profile card' },
+    { level: UNLOCK.SUNSET, text: 'Sunset theme' },
     { level: 50, text: 'Tritone badge', badge: 'Tritone' },
     { level: 64, text: 'Stacked badge', badge: 'Stacked' },
     { level: 67, text: 'Headache badge', badge: 'Headache' },
     { level: 69, text: 'Heh badge', badge: 'Heh' },
     { level: 88, text: 'Grand badge', badge: 'Grand' },
+    { level: UNLOCK.OCEAN, text: 'Ocean theme' },
     { level: UNLOCK.BANNER, text: 'Custom profile banner: your own picture, and a theme for the card buttons' }
   ].sort((a, b) => a.level - b.level);   // in level order, whatever order the rows are typed in
   // Badges given by reaching a level. They pay no XP or Brots of their own, since the level already does.
@@ -122,7 +141,8 @@
     sunflower: 8500,
     mono: 6500,
     synth: 12500,
-    forest: 12500
+    forest: 12500,
+    gameboy: 20000
   };
   // What each theme cost before the price change. Anything bought then still costs this, so nobody's balance drops.
   const LEGACY_PRICE = {
@@ -131,7 +151,9 @@
   };
 
   // Themes that come from a level: theme id -> the level that unlocks it.
-  const LEVEL_THEMES = { cat: UNLOCK.CAT };
+  const LEVEL_THEMES = { cat: UNLOCK.CAT, neon: UNLOCK.NEON, sunset: UNLOCK.SUNSET, ocean: UNLOCK.OCEAN };
+  // Themes that come from a badge: theme id -> the badge id that unlocks it.
+  const BADGE_THEMES = { terminal: 'human' };
 
   // The Frutiger pack: four themes unlocked by one verified school email.
   const FRUTIGER_THEMES = ['aero', 'dark', 'technozen', 'xp'];
@@ -141,7 +163,7 @@
     RUN_XP_DIVISOR, BROT_DIVISOR, RUN_BROTS_DIVISOR, BROT_SHARE_TEXT, DAILY_XP_BASE, DAILY_XP_PER_WEEK,
     BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS,
     BADGE_GOALS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
-    LEVEL_REWARDS, LEVEL_BADGES, BANNER_MAX_CHARS, PRICE, LEGACY_PRICE, LEVEL_THEMES, FRUTIGER_THEMES
+    LEVEL_REWARDS, LEVEL_BADGES, BANNER_MAX_CHARS, PRICE, LEGACY_PRICE, LEVEL_THEMES, BADGE_THEMES, FRUTIGER_THEMES
   };
   root.MEH_BALANCE = B;
   if (typeof module !== 'undefined' && module.exports) module.exports = B;

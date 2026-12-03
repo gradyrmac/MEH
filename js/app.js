@@ -10,11 +10,17 @@
   const THEME_GROUPS = [
     { name: 'Frutiger', items: [['aero', 'Frutiger Aero'], ['dark', 'Dark Aero'], ['technozen', 'Technozen'], ['xp', 'Windows XP']] },
     { name: 'Modern', items: [['modern', 'Light'], ['moderndark', 'Dark']] },
-    { name: 'More', items: [['blossom', 'Cherry Blossom'], ['cat', 'Cat'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'The Void'], ['galaxy', 'Galaxy'], ['royalty', 'Royalty'], ['heat', 'Heat'], ['cloud9', 'Cloud 9'], ['xmas', 'Christmas 2026']] }
+    { name: 'More', items: [['blossom', 'Cherry Blossom'], ['cat', 'Cat'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'The Void'], ['galaxy', 'Galaxy'], ['royalty', 'Royalty'], ['heat', 'Heat'], ['cloud9', 'Cloud 9'], ['gameboy', 'Gameboy'], ['neon', 'Neon Diner'], ['sunset', 'Sunset'], ['ocean', 'Ocean'], ['terminal', 'Terminal'], ['xmas', 'Christmas 2026']] }
   ];
   const THEMES = THEME_GROUPS.reduce((all, g) => all.concat(g.items), []);
 
   const ROOMS = [
+    {
+      id: 'index', name: 'Index',
+      blurb: 'Every badge, skin, ring, sound and stat, and how to get it.',
+      sections: ['indexroom'],
+      guide: 'Pick a part at the top. Anything you have not got yet says how to get it. Shop has the themes you can buy. Everything else is earned: by levels, badges or the other things listed here.'
+    },
     {
       id: 'sound', name: 'Sound Lab',
       blurb: 'Make tones and watch the wave.',
@@ -83,7 +89,7 @@
   const APP = { room: 'home', theme: readPref('meh.theme', 'modern'), custom: DEFAULT_CUSTOM.slice(), master: readPref('meh.master', 'wave'), mode: null };
 
   // Two halves of the site. Tools and Training each show only their own rooms, so the page is less crowded.
-  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', tonedeaf: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both' };
+  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', tonedeaf: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both', index: 'both' };
   const MODE_NAME = { tools: 'Tools', training: 'Training' };
   const roomMode = (id) => MODE_OF[id] || 'both';
   // Profile, Shop and Social are not in the house tiles: they have their own buttons at the top right.
@@ -98,7 +104,7 @@
   const LOGO_BY_THEME = { heat: 'emote-mad.png', mono: 'emote-desaturated.png', aero: 'emote-happy.png', dark: 'emote-happy.png', forest: 'emote-happy.png', xmas: 'emote-happy.png' };
   // Wave or piano is the default instrument. It was never defined before, so changing it threw an error.
   function setMaster(m) {
-    const v = m === 'piano' ? 'piano' : 'wave';
+    const v = m === 'piano' || (m === 'meow' && AT.soundUnlocked('meow')) ? m : 'wave';
     APP.master = v;
     AT.defInstr = v;
     try { localStorage.setItem('meh.master', v); } catch (e) { /* not saved */ }
@@ -124,6 +130,7 @@
     if (bubbles) bubbles.style.display = t === 'aero' ? '' : 'none';
     if (t === 'blossom') makePetals();
     if (t === 'xmas') makeSnow();
+    if (t === 'terminal') makeCode();
     AT.readPalette();
     AT.refresh();
   }
@@ -138,6 +145,9 @@
       return `<optgroup label="${g.name}">` + items.map(([id, label]) => `<option value="${id}">${label}</option>`).join('') + '</optgroup>';
     }).join('');
     sel.value = APP.theme;
+    // Meow is listed in Settings, but greyed out until its level is reached.
+    const meow = document.querySelector('#masterInstr option[value="meow"]');
+    if (meow) meow.disabled = !(AT.soundUnlocked && AT.soundUnlocked('meow'));
   }
   AT.refreshThemes = buildThemeSelect;
 
@@ -168,6 +178,22 @@
       html += `<span class="petal" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s"></span>`;
     }
     box.innerHTML = html;
+  }
+
+  // Code scrolling behind the page for the Terminal theme. Built once: two copies of the lines, so the loop has no gap.
+  function makeCode() {
+    const box = $('codeRain');
+    if (!box || box.childElementCount) return;
+    const lines = [
+      'const hz = 440 * 2 ** (semitones / 12);', 'if (answer === expected) score += speedFactor(secs);', 'run.times.push(performance.now() - start);',
+      'const ratio = 3 / 2;   // a perfect fifth, just tuning', 'while (!done) { listen(); tick(); }', 'function sonuscore(run) { return ceiling * accuracy * speed; }',
+      'mic.connect(analyser);  // pitch from the input', 'const avg = times.reduce((a, b) => a + b, 0) / times.length;', 'if (streak.days >= 7) badges.add("week");',
+      'await audio.resume();   // browsers ask first', 'let cents = 1200 * Math.log2(f / ref);', 'queue.push({ level: 9, reward: "cat" });',
+      'render(frame);  // 60 times a second', 'const brots = Math.floor(xp / 5);', 'OSCILLATOR.type = "sine";  // a pure tone', 'if (!flagged) best = Math.max(best, score);'
+    ];
+    const block = lines.map((l, i) => `${String(i + 1).padStart(3, '0')}  ${l}`).join('\n');
+    // Four copies, so the scroll (-25%) always covers a tall screen with no gap.
+    box.innerHTML = `<pre>${block}\n${block}\n${block}\n${block}</pre>`;
   }
 
   // Falling snow for the Christmas theme. Each flake gets its own size, speed and drift. Built once, then left to fall.
@@ -289,7 +315,7 @@
   function applyPreset(o) {
     if (!o || o.v !== 1) throw new Error('unknown preset version');
     // Links never change the reader's theme, account or profile. They only set up the rooms and tones.
-    setMaster(o.master === 'piano' ? 'piano' : 'wave');
+    setMaster(o.master === 'piano' || o.master === 'meow' ? o.master : 'wave');
     AT.haltAll();
     Object.keys(o.sections || {}).forEach((id) => {
       const d = AT.sections[id];
@@ -389,6 +415,8 @@
     bumpStreak();
     if (AT.creditDay) AT.creditDay();
     renderSplashStreak();
+    // The streak and anything it unlocks show on the profile straight away.
+    AT.refresh();
   };
 
   // Hard reset (Settings): drop the cached copies of this site's files, then reload. Progress, account and settings stay on this device.

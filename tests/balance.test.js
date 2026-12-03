@@ -55,7 +55,10 @@ check('Brots per level: none on named levels, then the tiers', () => {
   assert.strictEqual(B.levelBrots(11), 100);
   assert.strictEqual(B.levelBrots(21), 500);
   assert.strictEqual(B.levelBrots(26), 1000);
-  assert.strictEqual(B.levelBrots(51), 1500);
+  assert.strictEqual(B.levelBrots(51), 0, 'level 51 is the Sunset theme, a named reward');
+  assert.strictEqual(B.levelBrots(52), 1500);
+  assert.strictEqual(B.levelBrots(40), 0, 'level 40 is the Neon Diner theme');
+  assert.strictEqual(B.levelBrots(58), 0, 'level 58 is the Ocean theme');
   assert.strictEqual(B.levelBrots(76), 2000);
 });
 
@@ -75,9 +78,9 @@ check('the old curve and old prices are kept for existing accounts', () => {
   assert.strictEqual(B.LEGACY_PRICE.galaxy, 3000);
 });
 
-check('every priced theme, level theme and Frutiger theme has its colours in css/themes.css', () => {
+check('every priced theme, level theme, badge theme and Frutiger theme has its colours in css/themes.css', () => {
   const css = read('css/themes.css');
-  for (const id of [...Object.keys(B.PRICE), ...Object.keys(B.LEVEL_THEMES), ...B.FRUTIGER_THEMES]) {
+  for (const id of [...Object.keys(B.PRICE), ...Object.keys(B.LEVEL_THEMES), ...Object.keys(B.BADGE_THEMES), ...B.FRUTIGER_THEMES]) {
     assert(css.includes(`[data-theme="${id}"]`), 'no theme colours for ' + id);
   }
 });

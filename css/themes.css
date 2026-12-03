@@ -811,3 +811,162 @@
 }
 [data-theme="cat"] .btn:only-child::before { left: 12%; transform: rotate(-14deg); }
 [data-theme="cat"] .btn:only-child::after { right: 12%; transform: rotate(14deg); }
+
+/* Sunset (level 51): a warm sky from plum to gold. */
+[data-theme="sunset"] {
+  --bg-image: linear-gradient(180deg, #2b1055 0%, #7a2e6e 38%, #e8566b 70%, #ffb36b 100%);
+  --panel: rgba(43,16,58,.84); --panel-solid: #2e1239; --panel-edge: #b5507a; --panel-shadow: 0 6px 24px rgba(20,4,30,.45);
+  --card: #361545; --text: #ffe9d6; --text-dim: #f2a6a0;
+  --accent: #ff8a5b; --accent2: #ffd166; --accent-soft: rgba(255,138,91,.2); --on-accent: #2e1239;
+  --ok: #7fd1ae; --bad: #ff6b81; --warn: #ffb36b;
+  --bar: #4a1d52; --bar-text: #ffe9d6; --bar-edge: #b5507a;
+  --btn: #ffd166; --btn-text: #2e1239; --btn-edge: #c9783a; --btn-shine: 0;
+  --go: #ff8a5b; --go-edge: #c9583a; --go-text: #2e1239;
+  --warnb: #ffb36b; --warnb-edge: #d98040; --warnb-text: #2e1239;
+  --danger: #e0445e; --danger-edge: #9d1f3a; --danger-text: #ffffff;
+  --note: #4a1d52; --note-text: #ffe9d6; --note-edge: #b5507a;
+  --field: #3d1a4a; --field-edge: #b5507a; --field-text: #ffe9d6;
+  --track: #4a1d52; --fill: #ff8a5b; --thumb: #ffd166; --thumb-edge: #c9783a;
+  --display: #1f0b2b; --display-edge: #ff8a5b; --line: #ffb36b; --line2: #e8566b;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 6px;
+  --font-head: "Fredoka", system-ui, sans-serif; --font-body: "Quicksand", system-ui, sans-serif; --font-mono: "Space Mono", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23ffe9d6'/></svg>");
+  --scroll-thumb: #ff8a5b; --scroll-track: rgba(0,0,0,.2);
+  --tag-on: rgba(127,209,174,.25); --tag-off: rgba(255,138,91,.12); --tag-edge-on: #7fd1ae; --tag-edge-off: #b5507a;
+  --math-bg: rgba(20,4,30,.5); --math-edge: #b5507a;
+  --c-root: #ff8a5b; --c-ratio: #ffd166; --c-hz: #7fd1ae; --c-beat: #f2a6a0;
+  --glow: rgba(255,138,91,.6);
+  --shape-fill: rgba(255,138,91,.2);
+}
+
+/* Neon Diner (level 40): hot pink and cyan on near-black, with glowing headings. */
+[data-theme="neon"] {
+  --bg-image: radial-gradient(ellipse at 50% 0%, #2a0a3d 0%, #0c0716 55%, #05030a 100%);
+  --panel: rgba(16,8,28,.9); --panel-solid: #14091f; --panel-edge: #ff3fa4; --panel-shadow: 0 0 18px rgba(255,63,164,.25);
+  --card: #1a0c28; --text: #ffe9fb; --text-dim: #b99bc9;
+  --accent: #ff3fa4; --accent2: #3ff2ff; --accent-soft: rgba(255,63,164,.18); --on-accent: #14091f;
+  --ok: #3ff2ff; --bad: #ff5c7a; --warn: #ffd23f;
+  --bar: #1f0d2e; --bar-text: #ffe9fb; --bar-edge: #3ff2ff;
+  --btn: #1f0d2e; --btn-text: #3ff2ff; --btn-edge: #3ff2ff; --btn-shine: 0;
+  --go: #ff3fa4; --go-edge: #c4187a; --go-text: #14091f;
+  --warnb: #ffd23f; --warnb-edge: #c9a020; --warnb-text: #14091f;
+  --danger: #ff3b5c; --danger-edge: #a3122f; --danger-text: #ffffff;
+  --note: #1f0d2e; --note-text: #ffe9fb; --note-edge: #ff3fa4;
+  --field: #120720; --field-edge: #3ff2ff; --field-text: #ffe9fb;
+  --track: #2a1238; --fill: #3ff2ff; --thumb: #ff3fa4; --thumb-edge: #c4187a;
+  --display: #07030d; --display-edge: #3ff2ff; --line: #ff3fa4; --line2: #3ff2ff;
+  --radius: 10px; --radius-sm: 8px; --radius-xs: 5px;
+  --font-head: "Audiowide", system-ui, sans-serif; --font-body: "Quicksand", system-ui, sans-serif; --font-mono: "Space Mono", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%233ff2ff'/></svg>");
+  --scroll-thumb: #ff3fa4; --scroll-track: rgba(255,255,255,.06);
+  --tag-on: rgba(63,242,255,.16); --tag-off: rgba(255,63,164,.1); --tag-edge-on: #3ff2ff; --tag-edge-off: #7a3a6a;
+  --math-bg: rgba(7,3,13,.7); --math-edge: #ff3fa4;
+  --c-root: #ff3fa4; --c-ratio: #ffd23f; --c-hz: #3ff2ff; --c-beat: #b38cff;
+  --glow: rgba(255,63,164,.7);
+  --shape-fill: rgba(255,63,164,.18);
+}
+[data-theme="neon"] h1, [data-theme="neon"] h2, [data-theme="neon"] h3 { text-shadow: 0 0 10px var(--glow); }
+
+/* Ocean (level 58): from deep water to surf. */
+[data-theme="ocean"] {
+  --bg-image: linear-gradient(180deg, #072a40 0%, #0f5b7a 45%, #1b8fae 80%, #7fd3e6 100%);
+  --panel: rgba(6,32,48,.86); --panel-solid: #0a2c42; --panel-edge: #2fb3c9; --panel-shadow: 0 6px 22px rgba(2,20,34,.35);
+  --card: #0d3650; --text: #e8fbff; --text-dim: #9cc9d9;
+  --accent: #35c2d8; --accent2: #9ff0e0; --accent-soft: rgba(53,194,216,.18); --on-accent: #062030;
+  --ok: #7fe3b0; --bad: #ff8a80; --warn: #ffd27a;
+  --bar: #0d3650; --bar-text: #e8fbff; --bar-edge: #2fb3c9;
+  --btn: #e8fbff; --btn-text: #0a2c42; --btn-edge: #2fb3c9; --btn-shine: 0;
+  --go: #35c2d8; --go-edge: #1e8fa3; --go-text: #062030;
+  --warnb: #ffd27a; --warnb-edge: #c99a3a; --warnb-text: #2a1d05;
+  --danger: #e5534b; --danger-edge: #9c2a24; --danger-text: #ffffff;
+  --note: #0d3650; --note-text: #e8fbff; --note-edge: #2fb3c9;
+  --field: #0a2a3e; --field-edge: #2fb3c9; --field-text: #e8fbff;
+  --track: #123f58; --fill: #35c2d8; --thumb: #9ff0e0; --thumb-edge: #35c2d8;
+  --display: #04182a; --display-edge: #35c2d8; --line: #9ff0e0; --line2: #35c2d8;
+  --radius: 14px; --radius-sm: 10px; --radius-xs: 7px;
+  --font-head: "Quicksand", system-ui, sans-serif; --font-body: "Quicksand", system-ui, sans-serif; --font-mono: "Space Mono", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%23e8fbff'/></svg>");
+  --scroll-thumb: #35c2d8; --scroll-track: rgba(255,255,255,.08);
+  --tag-on: rgba(127,227,176,.2); --tag-off: rgba(53,194,216,.1); --tag-edge-on: #7fe3b0; --tag-edge-off: #2f6f83;
+  --math-bg: rgba(4,24,42,.6); --math-edge: #2fb3c9;
+  --c-root: #35c2d8; --c-ratio: #9ff0e0; --c-hz: #7fe3b0; --c-beat: #ffd27a;
+  --glow: rgba(53,194,216,.6);
+  --shape-fill: rgba(53,194,216,.18);
+}
+
+/* Gameboy (20000 Brots): the four greens of the screen, pixel buttons and LCD text boxes. */
+[data-theme="gameboy"] {
+  --bg-image: #9bbc0f;
+  --panel: #8bac0f; --panel-solid: #8bac0f; --panel-edge: #306230; --panel-shadow: none;
+  --card: #9bbc0f; --text: #0f380f; --text-dim: #306230;
+  --accent: #306230; --accent2: #0f380f; --accent-soft: rgba(48,98,48,.25); --on-accent: #9bbc0f;
+  --ok: #306230; --bad: #0f380f; --warn: #306230;
+  --bar: #306230; --bar-text: #9bbc0f; --bar-edge: #0f380f;
+  --btn: #9bbc0f; --btn-text: #0f380f; --btn-edge: #0f380f; --btn-shine: 0;
+  --go: #306230; --go-edge: #0f380f; --go-text: #9bbc0f;
+  --warnb: #8bac0f; --warnb-edge: #0f380f; --warnb-text: #0f380f;
+  --danger: #0f380f; --danger-edge: #000000; --danger-text: #9bbc0f;
+  --note: #9bbc0f; --note-text: #0f380f; --note-edge: #0f380f;
+  --field: #9bbc0f; --field-edge: #0f380f; --field-text: #0f380f;
+  --track: #8bac0f; --fill: #306230; --thumb: #0f380f; --thumb-edge: #0f380f;
+  --display: #9bbc0f; --display-edge: #0f380f; --line: #0f380f; --line2: #306230;
+  --radius: 0px; --radius-sm: 0px; --radius-xs: 0px;
+  --font-head: "Press Start 2P", monospace; --font-body: "Space Mono", monospace; --font-mono: "Space Mono", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%230f380f'/></svg>");
+  --scroll-thumb: #306230; --scroll-track: #8bac0f;
+  --tag-on: #306230; --tag-off: #8bac0f; --tag-edge-on: #0f380f; --tag-edge-off: #306230;
+  --math-bg: #8bac0f; --math-edge: #0f380f;
+  --c-root: #0f380f; --c-ratio: #306230; --c-hz: #306230; --c-beat: #0f380f;
+  --glow: rgba(15,56,15,.4);
+  --shape-fill: rgba(48,98,48,.3);
+  image-rendering: pixelated;
+}
+/* Pixel buttons: square corners and a hard drop shadow that goes in when pressed. */
+[data-theme="gameboy"] .btn {
+  border: 4px solid var(--btn-edge); border-radius: 0; box-shadow: 4px 4px 0 var(--btn-edge);
+  font-family: var(--font-head); font-size: 10px; letter-spacing: 0; text-transform: uppercase; line-height: 1.6;
+}
+[data-theme="gameboy"] .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--btn-edge); }
+/* Text boxes read like the grey-green screen: a sunken edge and a flat fill. */
+[data-theme="gameboy"] input, [data-theme="gameboy"] textarea, [data-theme="gameboy"] select, [data-theme="gameboy"] .field, [data-theme="gameboy"] .sel {
+  background: #9bbc0f; color: #0f380f; border: 4px solid #306230; border-radius: 0;
+  box-shadow: inset 3px 3px 0 #8bac0f, inset -3px -3px 0 #306230; font-family: var(--font-mono);
+}
+
+/* Terminal (Verified Human badge): code scrolls behind the page. */
+[data-theme="terminal"] {
+  --bg-image: #050a06;
+  --panel: rgba(8,20,11,.92); --panel-solid: #08140b; --panel-edge: #1f6b35; --panel-shadow: 0 0 0 1px #1f6b35;
+  --card: #0a1a0e; --text: #7dffa0; --text-dim: #3fae62;
+  --accent: #33ff66; --accent2: #1f8f4a; --accent-soft: rgba(51,255,102,.14); --on-accent: #04140a;
+  --ok: #33ff66; --bad: #ff5555; --warn: #e6ff5c;
+  --bar: #0a1a0e; --bar-text: #7dffa0; --bar-edge: #1f6b35;
+  --btn: #0a1a0e; --btn-text: #7dffa0; --btn-edge: #1f8f4a; --btn-shine: 0;
+  --go: #33ff66; --go-edge: #1f8f4a; --go-text: #04140a;
+  --warnb: #e6ff5c; --warnb-edge: #9ab83a; --warnb-text: #04140a;
+  --danger: #ff5555; --danger-edge: #992222; --danger-text: #0a0000;
+  --note: #0a1a0e; --note-text: #7dffa0; --note-edge: #1f6b35;
+  --field: #04100a; --field-edge: #1f8f4a; --field-text: #7dffa0;
+  --track: #0f2615; --fill: #33ff66; --thumb: #33ff66; --thumb-edge: #1f8f4a;
+  --display: #020703; --display-edge: #1f8f4a; --line: #33ff66; --line2: #1f8f4a;
+  --radius: 4px; --radius-sm: 3px; --radius-xs: 2px;
+  --font-head: "Space Mono", monospace; --font-body: "Space Mono", monospace; --font-mono: "Space Mono", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%2333ff66'/></svg>");
+  --scroll-thumb: #1f8f4a; --scroll-track: #04100a;
+  --tag-on: rgba(51,255,102,.18); --tag-off: rgba(31,143,74,.1); --tag-edge-on: #33ff66; --tag-edge-off: #1f6b35;
+  --math-bg: rgba(2,7,3,.7); --math-edge: #1f8f4a;
+  --c-root: #33ff66; --c-ratio: #e6ff5c; --c-hz: #7dffa0; --c-beat: #3fae62;
+  --glow: rgba(51,255,102,.6);
+  --shape-fill: rgba(51,255,102,.16);
+}
+#codeRain { display: none; }
+[data-theme="terminal"] #codeRain {
+  display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .2;
+  font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: #33ff66; white-space: pre;
+}
+[data-theme="terminal"] #codeRain pre { margin: 0; padding: 10px 14px; animation: codeRun 60s linear infinite; }
+@keyframes codeRun { from { transform: translateY(0); } to { transform: translateY(-25%); } }
+@media (prefers-reduced-motion: reduce) { [data-theme="terminal"] #codeRain pre { animation: none; } }
+
+/* Card frame (level 27): a double rule around the card, in the theme's accent. */
+.card-live.framed { outline: 3px double var(--accent); outline-offset: 5px; }

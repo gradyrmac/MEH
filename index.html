@@ -20,12 +20,13 @@
 <title>MEH - Music Megatool</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Black+Ops+One&family=Cinzel:wght@600;700&family=Fredoka:wght@500;700&family=Mountains+of+Christmas:wght@700&family=Orbitron:wght@600;800&family=Quicksand:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Black+Ops+One&family=Cinzel:wght@600;700&family=Fredoka:wght@500;700&family=Mountains+of+Christmas:wght@700&family=Orbitron:wght@600;800&family=Press+Start+2P&family=Quicksand:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sections.css">
 <link rel="stylesheet" href="css/mobile.css">
 <link rel="stylesheet" href="css/profile.css">
+<link rel="stylesheet" href="css/index-room.css">
 </head>
 <body data-theme="modern">
 
@@ -103,6 +104,7 @@
 </div>
 
 <div id="snow" aria-hidden="true"></div>
+<div id="codeRain" aria-hidden="true"></div>
 
 <div class="splash" id="splash" role="dialog" aria-label="Welcome to MEH">
   <button class="splash-logo" id="splashLogo" type="button" aria-label="Tap to continue">
@@ -159,6 +161,7 @@
         <button class="chip-btn" id="inboxBtn" data-act="inbox" aria-label="Inbox" title="Inbox"><span class="ico ico-inbox" aria-hidden="true"></span><span class="inbox-badge" data-role="inboxBadge" hidden></span></button>
         <button class="chip-btn" id="socialBtn" data-room="social" aria-label="Social" title="Social"><span class="ico ico-social" aria-hidden="true"></span></button>
         <button class="chip-btn" id="shopBtn" data-room="shop" aria-label="Shop" title="Shop"><span class="ico ico-shop" aria-hidden="true"></span></button>
+        <button class="chip-btn" id="indexBtn" data-room="index" aria-label="Index" title="Index"><span class="ico ico-index" aria-hidden="true"></span></button>
         <button class="chip-btn" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Settings" title="Settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
       </div>
     </header>
@@ -188,7 +191,7 @@
           <h3>Settings</h3>
           <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9"></label>
           <div class="theme-row"><label class="field">Theme <select class="sel" id="themeSel" aria-label="Theme"></select></label><label class="chk"><input type="checkbox" id="fontChk"> Theme font</label></div>
-          <label class="field">Default sound <select class="sel" id="masterInstr" aria-label="Default sound"><option value="wave">Wave</option><option value="piano">Piano</option></select></label>
+          <label class="field">Default sound <select class="sel" id="masterInstr" aria-label="Default sound"><option value="wave">Wave</option><option value="piano">Piano</option><option value="meow">Meow</option></select></label>
           <label class="chk"><input type="checkbox" id="filterChk"> Filter profanity (no bad words)</label>
           <div class="menu-row">
             <button class="btn" id="keysBtn" aria-expanded="false" aria-controls="keysPanel">Keybinds</button>
@@ -269,6 +272,8 @@
 <script src="js/sec-audiate.js"></script>
 <script src="js/sec-faq.js"></script>
 <script src="js/sec-tonedeaf.js"></script>
+<script src="js/sec-index.js"></script>
+<script src="js/sec-popup.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

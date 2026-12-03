@@ -14,6 +14,8 @@
   const MAX_ROUND = 25;               // seconds before a round is missed
 
   const S = { pitch: 'concert', rounds: 10, ref: 'note', count: 3, run: null, mic: null, raf: 0 };
+  // Pop-ups wait until this run is over (see sec-popup.js).
+  AT.trainingCheck('audiate', () => !!S.run);
   // Reference: what plays before the countdown.
   //   note  = the target note only (default)
   //   tonic = a C, then the target note

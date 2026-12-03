@@ -1,19 +1,31 @@
-/* Shared voices. Sections pick Wave (the tone generator's wave) or Piano per section.
+/* Shared voices. Sections pick Wave (the tone generator's wave), Piano or Meow per section.
    AT.voice(group, freq, when, dur, level) plays whichever the group has chosen.
-   Piano is always the recorded sample, pitched to each note. There is no synth fallback. */
+   Piano and Meow are recorded samples, pitched to each note. There is no synth fallback. */
 (function () {
   'use strict';
   const AT = window.AT;
 
   AT.instr = {};
-  // The master Default sound. A section's own Wave/Piano switch overrides it until the master changes.
+  // The master Default sound. A section's own switch overrides it until the master changes.
   // Named defInstr, not master: AT.master is the Web Audio output node in core.js.
   AT.defInstr = 'wave';
+  // Meow is unlocked by level (see sec-profile.js). Until the profile loads, Meow stays off.
+  AT.soundUnlocked = AT.soundUnlocked || ((id) => id !== 'meow');
   AT.instrOf = (g) => AT.instr[g] || AT.defInstr;
-  AT.effInstr = (g) => (AT.instrOf(g) === 'piano' ? 'piano' : 'wave');
+  // The sound a group really plays: 'piano', 'meow' or 'wave'. A locked Meow falls back to wave.
+  AT.effInstr = (g) => {
+    const v = AT.instrOf(g);
+    if (v === 'piano') return 'piano';
+    if (v === 'meow' && AT.soundUnlocked('meow')) return 'meow';
+    return 'wave';
+  };
   AT.samples = {};
-  AT.pianoQueue = [];   // notes asked for before the sample has loaded; played as soon as it has
-  const SAMPLES = { piano: { url: 'audio/piano_a4.mp3', hz: 440 } };
+  AT.pianoQueue = [];   // notes asked for before their sample has loaded; played as soon as it has
+  // hz is the pitch the recording sounds at. Meow is a sung note near C5; its fundamental measures about 525 Hz.
+  const SAMPLES = {
+    piano: { url: 'audio/piano_a4.mp3', hz: 440 },
+    meow: { url: 'audio/meow.mp3', hz: 523.25 }
+  };
 
   function playSample(smp, key, freq, t, dur, level) {
     const c = AT.ensureAudio();
@@ -44,28 +56,44 @@
       .then((buf) => {
         AT.samples[name] = { buffer: buf, hz: info.hz };
         const c = AT.ensureAudio();
-        AT.pianoQueue.splice(0).forEach((it) => playSample(AT.samples.piano, it.key, it.freq, c.currentTime + 0.05, it.dur, it.level));
+        const waiting = AT.pianoQueue.filter((it) => it.name === name);
+        AT.pianoQueue = AT.pianoQueue.filter((it) => it.name !== name);
+        waiting.forEach((it) => playSample(AT.samples[name], it.key, it.freq, c.currentTime + 0.05, it.dur, it.level));
       })
       .catch(() => {
         AT.samples[name] = { failed: true };
-        AT.pianoQueue.length = 0;
-        AT.safe(() => AT.toast('Piano sample failed to load'));
+        AT.pianoQueue = AT.pianoQueue.filter((it) => it.name !== name);
+        AT.safe(() => AT.toast((name === 'meow' ? 'Meow' : 'Piano') + ' sample failed to load'));
       });
   }
+
+  // The performance.now() time at which audio scheduled for ctxTime (AudioContext seconds) is heard.
+  // Uses the browser's output timestamp, so a timer started with it begins when the sound is heard, not when it was scheduled.
+  AT.heardAt = (ctxTime) => {
+    const c = AT.ensureAudio();
+    const ts = c.getOutputTimestamp ? c.getOutputTimestamp() : null;
+    if (ts && ts.performanceTime > 0 && c.state === 'running') return ts.performanceTime + (ctxTime - ts.contextTime) * 1000;
+    return performance.now() + (ctxTime - c.currentTime + (c.outputLatency || 0)) * 1000;
+  };
 
   // Starts the piano download early, so the first note doesn't wait for it.
   AT.preload = () => loadSample('piano');
 
-  AT.pluck = (key, freq, when, dur, level = 0.16) => {
-    if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
+  // Plays one note from a named sample ('piano' or 'meow'). Queues it if the sample is still loading.
+  function sampleNote(name, key, freq, when, dur, level) {
     const c = AT.ensureAudio();
     const t = when == null ? c.currentTime : when;
-    loadSample('piano');
-    const smp = AT.samples.piano;
+    loadSample(name);
+    const smp = AT.samples[name];
     if (smp && smp.buffer) return playSample(smp, key, freq, t, dur, level);
     if (smp && smp.failed) return null;
-    AT.pianoQueue.push({ key, freq, dur, level });
+    AT.pianoQueue.push({ name, key, freq, dur, level });
     return null;
+  }
+
+  AT.pluck = (key, freq, when, dur, level = 0.16) => {
+    if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
+    return sampleNote('piano', key, freq, when, dur, level);
   };
 
   // Stops a group's sound now with a short fade. Unlike halt, the section keeps its state.
@@ -93,23 +121,29 @@
 
   AT.voice = (key, freq, when, dur, level = 0.16) => {
     const t = when == null || !isFinite(when) ? AT.ensureAudio().currentTime : when;
-    if (AT.effInstr(key) === 'piano' && isFinite(freq)) {
-      loadSample('piano');
+    const sound = AT.effInstr(key);
+    if (sound !== 'wave' && isFinite(freq)) {
+      loadSample(sound);
       // If the sample could not load, use Wave so the section is never silent.
-      if (!(AT.samples.piano && AT.samples.piano.failed)) return AT.pluck(key, freq, t, dur, level * 2.2);
+      if (!(AT.samples[sound] && AT.samples[sound].failed)) return sampleNote(sound, key, freq, t, dur, level * 2.2);
     }
     return AT.tone(key, AT.toneWave ? AT.toneWave() : 'sine', freq, t, dur, level);
   };
 
-  // Wave / Piano switch for a section.
+  // The sounds a section can pick, in the order the switch shows them. Meow shows locked until its level.
+  AT.SOUND_CHOICES = [['wave', 'Wave'], ['piano', 'Piano'], ['meow', 'Meow']];
+  // Wave / Piano / Meow switch for a section.
   AT.instrSeg = (g) => {
     const cur = AT.instrOf(g);
-    return `<div class="seg instr" title="Sound">` +
-      `<button data-instr="${g}" data-v="wave" class="${cur === 'wave' ? 'on' : ''}">Wave</button>` +
-      `<button data-instr="${g}" data-v="piano" class="${cur === 'piano' ? 'on' : ''}">Piano</button></div>`;
+    const btn = ([v, label]) => {
+      const locked = v === 'meow' && !AT.soundUnlocked('meow');
+      const cls = [cur === v ? 'on' : '', locked ? 'locked' : ''].filter(Boolean).join(' ');
+      return `<button data-instr="${g}" data-v="${v}" class="${cls}"${locked ? ` title="Unlocks at level ${window.MEH_BALANCE.UNLOCK.MEOW}"` : ''}>${label}</button>`;
+    };
+    return `<div class="seg instr" title="Sound">${AT.SOUND_CHOICES.map(btn).join('')}</div>`;
   };
 
-  // Highlights each Wave/Piano switch from the choice it really makes, so none can show a stale choice.
+  // Highlights each switch from the choice it really makes, so none can show a stale choice.
   AT.syncInstr = () => {
     document.querySelectorAll('[data-instr]').forEach((x) => {
       x.classList.toggle('on', x.dataset.v === AT.instrOf(x.dataset.instr));
@@ -121,7 +155,9 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-instr]');
     if (!b) return;
-    AT.instr[b.dataset.instr] = b.dataset.v === 'piano' ? 'piano' : 'wave';
+    const v = b.dataset.v;
+    if (v === 'meow' && !AT.soundUnlocked('meow')) { AT.toast('Meow unlocks at level ' + window.MEH_BALANCE.UNLOCK.MEOW); return; }
+    AT.instr[b.dataset.instr] = ['piano', 'meow'].includes(v) ? v : 'wave';
     AT.syncInstr();
   });
 })();

@@ -194,6 +194,12 @@
     };
   };
 
+  /* ---------- training: a run in progress ---------- */
+  // Each training section registers a check. Pop-ups (level ups, badges, invites) wait until none of them is running.
+  AT.trainingChecks = {};
+  AT.trainingCheck = (key, fn) => { AT.trainingChecks[key] = fn; };
+  AT.isTraining = () => Object.keys(AT.trainingChecks).some((k) => AT.safe(() => AT.trainingChecks[k]()) === true);
+
   /* ---------- toast ---------- */
   let toastTimer = null;
   AT.toast = (msg) => {

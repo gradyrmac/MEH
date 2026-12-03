@@ -245,6 +245,7 @@
     state.lastSaved = '';
     stopAutoSave();
     setBadge(0);
+    try { localStorage.removeItem('meh.tester'); } catch (e) { /* blocked */ }
     if (wasAdmin) { try { localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* blocked */ } location.reload(); }
     return 'Signed out. Progress stays on this device.';
   }
@@ -260,6 +261,8 @@
     AT.refBrots = state.user ? (ref.referredBy ? B.REFERRAL_BROTS : 0) + (Number(ref.referrals) || 0) * B.REFERRAL_BROTS : 0;
     // How many people you referred. The Leader badge and the Referrals stat read this.
     AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
+    // Tester is a role the server gives. The Tester badge reads this flag.
+    try { if (state.user && state.user.tester) localStorage.setItem('meh.tester', '1'); else localStorage.removeItem('meh.tester'); } catch (e) { /* storage blocked */ }
     if (AT.renderChip) AT.renderChip();
     const isAdmin = !!(state.user && state.user.admin);
     const wasAdmin = previewFlag();
@@ -290,6 +293,7 @@
     const r = await api('inbox');
     if (!r.ok) return;
     inbox.data = r.data;
+    if (AT.onInbox) AT.onInbox(r.data);
     setBadge(r.data.unread);
     if (panel) renderPanel();
   }

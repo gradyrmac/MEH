@@ -61,6 +61,8 @@
   const DEFAULT_KEYS = 'asdfghjklzxcvbnm';
 
   AT.group(GROUP).onHalt = () => { E.run = null; E.q = null; E.queued = null; };
+  // Pop-ups wait until this is false (see sec-popup.js).
+  AT.trainingCheck('ear', () => !!E.run);
 
   const ratioOf = (semi) => (E.just ? INT_BY[semi].n / INT_BY[semi].d : Math.pow(2, semi / 12));
   const catSing = () => (CATS.find((c) => c[0] === E.cat) || CATS[0])[2];
@@ -98,11 +100,13 @@
   /* ---------- question makers ---------- */
   // Wave notes are cut when the next one starts, and boosted, so they don't smear together.
   // Piano and guitar may overlap, as they ring out.
-  const isPiano = () => AT.effInstr(GROUP) === 'piano';
+  // Piano and Meow are recorded notes that ring out, so they use the longer note lengths below.
+  const isPiano = () => AT.effInstr(GROUP) !== 'wave';
   function vox(freq, t, dur, lvl = 0.16) {
     return AT.voice(GROUP, freq, t, dur, isPiano() ? lvl : lvl * 3.2);
   }
 
+  // Returns the audio time the second note is scheduled for (melodic only), so the answer clock can start when it is heard.
   function playInterval(root, semi) {
     const t = AT.ensureAudio().currentTime + 0.05;
     const rootHz = AT.hzFromMidi(root);
@@ -110,10 +114,11 @@
     if (E.melodic) {
       vox(rootHz, t, isPiano() ? 1.6 : E.gap, 0.16);
       vox(topHz, t + E.gap, isPiano() ? 1.6 : 1.2, 0.16);
-    } else {
-      vox(rootHz, t, 1.8, 0.14);
-      vox(topHz, t, 1.8, 0.14);
+      return t + E.gap;
     }
+    vox(rootHz, t, 1.8, 0.14);
+    vox(topHz, t, 1.8, 0.14);
+    return null;
   }
 
   function playChord(root, chord) {
@@ -237,9 +242,9 @@
     E.queued = null;
     if (!q) { endSession(false); return; }
     E.q = Object.assign(q, { start: 0, answered: false, picked: null, ok: null });
-    E.q.play();
-    // The clock starts at the second note for melodic interval questions, so the first note and the gap are not counted.
-    E.q.start = performance.now() + (E.melodic && E.cat === 'intervals' && !E.arp ? E.gap * 1000 : 0);
+    const played = E.q.play();
+    // The answer clock starts when the second note is heard for melodic interval questions, so the first note and the gap are not counted.
+    E.q.start = typeof played === 'number' ? AT.heardAt(played) : performance.now();
     E.queued = makeQuestion();   // prepared while the notes ring
     AT.refresh();
   }
@@ -634,8 +639,9 @@
     }
   }
 
+  // Changing the category or mode ends the run like Start does, so its answers still count.
   function changeCat(id) {
-    if (E.run) endSession(false);
+    if (E.run) endSession(true);
     E.cat = id; E.queued = null; E.card = null;
   }
 
@@ -645,7 +651,7 @@
       if (!b) return;
       const act = b.dataset.act;
       if (act === 'cat') changeCat(b.dataset.id);
-      else if (act === 'mode') { if (E.run) endSession(false); E.mode = b.dataset.id; E.card = null; }
+      else if (act === 'mode') { if (E.run) endSession(true); E.mode = b.dataset.id; E.card = null; }
       else if (act === 'len') E.len = +b.dataset.v;
       else if (act === 'count') E.count = +b.dataset.v;
       else if (act === 'just') { E.just = b.dataset.v === '1'; E.queued = null; }
@@ -797,7 +803,7 @@
       E.arp = !!o.arp;
       E.gap = GAPS.some((g) => g[0] === +o.gap) ? +o.gap : 0.4;
       E.next = NEXTS.some((g) => g[0] === +o.next) ? +o.next : 0;
-      AT.instr[GROUP] = o.instr === 'piano' ? 'piano' : 'wave';
+      AT.instr[GROUP] = o.instr === 'piano' || (o.instr === 'meow' && AT.soundUnlocked('meow')) ? o.instr : 'wave';
       E.keymode = o.keymode === true;
       E.binds = {};
       if (o.binds && typeof o.binds === 'object') {
