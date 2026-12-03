@@ -294,7 +294,7 @@
     || (id === 'xmas' && isOG());
 
   // The Brot symbol: a B with a line through it, inside a circle.
-  const brotIcon = (cls = 'brot-ico') => `<span class="${cls} ico-brots" role="img" aria-label="Brots"></span>`;
+  const brotIcon = (cls = 'brot-ico') => `<img class="${cls} ico-img" src="img/icon-brots.png" alt="Brots">`;
   // Social links. Logos are round. Used under the account box and in About us.
   const SOCIAL = [
     { href: 'https://discord.gg/c9HxUCHPkp', img: 'img/discord.png', label: 'Discord' },
@@ -306,7 +306,7 @@
   AT.refreshFriends = () => refreshServerFriends();
   AT.brotIcon = brotIcon;
   // XP symbol: until the XP icon file is added, XP shows as a small text tag.
-  const xpIcon = (cls = 'sym-ico') => `<span class="${cls} ico-xp" role="img" aria-label="XP"></span>`;
+  const xpIcon = (cls = 'sym-ico') => `<img class="${cls} ico-img" src="img/icon-xp.png" alt="XP">`;
   const symStat = (n, kind) => `<div class="pf-stat sym"><b>${n}</b>${kind === 'brots' ? brotIcon('sym-ico') : xpIcon()}</div>`;
 
   /* ---------- header chip: your picture and name ---------- */
@@ -447,13 +447,14 @@
           ? `<button class="btn sm warn" data-act="stopMidi" data-user="${esc(who.user)}">Stop</button>`
           : `<button class="btn sm go" data-act="playMidi" data-user="${esc(who.user)}">Play</button>`}</div>`
       : '';
+    const noStats = who.note && !stats ? `<p class="muted cl-note">${esc(who.note)}</p>` : '';
     return `<div class="card-live" data-theme="${esc(p.theme || currentTheme())}">
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
         <div class="cl-id"><b>${esc(who.name)}</b><small>@${esc(who.user)} · Level ${who.level}${who.joined ? ' · ' + esc(who.joined) : ''}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
       </div>
       ${midi}
-      ${stats ? `<div class="cl-stats">${stats}</div>` : ''}
+      ${stats ? `<div class="cl-stats">${stats}</div>` : noStats}
       ${badges ? `<div class="cl-badges">${badges}</div>` : ''}
     </div>`;
   }
@@ -505,7 +506,8 @@
     const bar = pq('[data-role="lvlBar"]');
     if (bar) bar.style.width = (100 * xpInLevel() / levelNeed()) + '%';
     const pts = pq('[data-role="points"]');
-    if (pts) pts.innerHTML = `${symStat(balance(), 'brots')}
+    if (pts) pts.innerHTML = `<div class="pf-stat lvl"><b>Level ${level()}</b></div>
+      ${symStat(balance(), 'brots')}
       ${symStat(earned(), 'xp')}`;
     const all = pq('[data-role="allStats"]');
     if (all) all.innerHTML = allStatsHTML();
@@ -553,7 +555,7 @@
               <button class="btn sm" data-act="more" aria-expanded="false" aria-controls="skillTrack">More</button>
             </div>
             <div class="pf-bar"><i data-role="lvlBar"></i></div>
-            <div class="pf-stats" data-role="points"></div>
+            <div class="pf-stats shop-stats" data-role="points"></div>
           </div>
           <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
           <details class="bubble" open>
@@ -825,13 +827,14 @@
     const open = openCards.has(f.user);
     const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : '';
     const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
-    const viewable = !!(f.card && !f.pending);
+    const viewable = !f.pending;
     let act = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${esc(f.user)}">Accept</button>` : '';
     if (!f.pending) act = f.challenge
       ? `<span class="fr-sent">Challenge sent</span>`
       : `<button class="btn sm go" data-act="challenge" data-user="${esc(f.user)}">Challenge</button>`;
+    const cardData = normalizePub(f.card || null);
     const card = viewable
-      ? `<div class="fr-card" ${open ? '' : 'hidden'}>${cardHTML(normalizePub(f.card), { name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: true, values: f.values || {}, joined: f.joined || '' })}</div>`
+      ? `<div class="fr-card" ${open ? '' : 'hidden'}>${cardHTML(Object.assign({}, cardData, { theme: cardData.theme || f.theme || '' }), { name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card, values: f.values || {}, joined: f.joined || '', note: f.card ? '' : 'No published stats yet.' })}</div>`
       : '';
     const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
     return `<div class="pf-friend-wrap">
@@ -871,7 +874,7 @@
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: !!f.online,
-        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || ''
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || ''
       }));
       save();
       socUpdate();
@@ -1170,10 +1173,9 @@
     shopRoot.innerHTML = `
       <div class="pf">
         <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at one fifth of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
-        <div class="pf-stats">
+        <div class="pf-stats shop-stats">
+          <div class="pf-stat lvl"><b>Level ${level()}</b></div>
           ${symStat(bal, 'brots')}
-          ${realStats().lastBrots ? `<div class="brot-gain"><b>+${realStats().lastBrots}</b>${brotIcon()}<span>from your last run</span></div>` : ''}
-          <div class="pf-stat"><b>Level ${level()}</b><span>${level() >= MAX_LEVEL ? 'Max level' : xpInLevel() + ' / ' + levelNeed() + ' XP to level ' + (level() + 1)}</span></div>
           ${symStat(earned(), 'xp')}
         </div>
         <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {

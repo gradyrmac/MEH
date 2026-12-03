@@ -26,7 +26,8 @@ export async function onRequestGet({ request, env }) {
       level: pub.level || 1,
       card: pub.card || null,
       values: pub.values || {},
-      joined: pub.joined || ''
+      joined: pub.joined || '',
+      theme: pub.theme || ''
     };
   });
   return json({ friends });

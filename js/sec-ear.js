@@ -478,7 +478,7 @@
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
       <div class="aero-score"><span>${c.score == null ? (c.grade ? 'Grade' : 'Not ranked') : 'Sonuscore'}</span><b>${c.score == null ? (c.grade || '—') : c.score.toFixed(1)}</b>${c.grade && c.score != null ? `<small>Grade ${c.grade}</small>` : ''}</div>
-      ${c.score != null ? `<div class="gain-bar"><span class="gain-n"><b>+${c.brots || 0}</b><span class="sym-ico ico-brots" role="img" aria-label="Brots"></span></span><span class="gain-n"><b>+${c.xp || 0}</b><span class="sym-ico ico-xp" role="img" aria-label="XP"></span></span></div>` : ''}
+      ${c.score != null ? `<div class="gain-bar"><span class="gain-n"><b>+${c.brots || 0}</b><img class="sym-ico ico-img" src="img/icon-brots.png" alt="Brots"></span><span class="gain-n"><b>+${c.xp || 0}</b><img class="sym-ico ico-img" src="img/icon-xp.png" alt="XP"></span></div>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>

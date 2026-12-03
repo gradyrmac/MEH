@@ -36,6 +36,7 @@ function cleanPublic(p) {
     Object.keys(p.values).slice(0, 6).forEach((k) => { if (k.length <= 20) values[k] = String(p.values[k]).slice(0, 24); });
   }
   const joined = typeof p.joined === 'string' ? p.joined.slice(0, 60) : '';
-  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card, values, joined };
-  return JSON.stringify(out).length > 80000 ? { name: '', pfp: null, level: 1, card: null, values: {}, joined: '' } : out;
+  const theme = typeof p.theme === 'string' ? p.theme.slice(0, 30) : '';
+  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card, values, joined, theme };
+  return JSON.stringify(out).length > 80000 ? { name: '', pfp: null, level: 1, card: null, values: {}, joined: '', theme: '' } : out;
 }

@@ -54,7 +54,7 @@
   function publicSnapshot() {
     try {
       const p = JSON.parse(localStorage.getItem('meh.profile') || '{}');
-      return { name: p.display || '', pfp: p.avatarUrl || null, level: AT.myLevel ? AT.myLevel() : 1, published: !!p.published, card: p.published ? (p.pub || null) : null, values: AT.publicValues ? AT.publicValues() : {}, joined: AT.memberSince ? AT.memberSince() : '' };
+      return { name: p.display || '', pfp: p.avatarUrl || null, level: AT.myLevel ? AT.myLevel() : 1, published: !!p.published, card: p.published ? (p.pub || null) : null, values: AT.publicValues ? AT.publicValues() : {}, joined: AT.memberSince ? AT.memberSince() : '', theme: localStorage.getItem('meh.theme') || '' };
     } catch (e) { return null; }
   }
   async function sync(reload) {
