@@ -12,12 +12,14 @@
   let open = false;
   let quietSince = 0;
 
-  // Something on the page that the pop-up should wait behind: the splash, the sign-in gate or a training run.
+  // Something on the page that the pop-up should wait behind: the splash, the sign-in gate, a training run or a 1v1 match
+  // (an invite, a countdown, a result, or a run in progress). A pop-up never covers a match screen.
   function busy() {
     const splash = document.getElementById('splash');
     if (splash && !splash.hidden && !splash.classList.contains('out')) return true;
     const gate = document.getElementById('gate');
     if (gate && !gate.hidden) return true;
+    if (AT.matchBusy && AT.matchBusy()) return true;
     return !!(AT.isTraining && AT.isTraining());
   }
 

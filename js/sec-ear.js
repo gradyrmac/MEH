@@ -1,7 +1,8 @@
 /* Section: Ear training. Intervals (up to an octave by default, 9ths and beyond on request),
    chords, scales and perfect pitch.
-   Modes: Quiz (open), Speedrun (30, 60 or 120 seconds), Streak (ends on the first miss).
-   Every finished run leaves an Sonuscore card you can copy. Nothing is saved anywhere. */
+   Modes: Quiz (open), Speedrun (30, 60 or 120 seconds), Streak (ends on the first miss), Endless.
+   Speedruns, finished quizzes and streaks earn a Sonuscore (see js/sonuscore.js); endless training does not. Every finished run leaves a card you can copy.
+   Each run draws its questions from a seed, so a challenge gives both players the same list. */
 (function () {
   'use strict';
   const AT = window.AT;
@@ -48,28 +49,27 @@
       chords: new Set(T.CHORDS.map((c) => c.id)),
       scales: new Set(DEFAULT_SCALES)
     },
-    run: null,     // { mode, len, startedAt, deadline, correct, total, streak, best, points, times[] }
+    run: null,     // the run in progress, see startSession
     q: null,       // the question on screen
-    queued: null,  // the next question, prepared ahead so there is no generation delay
-    card: null,    // finished Sonuscore card
+    queued: null,  // the next question, drawn ahead so there is no generation delay
+    card: null,    // finished card
     kbd: false,    // the key listener is attached
     keymode: false,  // answer by pressing keys instead of clicking
     binds: {},       // 'intervals:7' -> 'k'. An empty string means the item has no key
-    listen: null     // the item waiting for a key press to bind
+    listen: null,    // the item waiting for a key press to bind
+    matchSaved: null // the player's own settings while a challenge run is on, put back afterwards
   };
   // Default keys, in order down the pool. Any of them can be rebound in keyboard mode.
-  const DEFAULT_KEYS = 'asdfghjklzxcvbnm';
+  const DEFAULT_KEYS = 'asdfghjklqwertyuiopzxcvbnm';   // 26 keys: enough for all 20 intervals
 
   AT.group(GROUP).onHalt = () => { E.run = null; E.q = null; E.queued = null; };
   // Pop-ups wait until this is false (see sec-popup.js).
   AT.trainingCheck('ear', () => !!E.run);
 
-  const ratioOf = (semi) => (E.just ? INT_BY[semi].n / INT_BY[semi].d : Math.pow(2, semi / 12));
-  const catSing = () => (CATS.find((c) => c[0] === E.cat) || CATS[0])[2];
+  const ratioOf = (semi, just) => (just ? INT_BY[semi].n / INT_BY[semi].d : Math.pow(2, semi / 12));
+  const catSing = (cat = E.cat) => (CATS.find((c) => c[0] === cat) || CATS[0])[2];
   const catLabel = () => (CATS.find((c) => c[0] === E.cat) || CATS[0])[1];
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  // Roots sit in C4 to B4, a comfortable register that stays near the piano sample's A4.
-  const rootMidi = () => 60 + Math.floor(Math.random() * 12);
 
   // Every item the current category can ask about, in its natural order.
   function universe(cat) {
@@ -97,139 +97,131 @@
   }
   const keyLabel = (k) => (k ? k.toUpperCase() : '—');
 
-  /* ---------- question makers ---------- */
+  /* ---------- the settings a run uses ---------- */
+  // The settings as they stand now. A run takes a copy at its start, so changing a setting mid-run waits for the next run.
+  function configNow() {
+    const cat = E.cat;
+    return {
+      game: 'ear', cat, mode: E.mode, len: E.len, count: E.count, instr: AT.effInstr(GROUP),   // a locked Meow plays Wave, and the run records that
+      melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next, just: cat === 'pitch' ? false : E.just,
+      pool: cat === 'pitch' ? undefined : AT.sonu.canonPool(cat, Array.from(E.pools[cat])),
+      octaves: cat === 'pitch' ? AT.sonu.canonPool('pitch', Array.from(E.octaves)) : undefined,
+      seed: 0
+    };
+  }
+  // Enough items to ask a question.
+  function startable(cfg) {
+    if (cfg.cat === 'pitch') return cfg.octaves.length >= 1;
+    if (cfg.cat === 'intervals') return cfg.pool.length >= 2;
+    return cfg.pool.length >= 1;
+  }
+
+  /* ---------- sound ---------- */
   // Wave notes are cut when the next one starts, and boosted, so they don't smear together.
-  // Piano and guitar may overlap, as they ring out.
   // Piano and Meow are recorded notes that ring out, so they use the longer note lengths below.
   const isPiano = () => AT.effInstr(GROUP) !== 'wave';
   function vox(freq, t, dur, lvl = 0.16) {
     return AT.voice(GROUP, freq, t, dur, isPiano() ? lvl : lvl * 3.2);
   }
 
-  // Returns the audio time the second note is scheduled for (melodic only), so the answer clock can start when it is heard.
-  function playInterval(root, semi) {
+  // Each player returns the audio time the question has finished sounding (its last note starts).
+  // The answer window opens then, so a quick answer during playback counts as too early.
+  function playInterval(cfg, root, semi) {
     const t = AT.ensureAudio().currentTime + 0.05;
     const rootHz = AT.hzFromMidi(root);
-    const topHz = rootHz * ratioOf(semi);
-    if (E.melodic) {
-      vox(rootHz, t, isPiano() ? 1.6 : E.gap, 0.16);
-      vox(topHz, t + E.gap, isPiano() ? 1.6 : 1.2, 0.16);
-      return t + E.gap;
+    const topHz = rootHz * ratioOf(semi, cfg.just);
+    if (cfg.melodic) {
+      vox(rootHz, t, isPiano() ? 1.6 : cfg.gap, 0.16);
+      vox(topHz, t + cfg.gap, isPiano() ? 1.6 : 1.2, 0.16);
+      return t + cfg.gap;
     }
     vox(rootHz, t, 1.8, 0.14);
     vox(topHz, t, 1.8, 0.14);
-    return null;
+    return t;
   }
 
-  function playChord(root, chord) {
+  function playChord(cfg, root, chord) {
     const t = AT.ensureAudio().currentTime + 0.05;
-    const freqs = T.chordHz(AT.hzFromMidi(root), chord, E.just);
+    const freqs = T.chordHz(AT.hzFromMidi(root), chord, cfg.just);
     freqs.forEach((f, i) => {
-      if (E.arp) {
+      if (cfg.arp) {
         const last = i === freqs.length - 1;
-        vox(f, t + i * E.gap, isPiano() || last ? 1.4 : E.gap, 0.14);
+        vox(f, t + i * cfg.gap, isPiano() || last ? 1.4 : cfg.gap, 0.14);
       } else {
         vox(f, t, 2.2, 0.12);
       }
     });
+    return cfg.arp ? t + (freqs.length - 1) * cfg.gap : t;
   }
 
-  function playScale(root, sc) {
+  function playScale(cfg, root, sc) {
     const t = AT.ensureAudio().currentTime + 0.05;
     const offs = T.scaleOffsets(sc.steps);
     offs.forEach((o, i) => {
       const last = i === offs.length - 1;
       // Just scales use the same ratios as the intervals, measured from the root. Equal scales use semitones.
-      const hz = E.just && INT_BY[o] ? AT.hzFromMidi(root) * INT_BY[o].n / INT_BY[o].d : AT.hzFromMidi(root + o);
-      vox(hz, t + i * E.gap, isPiano() || last ? 1.0 : E.gap, 0.15);
+      const hz = cfg.just && INT_BY[o] ? AT.hzFromMidi(root) * INT_BY[o].n / INT_BY[o].d : AT.hzFromMidi(root + o);
+      vox(hz, t + i * cfg.gap, isPiano() || last ? 1.0 : cfg.gap, 0.15);
     });
+    return t + (offs.length - 1) * cfg.gap;
   }
 
-  // How hard a question is. Harder kinds are worth more, so 30 and 60 second runs compare fairly.
-  function weightOf(q) {
-    if (E.cat === 'intervals') {
-      let w = 1 + (q.answer > 12 ? 0.35 : 0) + (E.melodic ? 0 : 0.25) + (E.just ? 0.1 : 0);
-      return w;
-    }
-    if (E.cat === 'chords') {
-      const ch = T.CHORDS.find((c) => c.id === q.answer);
-      const n = ch ? ch.ints.length : 3;
-      return (n <= 3 ? 1.0 : n === 4 ? 1.3 : 1.5) + (E.arp ? 0 : 0.2);
-    }
-    if (E.cat === 'scales') {
-      const sc = T.SCALES.find((x) => x.id === q.answer);
-      return sc && sc.steps.length <= 6 ? 1.2 : 1.5;
-    }
-    return 1.0;
-  }
-
-  // Typical answer time per kind, in seconds. A quicker answer earns more of each point.
-  const TAU = { intervals: 3.0, chords: 4.0, scales: 7.0, pitch: 2.5 };
-  // Speed factor for one correct answer, from 0.5 to 1. Answers in 0.5 seconds or less keep all of it, then it falls gently.
-  // At TAU 3 (intervals): 1.0 at 0.5 s, 0.9 at 1.7 s, 0.8 at 2.9 s, 0.5 from 6.5 s on.
-  function speedFactor(secs, tau) { return Math.min(1, Math.max(0.5, 1 - (0.5 * Math.max(0, secs - 0.5)) / (2 * tau))); }
-
+  // One question from the run's seeded list. The server draws the same list to check a challenge.
   function makeQuestion() {
-    const q = makeRaw();
-    if (q) q.weight = weightOf(q);
-    return q;
-  }
-
-  function makeRaw() {
-    if (E.cat === 'intervals') {
-      const pool = Array.from(E.pools.intervals).sort((a, b) => a - b);
-      if (pool.length < 2) { AT.toast('Pick at least two intervals'); return null; }
-      const semi = pool[Math.floor(Math.random() * pool.length)];
-      const root = rootMidi();
+    const R = E.run;
+    const cfg = R.cfg;
+    const d = AT.sonu.draw(cfg, R.rng);
+    if (cfg.cat === 'pitch') {
+      const midi = d.midi;
       return {
-        answer: semi,
-        options: pool.map((s) => ({ id: s, label: INT_BY[s].name, short: INT_BY[s].short })),
-        play: () => playInterval(root, semi)
+        answer: d.answer,
+        options: T.SHARP.map((n, i) => ({ id: i, label: n })),
+        play: () => { const t = AT.ensureAudio().currentTime + 0.05; AT.voice(GROUP, AT.hzFromMidi(midi), t, 2.0, 0.18); return t; }
       };
     }
-    if (E.cat === 'chords') {
-      const pool = T.CHORDS.filter((c) => E.pools.chords.has(c.id));
-      if (!pool.length) { AT.toast('Pick at least one chord'); return null; }
-      const chord = pool[Math.floor(Math.random() * pool.length)];
-      const root = rootMidi();
+    if (cfg.cat === 'intervals') {
       return {
-        answer: chord.id,
-        options: pool.map((c) => ({ id: c.id, label: c.name })),
-        play: () => playChord(root, chord)
+        answer: d.answer,
+        options: cfg.pool.map((s) => ({ id: s, label: INT_BY[s].name, short: INT_BY[s].short })),
+        play: () => playInterval(cfg, d.root, d.answer)
       };
     }
-    if (E.cat === 'scales') {
-      const pool = T.SCALES.filter((s) => E.pools.scales.has(s.id));
-      if (!pool.length) { AT.toast('Pick at least one scale'); return null; }
-      const sc = pool[Math.floor(Math.random() * pool.length)];
-      const root = rootMidi();
+    if (cfg.cat === 'chords') {
+      const chord = T.CHORDS.find((c) => c.id === d.answer);
       return {
-        answer: sc.id,
-        options: pool.map((s) => ({ id: s.id, label: s.name })),
-        play: () => playScale(root, sc)
+        answer: d.answer,
+        options: cfg.pool.map((id) => ({ id, label: T.CHORDS.find((c) => c.id === id).name })),
+        play: () => playChord(cfg, d.root, chord)
       };
     }
-    // Perfect pitch: one sustained note over two octaves, name the pitch class
-    const octs = Array.from(E.octaves);
-    const o = octs[Math.floor(Math.random() * octs.length)];
-    const pc = Math.floor(Math.random() * 12);
-    const midi = (o + 1) * 12 + pc;   // scientific octave: C4 = 60, so octave o starts at (o + 1) × 12
+    const sc = T.SCALES.find((s) => s.id === d.answer);
     return {
-      answer: pc,
-      options: T.SHARP.map((n, i) => ({ id: i, label: n })),
-      play: () => AT.voice(GROUP, AT.hzFromMidi(midi), AT.ensureAudio().currentTime + 0.05, 2.0, 0.18)
+      answer: d.answer,
+      options: cfg.pool.map((id) => ({ id, label: T.SCALES.find((s) => s.id === id).name })),
+      play: () => playScale(cfg, d.root, sc)
     };
   }
 
   /* ---------- session ---------- */
-  function startSession() {
+  const randomSeed = () => Math.floor(Math.random() * 4294967296);
+
+  // match (optional): { cfg, seed, label, done } from a challenge. A match gets its settings and seed from the server.
+  function startSession(match) {
+    const cfg = match ? match.cfg : configNow();
+    if (!match && !startable(cfg)) {
+      AT.toast(cfg.cat === 'pitch' ? 'Pick at least one octave' : cfg.cat === 'intervals' ? 'Pick at least two intervals' : 'Pick at least one ' + catSing(cfg.cat));
+      return;
+    }
     AT.halt(GROUP);
     AT.preload && AT.preload();   // the piano is ready before the first question
     E.card = null;
+    const seed = match ? match.seed : randomSeed();
+    cfg.seed = seed;
     E.run = {
-      mode: E.mode, len: E.len, target: E.count, startedAt: performance.now(), deadline: performance.now() + E.len * 1000,
-      correct: 0, total: 0, streak: 0, best: 0, points: 0, times: [], answers: [], items: {}, jumps: 0,
-      cat: E.cat, hard: E.cat === 'intervals' ? hardSettingsOn() : 0
+      mode: cfg.mode, cfg, seed, rng: AT.sonu.rng(seed), shown: 0, target: E.count, match: match || null,
+      budget: cfg.mode === 'speed' ? cfg.len * 1000 : null,   // milliseconds of answer time in a speedrun
+      spent: 0, endAt: 0, timer: null, stopped: false,
+      correct: 0, total: 0, streak: 0, best: 0, times: [], log: [], items: {}, jumps: 0, timeouts: 0, skips: 0
     };
     AT.every(GROUP, 200, tick);
     E.queued = makeQuestion();
@@ -237,202 +229,194 @@
   }
 
   function nextQuestion() {
-    if (!E.run) return;
+    const R = E.run;
+    if (!R) return;
     const q = E.queued || makeQuestion();
     E.queued = null;
-    if (!q) { endSession(false); return; }
-    E.q = Object.assign(q, { start: 0, answered: false, picked: null, ok: null });
-    const played = E.q.play();
-    // The answer clock starts when the second note is heard for melodic interval questions, so the first note and the gap are not counted.
-    E.q.start = typeof played === 'number' ? AT.heardAt(played) : performance.now();
-    E.queued = makeQuestion();   // prepared while the notes ring
+    E.q = Object.assign(q, { idx: R.shown, start: 0, answered: false, picked: null, ok: null, jumped: false, secs: 0 });
+    R.shown += 1;
+    const heard = E.q.play();
+    E.q.start = AT.heardAt(heard);   // the answer window opens once the question has finished sounding
+    E.queued = makeQuestion();       // drawn while the notes ring, shown next
+    if (R.budget != null) armBudget();
     AT.refresh();
+  }
+
+  // The run's time runs out inside an answer window, so the open question is logged as a timeout.
+  function armBudget() {
+    const R = E.run, q = E.q;
+    clearTimeout(R.timer);
+    R.endAt = q.start + (R.budget - R.spent);
+    R.timer = setTimeout(budgetEnd, Math.max(0, R.endAt - performance.now()));
+  }
+
+  function budgetEnd() {
+    const R = E.run, q = E.q;
+    if (!R || !q || q.answered) return;
+    q.answered = true;
+    q.ok = false;
+    logAnswer('timeout', Math.max(0, R.budget - R.spent));
+    AT.silence(GROUP);
+    endSession(true);
+  }
+
+  // Records one question in the run: an answer, a skip, a timeout or a jump. Every shown question is logged once.
+  function logAnswer(o, ms, ch) {
+    const R = E.run, q = E.q;
+    const t = Math.round(ms * 10) / 10;   // tenths of a millisecond
+    const entry = { i: q.idx, o, ms: t };
+    if (o === 'ok' || o === 'wrong') entry.ch = ch;
+    R.log.push(entry);
+    R.spent += t;
+    R.total += 1;
+    if (o === 'jump') R.jumps += 1;
+    if (o === 'skip') R.skips += 1;
+    if (o === 'timeout') R.timeouts += 1;
+    const itemKey = String(q.answer);
+    const itemLabel = (q.options.find((x) => x.id === q.answer) || {}).label || itemKey;
+    const it = R.items[itemKey] || (R.items[itemKey] = { label: itemLabel, n: 0, ok: 0, t: 0 });
+    it.n += 1;
+    if (o === 'ok') it.ok += 1;
+    if (o !== 'jump') it.t += t / 1000;
+    if (o === 'ok' || o === 'wrong') R.times.push(t / 1000);
+    if (o === 'ok') {
+      R.correct += 1; R.streak += 1; R.best = Math.max(R.best, R.streak);
+    } else {
+      R.streak = 0;
+    }
+  }
+
+  // Flashes the chosen button (green if right, red if not) and the right answer, for about a second.
+  function flashAnswers(picked, ok) {
+    const q = E.q;
+    const flash = (i, cls) => { const el = document.querySelector('[data-act="answer"][data-idx="' + i + '"]'); if (!el) return; el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 950); };
+    if (picked >= 0) flash(picked, ok ? 'flash-good' : 'flash-bad');
+    if (!ok) { const ci = q.options.findIndex((o) => o.id === q.answer); if (ci >= 0) flash(ci, 'flash-good'); }
   }
 
   function answer(idx) {
-    if (!E.run || !E.q || E.q.answered) return;
-    const opt = E.q.options[idx];
+    const R = E.run, q = E.q;
+    if (!R || !q || q.answered) return;
+    const opt = q.options[idx];
     if (!opt) return;
     AT.silence(GROUP);   // cut the sound now so it can't overlap the next question
-    const q = E.q, r = E.run;
-    const secs = (performance.now() - q.start) / 1000;
+    clearTimeout(R.timer);
+    const now = performance.now();
     q.answered = true;
     q.picked = opt.id;
-    // Answering before the second note has started counts as a miss.
-    const jumped = E.melodic && E.cat === 'intervals' && !E.arp && performance.now() < q.start;
-    q.jumped = jumped;
-    q.ok = !jumped && opt.id === q.answer;
-    if (jumped) r.jumps += 1;
-    // Flash the chosen button green (or red for a miss), and the right answer green, for about a second.
-    const flash = (i, cls) => { const el = document.querySelector('[data-act="answer"][data-idx="' + i + '"]'); if (!el) return; el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 950); };
-    flash(idx, q.ok ? 'flash-good' : 'flash-bad');
-    if (!q.ok) { const ci = q.options.findIndex((o) => o.id === q.answer); if (ci >= 0) flash(ci, 'flash-good'); }
-    q.secs = jumped ? 0 : secs;
-    r.total++;
-    if (!jumped) r.times.push(secs);
-    // Quality: a correct answer earns its weight, scaled by its speed factor (see speedFactor).
-    // A miss earns nothing here; accuracy is applied in the score instead.
-    const speed = speedFactor(secs, TAU[E.cat]);
-    const quality = q.ok ? q.weight * speed : 0;
-    r.answers.push({ ok: q.ok, secs, w: q.weight, quality });
-    // Per-item record for the strongest and weakest lists on the result card.
-    const itemKey = String(q.answer);
-    const itemLabel = (q.options.find((o) => o.id === q.answer) || {}).label || itemKey;
-    const it = r.items[itemKey] || (r.items[itemKey] = { label: itemLabel, n: 0, ok: 0, t: 0 });
-    it.n++;
-    if (q.ok) it.ok++;
-    if (!jumped) it.t += secs;
-    if (q.ok) {
-      r.correct++; r.streak++; r.best = Math.max(r.best, r.streak);
-    } else {
-      r.streak = 0;
-    }
-    r.points += quality;
+    q.jumped = now < q.start;   // answered before the question had finished sounding
+    q.ok = !q.jumped && opt.id === q.answer;
+    // Every answer is charged at least the human floor, so no answer can be faster than the server accepts. A jump
+    // (answered before the question finished) is negative here, so it is charged the floor too: jumping can't stall a run.
+    const ms = Math.max(now - q.start, AT.sonu.limits.MIN_ANSWER_MS);
+    q.secs = ms / 1000;
+    logAnswer(q.jumped ? 'jump' : q.ok ? 'ok' : 'wrong', ms, opt.id);
+    AT.refresh();                 // redraw the buttons first, so the flash lands on the new ones
+    flashAnswers(idx, q.ok);
+    afterAnswer(q.ok);
+  }
+
+  function skip() {
+    const R = E.run, q = E.q;
+    if (!R || !q || q.answered) return;
+    AT.silence(GROUP);
+    clearTimeout(R.timer);
+    const now = performance.now();
+    q.answered = true;
+    q.picked = null;
+    q.ok = false;
+    q.jumped = false;
+    const ms = Math.max(now - q.start, AT.sonu.limits.MIN_ANSWER_MS);   // a skip costs the floor too, even during playback
+    q.secs = ms / 1000;
+    logAnswer('skip', ms);
     AT.refresh();
-    const finished = r.mode === 'quiz' && r.total >= r.target;
-    if (finished) { pauseRun(900); AT.later(GROUP, 900, () => endSession(true)); }
-    else if (r.mode === 'streak' && !q.ok) { pauseRun(1300); AT.later(GROUP, 1300, () => endSession(true)); }
-    else {
-      const gap = q.ok ? E.next : Math.max(E.next, 1200);
-      pauseRun(gap);
-      AT.later(GROUP, gap, nextQuestion);
-    }
+    flashAnswers(-1, false);
+    afterAnswer(false);   // a skip is a miss
   }
 
-  // The gap between questions is not the player's time, so the run clock stops for it.
-  function pauseRun(ms) {
-    const r = E.run;
-    if (!r) return;
-    r.deadline += ms;
-    r.pausedMs = (r.pausedMs || 0) + ms;
+  // What comes after an answer or a skip: the run ends, or the next question follows after the gap.
+  function afterAnswer(ok) {
+    const R = E.run;
+    if (R.budget != null && R.spent >= R.budget - 1) { AT.later(GROUP, 900, () => endSession(true)); return; }
+    if (R.mode === 'quiz' && R.total >= R.target) { AT.later(GROUP, 900, () => endSession(true)); return; }
+    if (R.mode === 'streak' && !ok) { AT.later(GROUP, 1300, () => endSession(true)); return; }
+    const gap = ok ? R.cfg.next : Math.max(R.cfg.next, 1200);
+    AT.later(GROUP, gap, nextQuestion);
   }
 
-  const avgTime = (r) => (r.times.length ? r.times.reduce((s, x) => s + x, 0) / r.times.length : null);
+  const avgTime = (R) => (R.times.length ? R.times.reduce((s, x) => s + x, 0) / R.times.length : null);
 
-  function poolCount() {
-    if (E.cat === 'intervals') return E.pools.intervals.size + ' intervals';
-    if (E.cat === 'chords') return E.pools.chords.size + ' chords';
-    if (E.cat === 'scales') return E.pools.scales.size + ' scales';
-    if (E.cat === 'pitch') return E.octaves.size + ' octaves';
+  function poolCount(cfg = configNow()) {
+    if (cfg.cat === 'intervals') return cfg.pool.length + ' intervals';
+    if (cfg.cat === 'chords') return cfg.pool.length + ' chords';
+    if (cfg.cat === 'scales') return cfg.pool.length + ' scales';
+    if (cfg.cat === 'pitch') return cfg.octaves.length + ' octaves';
     return 'any octave';
   }
 
-  function setupLine() {
-    const tune = E.just ? 'Just' : 'Equal';
-    const play = E.cat === 'pitch' ? 'one note' : E.melodic && E.cat === 'intervals' ? 'one after another, ' + E.gap + ' s apart' : E.arp && E.cat === 'chords' ? 'arpeggiated' : 'simultaneous';
-    return tune + ' · ' + play + ' · ' + poolCount();
+  function setupLine(cfg = configNow()) {
+    const tune = cfg.just ? 'Just' : 'Equal';
+    const play = cfg.cat === 'pitch' ? 'one note' : cfg.cat === 'intervals' && cfg.melodic ? 'one after another, ' + cfg.gap + ' s apart' : cfg.cat === 'chords' && cfg.arp ? 'arpeggiated' : 'simultaneous';
+    return tune + ' · ' + play + ' · ' + poolCount(cfg);
   }
 
-  // Sonuscore, 0 to 1000. Three parts, multiplied together:
-  //   ceiling  = how hard the setup is. Easy setups top out at 400. The hardest reach 1000.
-  //   accuracy = correct ÷ total.
-  //   speed    = how quick your correct answers were, from 35% (slow) to 100% (instant).
-  //   score    = ceiling × accuracy × speed
-  function scoreOf(r) {
-    const acc = r.total ? r.correct / r.total : 0;
-    const right = r.answers.filter((a) => a.ok);
-    const speed = right.length ? right.reduce((sum, a) => sum + a.quality / a.w, 0) / right.length : 0;
-    const meanW = r.answers.length ? r.answers.reduce((sum, a) => sum + a.w, 0) / r.answers.length : 1;
-    // Interval runs: 400 base, plus 100 for each of six harder settings (see HARD_SETTINGS). Other kinds keep the weight-based ceiling.
-    const ceiling = r.cat === 'intervals' ? 400 + 100 * (r.hard || 0) : Math.min(1000, 400 + (600 * Math.max(0, meanW - 1)) / 0.7);
-    return { quality: r.points, acc, speed, ceiling, meanW, score: Math.round(ceiling * acc * speed * 10) / 10 };
-  }
+  // Sonuscore for speedruns, quizzes and streaks. The rules live in js/sonuscore.js, shared with the server.
+  const SCORING = 'Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220)). Only time spent answering counts (a quiz or streak counts as at least 30 s). Guesses, skips and timeouts score nothing.';
 
-  // Letter grade from accuracy for a fixed-length quiz.
-  const GRADES = [[97, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [60, 'D'], [0, 'F']];
-  const gradeOf = (pct) => GRADES.find(([min]) => pct >= min)[1];
-
-  const median = (xs) => {
-    if (!xs.length) return null;
-    const s = xs.slice().sort((a, b) => a - b);
-    const m = Math.floor(s.length / 2);
-    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-  };
-
-  // Builds the Sonuscore card from a finished run.
-  function buildCard(r) {
-    const avg = avgTime(r);
-    const fastest = r.times.length ? Math.min(...r.times) : null;
-    const pct = r.total ? Math.round((r.correct / r.total) * 100) : 0;
-    const scored = r.mode === 'speed' || r.mode === 'streak' || r.mode === 'quiz';
-    const sc = scored ? scoreOf(r) : null;
-    const grade = r.mode === 'quiz' ? gradeOf(r.total ? (r.correct / r.total) * 100 : 0) : null;
-    const meanW = r.answers.length ? r.answers.reduce((s, a) => s + a.w, 0) / r.answers.length : 1;
-    const title = r.mode === 'speed' ? r.len + ' second ' + catSing() + ' speedrun'
-      : r.mode === 'streak' ? cap(catSing()) + ' streak'
-      : r.mode === 'quiz' ? r.target + ' ' + catSing() + ' quiz'
-      : 'Endless ' + catSing() + ' training';
-    const rows = [
-      ['Correct', r.correct + ' of ' + r.total + ' (' + pct + '%)'],
-      ['Average answer', avg == null ? '—' : avg.toFixed(2) + ' s'],
-      ['Median answer', median(r.times) == null ? '—' : median(r.times).toFixed(2) + ' s'],
-      ['Fastest answer', fastest == null ? '—' : fastest.toFixed(2) + ' s'],
-      ['Best streak', String(r.best)],
-      ['Difficulty weight', meanW.toFixed(2) + '×'],
-      ['Ceiling for this setup', sc ? Math.round(sc.ceiling) + ' max' : '—'],
-      ['Accuracy', pct + '%'],
-      ['Speed', sc ? Math.round(sc.speed * 100) + '%' : '—'],
-      ['Setup', setupLine()]
-    ];
-    const items = Object.values(r.items).map((x) => ({ label: x.label, n: x.n, ok: x.ok, acc: x.ok / x.n, avg: x.t / x.n }));
-    const fmt = (x) => `${x.label} · ${x.ok}/${x.n} · ${x.avg.toFixed(2)} s avg`;
-    const strongest = items.slice().sort((a, b) => b.acc - a.acc || a.avg - b.avg).slice(0, 3).map(fmt);
-    const missed = items.filter((x) => x.ok < x.n);
-    const worstPool = missed.some((x) => x.n >= 2) ? missed.filter((x) => x.n >= 2) : missed;
-    const weakest = worstPool.slice().sort((a, b) => a.acc - b.acc || b.avg - a.avg).slice(0, 3).map(fmt);
-    return { title, score: sc ? sc.score : null, grade, rows, strongest, weakest, mode: r.mode };
-  }
-
-  function cardText(c) {
-    return 'MEH · ' + c.title + '\n' +
-      (c.grade ? 'Grade: ' + c.grade + '\n' : 'Sonuscore: ' + (c.score == null ? 'not ranked' : c.score.toFixed(1) + ' / 1000') + '\n') +
-      c.rows.map(([k, v]) => k + ': ' + v).join('\n') + '\n' +
-      'Strongest: ' + (c.strongest.join('; ') || '—') + '\n' +
-      'Work on: ' + (c.weakest.join('; ') || 'no misses') + '\n' +
-      SCORING;
-  }
-
-  // Ends the session. A card appears only when there was at least one answer.
+  // Ends the run. Stopping a speedrun before its time is up is not ranked.
   function endSession(show) {
-    const r = E.run;
-    E.card = r && show && r.total > 0 ? buildCard(r) : null;
-    if (E.card && E.card.score != null && AT.addRun) { const got = AT.addRun(E.card.score); E.card.brots = got.brots; E.card.xp = got.xp; }
-    if (E.card && AT.recordRun) {
-      const okTimes = r.answers.filter((a) => a.ok).map((a) => a.secs);
+    const R = E.run;
+    if (!R) return;
+    clearTimeout(R.timer);
+    if (R.budget != null && R.spent < R.budget - 1) R.stopped = true;
+    const card = show && R.total > 0 ? buildCard(R) : null;
+    E.card = card;
+    if (card && card.score != null && AT.addRun) { const got = AT.addRun(card.score); card.brots = got.brots; card.xp = got.xp; }
+    const okTimes = R.log.filter((e) => e.o === 'ok').map((e) => e.ms / 1000);
+    // Bot check: 10 or more correct answers that all land within 0.05 s of each other.
+    const flagged = okTimes.length >= 10 && Math.max(...okTimes) - Math.min(...okTimes) <= 0.05;
+    if (R.total > 0 && AT.recordRun) {
       const avgCorrect = okTimes.length ? okTimes.reduce((x, y) => x + y, 0) / okTimes.length : null;
-      // Bot check: 10 or more correct answers that all land within 0.05 s of each other.
-      const flagged = okTimes.length >= 10 && Math.max(...okTimes) - Math.min(...okTimes) <= 0.05;
       AT.recordRun({
-        answers: r.total, correct: r.correct, score: E.card.score, avgCorrect, easy: E.card.ceiling <= 400, flagged,
-        jumps: r.jumps || 0, zeroQuiz: r.mode === 'quiz' && r.total > 0 && r.correct === 0, brots: E.card.brots || 0, best: r.best,
-        maxed: r.mode === 'quiz' && r.target >= 100 && r.total > 0 && r.correct === r.total,
-        perfect: r.mode === 'quiz' && r.total > 0 && r.correct === r.total, quiz: r.mode === 'quiz'
+        answers: R.total, correct: R.correct, score: card ? card.score : null, avgCorrect, easy: !!card && card.difficulty != null && card.difficulty <= 1, flagged,
+        jumps: R.jumps, zeroQuiz: R.mode === 'quiz' && R.correct === 0, brots: (card && card.brots) || 0, best: R.best,
+        maxed: R.mode === 'quiz' && R.target >= 100 && R.correct === R.total, perfect: R.mode === 'quiz' && R.correct === R.total, quiz: R.mode === 'quiz'
       });
-      // Shown after AT.halt below, so it is not cancelled with the run.
       // Anonymous run record for the statistics in the privacy policy. Skipped if the player opted out.
-      if (AT.trackEvent) AT.trackEvent('run', { mode: r.mode, cat: E.cat, len: r.len, count: r.target, score: E.card.score, correct: r.correct, total: r.total,
-        hard: r.hard, ceiling: E.card.ceiling, accuracy: r.total ? r.correct / r.total : 0, avgSecs: avgCorrect, jumps: r.jumps || 0, flagged });
-      if (flagged) setTimeout(showBotCheck, 700);
+      if (AT.trackEvent) AT.trackEvent('run', {
+        mode: R.mode, cat: R.cfg.cat, len: R.cfg.len, count: R.target, score: card ? card.score : null, correct: R.correct, total: R.total,
+        accuracy: R.total ? R.correct / R.total : 0, avgSecs: avgCorrect, jumps: R.jumps, flagged, skips: R.skips, timeouts: R.timeouts,
+        ranked: !!card && card.score != null, difficulty: card ? card.difficulty : undefined, bitsMin: card ? card.bitsPerMin : undefined
+      });
     }
+    const match = R.match;
     AT.halt(GROUP);
+    if (match && match.done) {
+      const result = { cfg: R.cfg, seed: R.seed, log: R.log, card, ranked: !!card && card.score != null, flagged };
+      if (flagged) setTimeout(() => showBotCheck(() => match.done(result)), 700);
+      else match.done(result);
+    } else if (flagged) {
+      setTimeout(() => showBotCheck(null), 700);
+    }
     AT.refresh();
   }
 
   function tick() {
-    const r = E.run;
-    if (!r) return;
-    if (r.mode === 'speed' && performance.now() >= r.deadline) { endSession(true); return; }
+    if (!E.run) return;
     const el = root && root.querySelector('[data-role="timer"]');
     if (el) el.textContent = timerText();
   }
 
   function timerText() {
-    const r = E.run;
-    if (!r) return '';
-    if (r.mode === 'speed') return Math.max(0, Math.ceil((r.deadline - performance.now()) / 1000)) + ' s left';
-    if (r.mode === 'streak') return 'Streak ' + r.streak;
-    if (r.mode === 'quiz') return r.total + ' / ' + r.target;
-    return r.total + ' answered';
+    const R = E.run;
+    if (!R) return '';
+    if (R.budget != null) {
+      const open = E.q && !E.q.answered && performance.now() > E.q.start ? performance.now() - E.q.start : 0;
+      return Math.max(0, Math.ceil((R.budget - R.spent - open) / 1000)) + ' s left';
+    }
+    if (R.mode === 'streak') return 'Streak ' + R.streak;
+    if (R.mode === 'quiz') return R.total + ' / ' + R.target;
+    return R.total + ' answered';
   }
 
   /* ---------- rendering ---------- */
@@ -449,19 +433,8 @@
       <div class="stat"><b>${s.fastAvg == null ? '—' : s.fastAvg.toFixed(2) + ' s'}</b><span>Fastest average</span></div>`;
   }
 
-  const SCORING = 'Score = ceiling × accuracy × speed. Interval ceilings rise by 100 for each of six harder settings, so only all six reach 1000.';
-  // The six harder interval settings. Each one adds 100 to the ceiling, so 1000 needs all six, and no single setting dominates.
-  const HARD_SETTINGS = [
-    ['Any ninth or above in the pool', () => [...E.pools.intervals].some((x) => x > 12)],
-    ['Simultaneous notes', () => !E.melodic],
-    ['Just tuning', () => E.just],
-    ['Instant next question', () => E.next === 0],
-    ['120 second run', () => E.len === 120],
-    ['Every interval in the pool', () => Object.keys(INT_BY).every((k) => E.pools.intervals.has(+k))]
-  ];
-  function hardSettingsOn() { return HARD_SETTINGS.filter(([, on]) => on()).length; }
-  // Quick check popup for runs whose answers were all almost exactly the same speed.
-  function showBotCheck() {
+  // Quick check popup for runs whose answers were all almost exactly the same speed. onPass runs after the check is confirmed.
+  function showBotCheck(onPass) {
     const wrap = document.createElement('div');
     wrap.className = 'bot-check';
     wrap.innerHTML = '<div class="bot-box" role="dialog" aria-modal="true" aria-label="Quick check">' +
@@ -469,21 +442,99 @@
       '<p>Every correct answer in that run landed at almost exactly the same speed. Confirm you are a real person to keep the score and earn the Verified Human badge.</p>' +
       '<button class="btn go" type="button" data-role="human">I am a real person</button></div>';
     document.body.appendChild(wrap);
-    wrap.querySelector('[data-role="human"]').addEventListener('click', () => { wrap.remove(); if (AT.passBotCheck) AT.passBotCheck(); });
+    wrap.querySelector('[data-role="human"]').addEventListener('click', () => {
+      wrap.remove();
+      if (AT.passBotCheck) AT.passBotCheck();
+      if (onPass) onPass();
+    });
   }
 
   const listHTML = (xs, empty = 'Not enough answers yet') => (xs.length
     ? '<ul>' + xs.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>'
     : `<p class="muted">${empty}</p>`);
 
+  // Builds the card from a finished run.
+  function buildCard(R) {
+    const cfg = R.cfg;
+    const sc = R.mode === 'speed' ? (R.stopped ? null : AT.sonu.scoreSpeed(cfg, R.log))
+      : R.mode === 'quiz' || R.mode === 'streak' ? AT.sonu.scoreTimed(cfg, R.log) : null;
+    const scored = !!sc && sc.ok;
+    const avg = avgTime(R);
+    const fastest = R.times.length ? Math.min(...R.times) : null;
+    const pct = R.total ? Math.round((R.correct / R.total) * 100) : 0;
+    const grade = R.mode === 'quiz' ? gradeOf(pct) : null;
+    const title = R.mode === 'speed' ? cfg.len + ' second ' + catSing(cfg.cat) + ' speedrun'
+      : R.mode === 'streak' ? cap(catSing(cfg.cat)) + ' streak'
+      : R.mode === 'quiz' ? R.target + ' ' + catSing(cfg.cat) + ' quiz'
+      : 'Endless ' + catSing(cfg.cat) + ' training';
+    let note = '';
+    if (scored && sc.stoppedStreak) note = 'Stopped before a miss, so the stop counts as one miss at your average answer time.';
+    if (scored && sc.spentMs != null && sc.spentMs < AT.sonu.limits.MIN_TIMED_MS) note = (note ? note + ' ' : '') + 'Under 30 s of answering, so it is timed as 30 s.';
+    if (!scored) {
+      if (R.mode === 'endless') note = 'Endless training has no Sonuscore. Speedruns, quizzes and streaks do.';
+      else if (R.mode === 'speed' && R.stopped) note = 'Stopped before the time ran out, so not ranked.';
+      else if (R.mode === 'quiz' && R.total < R.target) note = 'Stopped before the last question, so not ranked.';
+      else note = 'Not ranked: ' + (sc ? sc.error : 'no answers') + '.';
+    }
+    const rows = [
+      ['Answers', R.total + ' (' + R.correct + ' correct, ' + pct + '%)'],
+      ['Time answering', sc && sc.ok && sc.spentMs != null ? (sc.spentMs / 1000).toFixed(1) + ' s' : '—'],
+      ['Answers per minute', scored ? sc.answersPerMin.toFixed(1) : '—'],
+      ['Bits per answer', scored ? sc.bitsPerAnswer.toFixed(2) : '—'],
+      ['Bits per minute', scored ? sc.bitsPerMin.toFixed(1) : '—'],
+      ['Difficulty', scored ? sc.difficulty.toFixed(2) + '×' : '—'],
+      ['Average answer', avg == null ? '—' : avg.toFixed(2) + ' s'],
+      ['Median answer', median(R.times) == null ? '—' : median(R.times).toFixed(2) + ' s'],
+      ['Fastest answer', fastest == null ? '—' : fastest.toFixed(2) + ' s'],
+      ['Skipped or timed out', String(R.skips + R.timeouts)],
+      ['Too early', String(R.jumps)],
+      ['Best streak', String(R.best)],
+      ['Setup', setupLine(cfg)]
+    ];
+    const items = Object.values(R.items).map((x) => ({ label: x.label, n: x.n, ok: x.ok, acc: x.ok / x.n, avg: x.t / x.n }));
+    const fmt = (x) => `${x.label} · ${x.ok}/${x.n} · ${x.avg.toFixed(2)} s avg`;
+    const strongest = items.slice().sort((a, b) => b.acc - a.acc || a.avg - b.avg).slice(0, 3).map(fmt);
+    const missed = items.filter((x) => x.ok < x.n);
+    const worstPool = missed.some((x) => x.n >= 2) ? missed.filter((x) => x.n >= 2) : missed;
+    const weakest = worstPool.slice().sort((a, b) => a.acc - b.acc || b.avg - a.avg).slice(0, 3).map(fmt);
+    return {
+      title, score: scored ? sc.score : null, grade, rows, strongest, weakest, mode: R.mode, note,
+      difficulty: scored ? sc.difficulty : null, bitsPerMin: scored ? sc.bitsPerMin : null, hardOn: scored ? sc.hardOn : null, hardOf: scored ? sc.hardOf : null
+    };
+  }
+
+  // Letter grade from accuracy for a fixed-length quiz.
+  const GRADES = [[97, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [60, 'D'], [0, 'F']];
+  const gradeOf = (pct) => GRADES.find(([min]) => pct >= min)[1];
+
+  const median = (xs) => {
+    if (!xs.length) return null;
+    const s = xs.slice().sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+
+  function cardText(c) {
+    return 'MEH · ' + c.title + '\n' +
+      (c.score != null ? 'Sonuscore: ' + c.score.toFixed(1) + ' / 1000' : c.grade ? 'Grade: ' + c.grade : 'Not ranked') + '\n' +
+      c.rows.map(([k, v]) => k + ': ' + v).join('\n') + '\n' +
+      'Strongest: ' + (c.strongest.join('; ') || '—') + '\n' +
+      'Work on: ' + (c.weakest.join('; ') || 'no misses') + '\n' +
+      (c.note ? c.note + '\n' : '') +
+      SCORING;
+  }
+
   function cardHTML() {
     const c = E.card;
     if (!c) return '';
+    const label = c.score != null ? 'Sonuscore' : c.grade ? 'Grade' : 'Not ranked';
+    const big = c.score != null ? c.score.toFixed(1) : (c.grade || '—');
     return `<div class="aero-card" data-role="card">
       <div class="aero-title">MEH · ear training</div>
       <h3>${esc(c.title)}</h3>
-      <div class="aero-score"><span>${c.score == null ? (c.grade ? 'Grade' : 'Not ranked') : 'Sonuscore'}</span><b>${c.score == null ? (c.grade || '—') : c.score.toFixed(1)}</b>${c.grade && c.score != null ? `<small>Grade ${c.grade}</small>` : ''}</div>
+      <div class="aero-score"><span>${label}</span><b>${big}</b>${c.grade && c.score != null ? `<small>Grade ${c.grade}</small>` : ''}</div>
       ${c.score != null ? `<div class="gain-bar"><span class="gain-n"><b>+${c.brots || 0}</b><span class="sym-ico ico ico-brots" role="img" aria-label="Brots"></span></span><span class="gain-n"><b>+${c.xp || 0}</b><span class="sym-ico ico ico-xp" role="img" aria-label="XP"></span></span></div>` : ''}
+      ${c.note ? `<p class="muted">${esc(c.note)}</p>` : ''}
       <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
       <p class="aero-foot">${esc(SCORING)}</p>
@@ -492,6 +543,26 @@
         <button class="btn sm" data-act="dismiss">Dismiss</button>
       </div>
     </div>`;
+  }
+
+  // Keyboard mode: one chip per item in the category, showing its key. Click one, then press a key.
+  function keymapHTML() {
+    const items = universe(E.cat);
+    const waiting = E.listen && E.listen.cat === E.cat ? items.find((x) => x.id === E.listen.id) : null;
+    const hint = waiting
+      ? `<p class="muted">Press a key for <b>${esc(waiting.label)}</b>. Esc cancels.</p>`
+      : '<p class="muted">Click an answer, then press the key you want for it. Two answers can\'t share a key.</p>';
+    const chips = items.map((x) => {
+      const on = waiting && waiting.id === x.id;
+      return `<button class="chip${on ? ' on' : ''}" data-act="bind" data-id="${x.id}"><kbd>${keyLabel(keyFor(x.id))}</kbd> ${esc(x.label)}</button>`;
+    }).join('');
+    return `<div class="ear-keymap-head"><b>Keys</b></div>${hint}<div class="chips ear-keys">${chips}</div>`;
+  }
+
+  function promptText() {
+    const names = { intervals: 'Name the interval', chords: 'Name the chord', scales: 'Name the scale', pitch: 'Name the note' };
+    const how = E.cat === 'intervals' && E.melodic ? ' (played one after another)' : E.cat === 'intervals' ? ' (played together)' : '';
+    return names[E.cat] + how;
   }
 
   function poolHTML() {
@@ -554,7 +625,10 @@
     }
     const pool = q1('[data-role="pool"]'); if (pool) pool.innerHTML = poolHTML();
     const count = q1('[data-role="poolCount"]'); if (count) count.textContent = poolCount();
-    const start = q1('[data-role="startBtn"]'); if (start) start.textContent = E.run ? 'Stop' : 'Start';
+    const start = q1('[data-role="startBtn"]');
+    if (start) { start.textContent = E.run ? 'Stop' : 'Start'; start.disabled = !!(E.run && E.run.match); }
+    const banner = q1('[data-role="matchBanner"]');
+    if (banner) { banner.style.display = E.run && E.run.match ? '' : 'none'; banner.textContent = E.run && E.run.match ? E.run.match.label : ''; }
     const stats = q1('[data-role="stats"]'); if (stats) stats.innerHTML = statsHTML();
     const timer = q1('[data-role="timer"]'); if (timer) timer.textContent = timerText();
     const card = q1('[data-role="result"]'); if (card) card.innerHTML = cardHTML();
@@ -563,7 +637,7 @@
     const options = q1('[data-role="options"]');
     const feedback = q1('[data-role="feedback"]');
     if (!E.run || !E.q) {
-      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Your Sonuscore is below.' : 'Pick a category and press <b>Start</b>.';
+      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Your card is below.' : 'Pick a category and press <b>Start</b>.';
       if (options) options.innerHTML = '';
       if (feedback) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
       return;
@@ -598,48 +672,17 @@
     }
     if (feedback) {
       if (!q.answered) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
-      else if (q.jumped) { feedback.className = 'ear-feedback bad'; feedback.textContent = 'Too early. Wait for the second note.'; }
+      else if (q.jumped) { feedback.className = 'ear-feedback bad'; feedback.textContent = 'Too early. Wait until the question has finished.'; }
       else if (q.ok) { feedback.className = 'ear-feedback good'; feedback.textContent = 'Correct · ' + q.secs.toFixed(2) + ' s'; }
       else {
         const right = q.options.find((o) => o.id === q.answer);
         feedback.className = 'ear-feedback bad';
-        feedback.textContent = 'Not quite. It was ' + (right ? right.label : '') + '.';
+        feedback.textContent = (q.picked == null ? 'Skipped. ' : 'Not quite. ') + 'It was ' + (right ? right.label : '') + '.';
       }
     }
   }
 
-  // Keyboard mode: one chip per item in the category, showing its key. Click one, then press a key.
-  function keymapHTML() {
-    const items = universe(E.cat);
-    const waiting = E.listen && E.listen.cat === E.cat ? items.find((x) => x.id === E.listen.id) : null;
-    const hint = waiting
-      ? `<p class="muted">Press a key for <b>${esc(waiting.label)}</b>. Esc cancels.</p>`
-      : '<p class="muted">Click an answer, then press the key you want for it. Two answers can\'t share a key.</p>';
-    const chips = items.map((x) => {
-      const on = waiting && waiting.id === x.id;
-      return `<button class="chip${on ? ' on' : ''}" data-act="bind" data-id="${x.id}"><kbd>${keyLabel(keyFor(x.id))}</kbd> ${esc(x.label)}</button>`;
-    }).join('');
-    return `<div class="ear-keymap-head"><b>Keys</b></div>${hint}<div class="chips ear-keys">${chips}</div>`;
-  }
-
-  function promptText() {
-    const names = { intervals: 'Name the interval', chords: 'Name the chord', scales: 'Name the scale', pitch: 'Name the note' };
-    const how = E.cat === 'intervals' && E.melodic ? ' (played one after another)' : E.cat === 'intervals' ? ' (played together)' : '';
-    return names[E.cat] + how;
-  }
-
-  function copyResult() {
-    if (!E.card) return;
-    const text = cardText(E.card);
-    const done = () => AT.toast('Copied');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, () => AT.toast('Select the card and copy it'));
-    } else {
-      AT.toast('Select the card and copy it');
-    }
-  }
-
-  // Changing the category or mode ends the run like Start does, so its answers still count.
+  // Changing the category or mode ends the run like Stop does. A speedrun stopped early is not ranked.
   function changeCat(id) {
     if (E.run) endSession(true);
     E.cat = id; E.queued = null; E.card = null;
@@ -650,6 +693,8 @@
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
+      // A challenge run is locked: only answering, replaying, skipping and copying work until it ends.
+      if (E.run && E.run.match && !['answer', 'replay', 'skip', 'copy', 'dismiss'].includes(act)) return;
       if (act === 'cat') changeCat(b.dataset.id);
       else if (act === 'mode') { if (E.run) endSession(true); E.mode = b.dataset.id; E.card = null; }
       else if (act === 'len') E.len = +b.dataset.v;
@@ -678,7 +723,7 @@
       } else if (act === 'replay') {
         if (E.q) E.q.play();
       } else if (act === 'skip') {
-        if (E.run && E.q && !E.q.answered) nextQuestion();
+        skip();
       } else if (act === 'copy') copyResult();
       else if (act === 'dismiss') E.card = null;
       else if (act === 'bind') {
@@ -686,15 +731,28 @@
         const raw = b.dataset.id;
         E.listen = { cat: E.cat, id: E.cat === 'intervals' || E.cat === 'pitch' ? +raw : raw };
       }
-      AT.refresh();
+      // An answer or a skip redraws and flashes the buttons itself. A redraw here would wipe the flash, so it is skipped.
+      if (act !== 'answer' && act !== 'skip') AT.refresh();
     });
     el.addEventListener('change', (e) => {
+      if (E.run && E.run.match) return;
       if (e.target.dataset.role === 'melodic') E.melodic = e.target.checked;
       if (e.target.dataset.role === 'arp') E.arp = e.target.checked;
       if (e.target.dataset.role === 'keymode') { E.keymode = e.target.checked; E.listen = null; }
       E.queued = null;
       AT.refresh();
     });
+  }
+
+  function copyResult() {
+    if (!E.card) return;
+    const text = cardText(E.card);
+    const done = () => AT.toast('Copied');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => AT.toast('Select the card and copy it'));
+    } else {
+      AT.toast('Select the card and copy it');
+    }
   }
 
   // Keys, while the ear room is on screen and no text field has focus.
@@ -723,6 +781,73 @@
     const n = parseInt(e.key, 10);
     if (n >= 1 && n <= Math.min(9, E.q.options.length)) answer(n - 1);
   }
+
+  /* ---------- settings in and out (saved with the account, and used by challenges) ---------- */
+  function applyState(o) {
+    E.cat = CATS.some((c) => c[0] === o.cat) ? o.cat : 'intervals';
+    E.mode = MODES.some((m) => m[0] === o.mode) ? o.mode : 'quiz';
+    E.len = LENGTHS.includes(+o.len) ? +o.len : 60;
+    E.count = COUNTS.includes(+o.count) ? +o.count : 25;
+    E.just = o.just === true;
+    E.melodic = o.melodic !== false;
+    E.arp = !!o.arp;
+    E.gap = GAPS.some((g) => g[0] === +o.gap) ? +o.gap : 0.4;
+    E.next = NEXTS.some((g) => g[0] === +o.next) ? +o.next : 0;
+    AT.instr[GROUP] = o.instr === 'piano' || (o.instr === 'meow' && AT.soundUnlocked('meow')) ? o.instr : 'wave';
+    const octs = (o.octaves || []).map(Number).filter((n) => n >= 2 && n <= 6);
+    if (octs.length) E.octaves = new Set(octs);
+    const ints = (o.intervals || []).map(Number).filter((n) => INT_BY[n]);
+    if (ints.length) E.pools.intervals = new Set(ints);
+    const chords = (o.chords || []).filter((id) => T.CHORDS.some((c) => c.id === id));
+    if (chords.length) E.pools.chords = new Set(chords);
+    const scales = (o.scales || []).filter((id) => T.SCALES.some((s) => s.id === id));
+    if (scales.length) E.pools.scales = new Set(scales);
+  }
+
+  function currentState() {
+    return {
+      cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
+      instr: AT.instrOf(GROUP), keymode: E.keymode, binds: E.binds, octaves: Array.from(E.octaves),
+      intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
+    };
+  }
+
+  // Challenge runs. The server sends the settings and the seed. The player's own settings are put back when the run ends.
+  AT.earMatch = {
+    // match: { cfg, seed, label, done(result) }. Called only when no run is on.
+    start(match) {
+      if (E.run) return false;
+      E.matchSaved = currentState();
+      applyState(Object.assign({}, E.matchSaved, {
+        cat: match.cfg.cat, mode: 'speed', len: match.cfg.len, just: match.cfg.just, melodic: match.cfg.melodic, arp: match.cfg.arp,
+        gap: match.cfg.gap, next: match.cfg.next, instr: match.cfg.instr,
+        octaves: match.cfg.octaves || Array.from(E.octaves),
+        intervals: match.cfg.cat === 'intervals' ? match.cfg.pool : Array.from(E.pools.intervals),
+        chords: match.cfg.cat === 'chords' ? match.cfg.pool : Array.from(E.pools.chords),
+        scales: match.cfg.cat === 'scales' ? match.cfg.pool : Array.from(E.pools.scales)
+      }));
+      const saved = E.matchSaved;
+      const done = match.done;
+      startSession(Object.assign({}, match, {
+        cfg: Object.assign({}, match.cfg, { mode: 'speed' }),   // a challenge is always a speedrun, so its time budget is armed
+        done: (res) => { E.matchSaved = null; applyState(saved); AT.refresh(); done(res); }
+      }));
+      if (!E.run) { E.matchSaved = null; applyState(saved); return false; }
+      AT.refresh();
+      return true;
+    },
+    busy() { return !!(E.run && E.run.match); },
+    // The settings a challenge uses for one kind, taken from the player's own ear settings. The server checks them.
+    setup(cat) {
+      return {
+        cat, just: cat === 'pitch' ? false : E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
+        pool: cat === 'pitch' ? undefined : AT.sonu.canonPool(cat, Array.from(E.pools[cat])),
+        octaves: cat === 'pitch' ? AT.sonu.canonPool('pitch', Array.from(E.octaves)) : undefined
+      };
+    },
+    // True while a practice run is on (a challenge can't start over it).
+    practising() { return !!E.run && !E.run.match; }
+  };
 
   AT.define({
     id: 'ear',
@@ -755,6 +880,7 @@
           <div class="chips ear-pool" data-role="pool"></div>
         </details>
         <div class="ear-keymap" data-role="keymap" style="display:none"></div>
+        <div class="ear-match" data-role="matchBanner" style="display:none"></div>
         <div class="ear-body">
           <div class="ear-stage">
             <div class="ear-prompt" data-role="prompt"></div>
@@ -773,58 +899,40 @@
         </div>
         <details class="ear-box aero-explain"><summary>How the Sonuscore works</summary>
           <div class="aero-steps">
-            <div class="aero-step"><b>Ceiling</b><span>Harder setups can reach 1000. Easy ones top out at 400.</span></div>
-            <div class="aero-step"><b>Accuracy</b><span>The share you got right.</span></div>
-            <div class="aero-step"><b>Speed</b><span>Quick correct answers count fully. Slow ones count for less.</span></div>
+            <div class="aero-step"><b>Bits per answer</b><span>How much one correct answer tells you. More options is worth more. A guess is worth nothing.</span></div>
+            <div class="aero-step"><b>Answers per minute</b><span>Only the time you spend answering counts. Playback and the gap between questions do not.</span></div>
+            <div class="aero-step"><b>Difficulty</b><span>Harder settings raise it, from 1 up to 2.5 times.</span></div>
           </div>
-          <p class="formula">score = ceiling × accuracy × speed</p>
-          <p class="muted">Interval ceiling is 400, plus 100 for each of six harder settings: any ninth or above, simultaneous notes, just tuning, instant next question, a 120 second run, and every interval in the pool. All six reach 1000. Chord and scale ceilings rise with their own harder setups. Quiz runs have no clock, so they show stats and no score.</p>
+          <p class="formula">Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</p>
+          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question.</p>
         </details>`;
       bind(el);
       render(el);
     },
     update(el) { render(el); },
     serialize() {
-      return {
-        cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
-        instr: AT.instrOf(GROUP), keymode: E.keymode, binds: E.binds,
-        intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
-      };
+      return E.matchSaved || currentState();
     },
     restore(o) {
       if (!o) return;
       AT.halt(GROUP);
-      E.cat = CATS.some((c) => c[0] === o.cat) ? o.cat : 'intervals';
-      E.mode = MODES.some((m) => m[0] === o.mode) ? o.mode : 'quiz';
-      E.len = LENGTHS.includes(+o.len) ? +o.len : 60;
-      E.count = COUNTS.includes(+o.count) ? +o.count : 25;
-      E.just = o.just === true;
-      E.melodic = o.melodic !== false;
-      E.arp = !!o.arp;
-      E.gap = GAPS.some((g) => g[0] === +o.gap) ? +o.gap : 0.4;
-      E.next = NEXTS.some((g) => g[0] === +o.next) ? +o.next : 0;
-      AT.instr[GROUP] = o.instr === 'piano' || (o.instr === 'meow' && AT.soundUnlocked('meow')) ? o.instr : 'wave';
+      applyState(o);
       E.keymode = o.keymode === true;
       E.binds = {};
       if (o.binds && typeof o.binds === 'object') {
         Object.keys(o.binds).forEach((k) => { if (typeof o.binds[k] === 'string' && o.binds[k].length <= 1) E.binds[k] = o.binds[k]; });
       }
-      const ints = (o.intervals || []).map(Number).filter((n) => INT_BY[n]);
-      if (ints.length) E.pools.intervals = new Set(ints);
-      const chords = (o.chords || []).filter((id) => T.CHORDS.some((c) => c.id === id));
-      if (chords.length) E.pools.chords = new Set(chords);
-      const scales = (o.scales || []).filter((id) => T.SCALES.some((s) => s.id === id));
-      if (scales.length) E.pools.scales = new Set(scales);
     },
     reset() {
       AT.halt(GROUP);
       E.cat = 'intervals'; E.mode = 'quiz'; E.len = 60; E.count = 25; E.just = false; E.melodic = true; E.arp = false; E.gap = 0.4; E.next = 0;
+      E.octaves = new Set([3, 4, 5]);
       E.pools.intervals = new Set(BASE_SEMIS);
       E.pools.chords = new Set(T.CHORDS.map((c) => c.id));
       E.pools.scales = new Set(DEFAULT_SCALES);
       E.card = null;
       AT.instr[GROUP] = 'wave';
-      E.keymode = false; E.binds = {}; E.listen = null;
+      E.keymode = false; E.binds = {}; E.listen = null; E.matchSaved = null;
     }
   });
 })();

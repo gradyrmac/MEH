@@ -1,4 +1,4 @@
-import { json, readJson, currentUser } from './_lib.js';
+import { json, readJson, currentUser, notify } from './_lib.js';
 
 // Friendships are stored once per pair, with the smaller user id in user_lo.
 // status is 'pending' until the other person accepts, then 'accepted'. requested_by says who asked.
@@ -7,16 +7,18 @@ export async function onRequestGet({ request, env }) {
   const me = await currentUser(request, env);
   if (!me) return json({ error: 'Sign in first.' }, 401);
   const rows = await env.DB.prepare(
-    `SELECT u.username, u.display, u.last_seen, u.public_json, f.status, f.requested_by
+    `SELECT u.id AS uid, u.username, u.display, u.last_seen, u.public_json, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
       WHERE ? IN (f.user_lo, f.user_hi)
       ORDER BY u.username`
   ).bind(me.id, me.id).all();
+  const records = await recordsWith(env, me.id);
   const friends = (rows.results || []).map((r) => {
     const accepted = r.status === 'accepted';
     // The picture, level and card are only shared once the friendship is accepted.
     const pub = accepted ? publicOf(r.public_json) : {};
+    const rec = records.get(r.uid) || { wins: 0, losses: 0 };
     return {
       username: r.username,
       display: r.display,
@@ -27,7 +29,10 @@ export async function onRequestGet({ request, env }) {
       card: pub.card || null,
       values: pub.values || {},
       joined: pub.joined || '',
-      theme: pub.theme || ''
+      theme: pub.theme || '',
+      // 1v1 record against this friend, from finished challenges. Draws and void matches count for neither.
+      wins: accepted ? rec.wins : 0,
+      losses: accepted ? rec.losses : 0
     };
   });
   return json({ friends });
@@ -37,9 +42,20 @@ function publicOf(text) {
   try { return JSON.parse(text) || {}; } catch (e) { return {}; }
 }
 
-async function notify(env, userId, kind, fromId) {
-  await env.DB.prepare('INSERT INTO notifications (user_id, kind, from_id, created, read) VALUES (?, ?, ?, ?, 0)')
-    .bind(userId, kind, fromId, Date.now()).run();
+// Wins and losses against each opponent, keyed by user id.
+async function recordsWith(env, meId) {
+  const rows = await env.DB.prepare(
+    `SELECT challenger_id, challenged_id, winner_id FROM challenges
+      WHERE status = 'finished' AND winner_id IS NOT NULL AND ? IN (challenger_id, challenged_id)`
+  ).bind(meId).all();
+  const out = new Map();
+  for (const c of rows.results || []) {
+    const other = c.challenger_id === meId ? c.challenged_id : c.challenger_id;
+    const rec = out.get(other) || { wins: 0, losses: 0 };
+    if (c.winner_id === meId) rec.wins += 1; else rec.losses += 1;
+    out.set(other, rec);
+  }
+  return out;
 }
 
 // Once a request is answered, its note is marked read so the badge goes down.

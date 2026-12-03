@@ -54,8 +54,42 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_kind ON events(kind, created);
 
+-- Round seventeen (run once in D1): 1v1 challenges between friends. Safe to run again. See functions/api/challenge.js.
+-- A challenge is pending for a minute, then active until both runs are in (or a run is forfeited), then finished or void.
+CREATE TABLE IF NOT EXISTS challenges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  challenger_id INTEGER NOT NULL REFERENCES users(id),
+  challenged_id INTEGER NOT NULL REFERENCES users(id),
+  game TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  config TEXT NOT NULL,
+  seed INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  responded INTEGER,
+  start_at INTEGER,
+  turn_user INTEGER,
+  turn_expires INTEGER,
+  c_started INTEGER,
+  c_score REAL,
+  c_stats TEXT,
+  c_log TEXT,
+  d_started INTEGER,
+  d_score REAL,
+  d_stats TEXT,
+  d_log TEXT,
+  forfeit TEXT,
+  winner_id INTEGER,
+  finished INTEGER,
+  CHECK (challenger_id <> challenged_id)
+);
+CREATE INDEX IF NOT EXISTS challenges_challenger ON challenges (challenger_id, status);
+CREATE INDEX IF NOT EXISTS challenges_challenged ON challenges (challenged_id, status);
+CREATE INDEX IF NOT EXISTS challenges_winner ON challenges (status, winner_id);
+
 -- Handy questions for the data (paste into the D1 console or ask Claude):
 -- Top referrers: SELECT r.username, COUNT(*) AS referred FROM users u JOIN users r ON r.id = u.referred_by GROUP BY r.id ORDER BY referred DESC LIMIT 20;
 -- Where visitors come from: SELECT src, COUNT(*) AS visits FROM events WHERE kind = 'visit' GROUP BY src ORDER BY visits DESC;
--- Scores by setting: SELECT json_extract(data, '$.hard') AS hard_settings, COUNT(*) AS runs, ROUND(AVG(json_extract(data, '$.score')), 1) AS avg_score FROM events WHERE kind = 'run' GROUP BY hard_settings;
+-- Ranked scores by difficulty: SELECT ROUND(json_extract(data, '$.difficulty'), 2) AS difficulty, COUNT(*) AS runs, ROUND(AVG(json_extract(data, '$.score')), 1) AS avg_score FROM events WHERE kind = 'run' AND json_extract(data, '$.ranked') = 1 GROUP BY difficulty;
 -- Jumped and flagged runs: SELECT COUNT(*) FILTER (WHERE json_extract(data, '$.jumps') > 0) AS jumped, COUNT(*) FILTER (WHERE json_extract(data, '$.flagged') = 1) AS flagged FROM events WHERE kind = 'run';

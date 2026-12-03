@@ -307,7 +307,17 @@
       ? d.requests.map((r) => `<div class="inbox-row"><span><b>${esc(r.display)}</b><small>@${esc(r.username)} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
       : '<p class="muted">No friend requests waiting.</p>';
     const notes = d.notes.filter((n) => n.kind !== 'friend_request');
-    const text = (n) => (n.kind === 'friend_accepted' ? `@${esc(n.from)} accepted your friend request.` : 'New message.');
+    const text = (n) => {
+      const who = '@' + esc(n.from || 'someone');
+      if (n.kind === 'friend_accepted') return `${who} accepted your friend request.`;
+      if (n.kind === 'challenge') return `${who} challenged you to a 1v1.`;
+      if (n.kind === 'challenge_accepted') return `${who} accepted your 1v1 challenge.`;
+      if (n.kind === 'challenge_declined') return `${who} declined your 1v1 challenge.`;
+      if (n.kind === 'challenge_expired') return `Your 1v1 challenge to ${who} ran out of time, which counts as a decline.`;
+      if (n.kind === 'challenge_turn') return `It is your turn in a 1v1 against ${who}.`;
+      if (n.kind === 'challenge_result') return `Your 1v1 with ${who} is over. The result is in Social.`;
+      return 'New message.';
+    };
     const noteList = notes.length
       ? notes.map((n) => `<div class="inbox-note${n.read ? '' : ' new'}">${text(n)} <small>${new Date(n.created).toLocaleDateString()}</small></div>`).join('')
       : '<p class="muted">Nothing else yet. Challenges and messages will show up here.</p>';

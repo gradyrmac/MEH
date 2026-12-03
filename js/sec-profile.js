@@ -449,11 +449,17 @@
     const today = new Date(); today.setHours(0, 0, 0, 0);
     return Math.max(0, Math.round((today - start) / DAY));
   };
+  // Your 1v1 record from the server (finished matches against other players only). A dash when signed out or before the first look.
+  function wlText() {
+    const st = AT.challenge && AT.challenge.state ? AT.challenge.state() : null;
+    const rec = st && st.record;
+    return rec ? `${rec.wins} / ${rec.losses}` : '—';
+  }
   function statsList() {
     const s = realStats();
     return {
       days: daysSinceJoined(),
-      wl: '—',                // W / L counts only 1v1 matches against other players. Those results are not recorded yet.
+      wl: wlText(),           // W / L from the server's record (see sec-match.js and functions/api/challenge.js).
       best: s.bestScore ? s.bestScore.toFixed(1) : '—',
       speed: s.runs,
       fastest: s.fastAvg == null ? '—' : s.fastAvg.toFixed(2) + ' s',
@@ -747,7 +753,8 @@
     { id: 'aud', name: 'Auditation', just: false }
   ];
   const LENGTHS = [['30', '30 seconds'], ['60', '60 seconds'], ['120', '2 minutes']];
-  const soundOptions = () => [['piano', 'Piano'], ['wave', 'Wave']].concat(AT.soundUnlocked('meow') ? [['meow', 'Meow']] : []);
+  // Meow is not offered in challenges (the server plays Wave for it), so only Piano and Wave are listed.
+  const soundOptions = () => [['piano', 'Piano'], ['wave', 'Wave']];
 
   function startDraft() { draft = pub(); }
   const placedAt = (kind, id) => draft[kind].indexOf(id);
@@ -1010,9 +1017,14 @@
         <div class="fr-actions">${accept}${removeBtn}</div>
       </div></div>`;
     }
-    const challengeBtn = f.challenge
-      ? `<span class="fr-sent">Challenge sent</span>`
-      : `<button class="fr-ico fr-challenge" type="button" data-act="challenge" data-user="${u}" aria-label="Challenge ${nm}" title="Challenge ${nm}"><span class="ico ico-challenge" aria-hidden="true"></span></button>`;
+    // What a 1v1 with this friend is doing right now (from the server, see sec-match.js). Otherwise, the challenge button.
+    const st = AT.challengeFor ? AT.challengeFor(f.user) : null;
+    const challengeBtn = !st
+      ? `<button class="fr-ico fr-challenge" type="button" data-act="challenge" data-user="${u}" aria-label="Challenge ${nm}" title="Challenge ${nm}"><span class="ico ico-challenge" aria-hidden="true"></span></button>`
+      : st.kind === 'answer' ? `<button class="btn sm go" type="button" data-act="answerChallenge" data-id="${st.id}">Answer</button>`
+      : st.kind === 'play' ? `<button class="btn sm go" type="button" data-act="playChallenge" data-id="${st.id}">Play your turn</button>`
+      : st.kind === 'sent' ? `<span class="fr-sent">${esc(st.text)}</span><button class="btn sm" type="button" data-act="cancelChallenge" data-id="${st.id}">Cancel</button>`
+      : `<span class="fr-sent">${esc(st.text)}</span>`;
     const cardData = normalizePub(f.card || null);
     const theme = cardData.theme || f.theme || '';
     const card = cardHTML(Object.assign({}, cardData, { theme }), {
@@ -1020,8 +1032,8 @@
       values: f.values || {}, joined: f.joined || '', note: f.card ? '' : 'No published stats yet.',
       actions: challengeBtn + removeBtn,
     });
-    const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
-    return `<div class="pf-friend-wrap">${challenge}<div class="fr-card">${card}</div></div>`;
+    const record = `<p class="fr-sent">1v1 record: ${f.wins || 0} won, ${f.losses || 0} lost</p>`;
+    return `<div class="pf-friend-wrap">${record}<div class="fr-card">${card}</div></div>`;
   }
 
   function publicHTML() {
@@ -1044,7 +1056,7 @@
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: !!f.online,
-        pending: f.status !== 'accepted', incoming: f.status === 'incoming', challenge: null, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || ''
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', wins: f.wins || 0, losses: f.losses || 0, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || ''
       }));
       save();
       socUpdate();
@@ -1089,7 +1101,8 @@
     profileUpdate();
   }
 
-  // Challenge: a small form to pick the game, length, sound and just intonation. Sends a preview request.
+  // Challenge: pick the game, mode, length and sound. The settings come from your own Ear training or Auditation settings,
+  // and the server checks them (see functions/api/challenge.js). Your friend sees nothing until the match runs.
   function openChallenge(user) {
     const f = P.friends.find((x) => x.user === user);
     if (!f) return;
@@ -1098,10 +1111,15 @@
     back.innerHTML = `<form class="ch-box" role="dialog" aria-modal="true" aria-labelledby="chTitle">
       <h3 id="chTitle">Challenge ${esc(f.name)}</h3>
       <label class="field">Game<select class="sel" name="game">${GAMES.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
-      <label class="field">Length<select class="sel" name="len">${LENGTHS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="field" data-role="lenRow">Length<select class="sel" name="len">${LENGTHS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
       <label class="field">Sound<select class="sel" name="sound">${soundOptions().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <fieldset class="ch-mode"><legend>Mode</legend>
+        <label class="pf-check"><input type="radio" name="mode" value="live" checked> Live: you both start together after a 10-second countdown</label>
+        <label class="pf-check"><input type="radio" name="mode" value="turn"> Turn by turn: you go first, then they play. Each turn has 24 hours</label>
+      </fieldset>
       <label class="pf-check" data-role="justRow"><input type="checkbox" name="just"> Just intonation</label>
-      <p class="muted">This sends a request. Nothing is played until accounts are live.</p>
+      <p class="muted" data-role="setup"></p>
+      <p class="fr-sent" data-role="err" hidden></p>
       <div class="ch-btns"><button class="btn" type="button" data-ch="cancel">Cancel</button><button class="btn go" type="submit">Send challenge</button></div>
     </form>`;
     document.body.appendChild(back);
@@ -1109,31 +1127,55 @@
     const game = form.elements.game;
     const just = form.elements.just;
     const justRow = form.querySelector('[data-role="justRow"]');
-    const syncJust = () => {
+    const lenRow = form.querySelector('[data-role="lenRow"]');
+    const setupLine = form.querySelector('[data-role="setup"]');
+    const err = form.querySelector('[data-role="err"]');
+    const KIND = { interval: 'intervals', chord: 'chords', scale: 'scales', pitch: 'pitch' };
+    const syncGame = () => {
       const g = GAMES.find((x) => x.id === game.value);
-      just.disabled = !g || !g.just;
+      const aud = game.value === 'aud';
+      const cat = KIND[game.value];
+      just.disabled = aud || cat === 'pitch';
       justRow.classList.toggle('off', just.disabled);
-      if (just.disabled) just.checked = false;
+      // Just tuning starts as it is in your own Ear training settings, and can be changed here.
+      just.checked = !just.disabled && !!AT.earMatch.setup(cat).just;
+      lenRow.hidden = aud;
+      setupLine.textContent = aud
+        ? 'Auditation: 10 rounds, with the reference and countdown from your Auditation settings.'
+        : `${g.name.replace('Ear training: ', '')}: the pool and timing from your Ear training settings.`;
     };
-    game.addEventListener('change', syncJust);
-    syncJust();
+    game.addEventListener('change', syncGame);
+    syncGame();
     const close = () => back.remove();
     back.addEventListener('click', (e) => { if (e.target === back) close(); });
     back.querySelector('[data-ch="cancel"]').addEventListener('click', close);
-    form.addEventListener('submit', (e) => {
+    back.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const g = GAMES.find((x) => x.id === game.value);
-      const len = LENGTHS.find(([v]) => v === form.elements.len.value)[1];
-      const sound = soundOptions().find(([v]) => v === form.elements.sound.value)[1];
-      const label = `${g.name}, ${len}, ${sound}${just.checked ? ', just intonation' : ''}`;
-      f.challenge = label;
-      save();
+      const aud = game.value === 'aud';
+      const sound = form.elements.sound.value === 'piano' ? 'piano' : 'wave';
+      let config;
+      if (aud) {
+        config = Object.assign({ instr: sound }, AT.audMatch.setup());
+      } else {
+        const cat = KIND[game.value];
+        config = Object.assign(AT.earMatch.setup(cat), { cat, len: Number(form.elements.len.value), instr: sound, just: !!just.checked && cat !== 'pitch' });
+      }
+      const mode = form.elements.mode.value === 'turn' ? 'turn' : 'live';
+      err.hidden = true;
+      const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode, config });
+      if (!r.ok) { err.hidden = false; err.textContent = r.data.error || 'That did not send. Try again.'; return; }
       close();
-      socUpdate();
-      AT.toast('Challenge sent to @' + f.user + '. It shows up once accounts are live.');
+      AT.toast(r.data.message || 'Challenge sent');
+      AT.challenge.refresh();   // the friend's row shows it straight away
     });
     form.elements.game.focus();
   }
+
+  // Hooks for the challenge code (sec-match.js) and the rest of the page.
+  AT.refreshSocial = () => socUpdate();
+  AT.refreshFriends = () => refreshServerFriends();
+  AT.profileIdentity = () => ({ display: P.display, username: P.username, pfp: P.avatarUrl || null, level: level() });
 
   function bindSocialEvents(el) {
     el.addEventListener('pointerdown', (e) => {
@@ -1217,6 +1259,15 @@
         if (m) playMidi(m, u);
       } else if (act === 'challenge') {
         openChallenge(b.dataset.user);
+      } else if (act === 'answerChallenge') {
+        AT.challengeOpen(+b.dataset.id);
+      } else if (act === 'playChallenge') {
+        AT.challengePlay(+b.dataset.id);
+      } else if (act === 'cancelChallenge') {
+        AT.challenge.act({ action: 'cancel', id: +b.dataset.id }).then((r) => {
+          AT.toast(r.ok ? 'Challenge cancelled' : (r.data.error || 'Could not cancel.'));
+          AT.challenge.refresh();
+        });
       } else if (act === 'accept') {
         AT.friends.act('accept', b.dataset.user).then((r) => {
           AT.toast(r.ok ? r.data.message : (r.data.error || 'Could not accept.'));

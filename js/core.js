@@ -100,7 +100,8 @@
     if (g.onHalt) AT.safe(() => g.onHalt());
     AT.refresh();
   };
-  AT.haltAll = () => { Object.keys(groups).forEach((k) => AT.halt(k)); };
+  // A challenge run is not stopped by a halt. It runs out on its own (see sec-match.js).
+  AT.haltAll = () => { if (AT.matchLocked && AT.matchLocked()) return; Object.keys(groups).forEach((k) => AT.halt(k)); };
 
   /* ---------- oscillators and one-shot notes ---------- */
   AT.makeOsc = (type, freq) => {

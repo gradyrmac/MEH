@@ -68,3 +68,9 @@ export async function readJson(request) {
   if (!(request.headers.get('content-type') || '').includes('application/json')) return null;
   try { return await request.json(); } catch (e) { return null; }
 }
+
+// Adds a note to someone's inbox. Used by friends and 1v1 challenges.
+export async function notify(env, userId, kind, fromId) {
+  await env.DB.prepare('INSERT INTO notifications (user_id, kind, from_id, created, read) VALUES (?, ?, ?, ?, 0)')
+    .bind(userId, kind, fromId, Date.now()).run();
+}

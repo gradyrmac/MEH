@@ -3,7 +3,9 @@ import { json, currentUser } from './_lib.js';
 // Anonymous visit and run records, described in the privacy policy. Stores no name, email or IP address.
 // A signed-in player is linked by account id only. Players who opted out never send these (see sec-faq.js).
 const KINDS = new Set(['visit', 'run']);
-const RUN_FIELDS = ['mode', 'cat', 'len', 'count', 'score', 'correct', 'total', 'hard', 'ceiling', 'accuracy', 'avgSecs', 'jumps', 'flagged'];
+// hard and ceiling are from runs before the Sonuscore v2 rules. The rest are sent by every run now.
+const RUN_FIELDS = ['mode', 'cat', 'len', 'count', 'score', 'correct', 'total', 'hard', 'ceiling', 'accuracy', 'avgSecs', 'jumps', 'flagged',
+  'skips', 'timeouts', 'ranked', 'difficulty', 'bitsMin'];
 
 export async function onRequestPost({ request, env }) {
   let body;

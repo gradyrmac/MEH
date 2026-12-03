@@ -81,7 +81,7 @@
         <summary>How do I get XP?</summary>
         <ul>
           <li><b>Opening MEH:</b> ${n(R.DAILY_XP_BASE)} XP a day on your streak, plus ${n(R.DAILY_XP_PER_WEEK)} more for each full week of streak. There is no cap.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ ${R.RUN_XP_DIVISOR}.</li>
+          <li><b>Speedruns, quizzes and streaks:</b> your Sonuscore ÷ ${R.RUN_XP_DIVISOR}. Endless training gives none.</li>
           <li><b>Badges:</b> ${n(R.BADGE_XP)} XP for each badge you hold.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_XP)} XP when you refer someone, and ${n(R.REFERRAL_XP)} XP when someone refers you.</li>
         </ul>
@@ -91,7 +91,7 @@
         <summary>How do I get Brots?</summary>
         <ul>
           <li><b>Opening MEH:</b> ${R.BROT_SHARE_TEXT} of your daily XP, so ${n(R.DAILY_XP_BASE / R.BROT_DIVISOR)} Brots a day at first. There is no cap.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all your runs, so short runs count too.</li>
+          <li><b>Speedruns, quizzes and streaks:</b> your Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all your runs, so short runs count too.</li>
           <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. The full list is below.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>
@@ -99,33 +99,39 @@
       </details>
 
       <details class="faq-item">
-        <summary>Why do quiz runs give nothing?</summary>
-        <p>Quizzes have no clock, so they have no Sonuscore. They still count for your stats, your accuracy, your grade, and badges such as Test Taker, Locked In and Yikes. They give no XP or Brots.</p>
+        <summary>What is Sonuscore?</summary>
+        <p>Sonuscore measures how much you can hear and tell apart, and how fast. It runs from 0 toward 1000:</p>
+        <p><b>Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</b></p>
+        <ul>
+          <li><b>Bits per answer:</b> how much one answer tells you. More options in the pool is worth more. Misses lower it, and guessing at chance is worth nothing.</li>
+          <li><b>Answers per minute:</b> only the time you spend answering counts. Playback and the gap between questions do not.</li>
+          <li><b>Difficulty:</b> from 1× to 2.5×, set by the harder settings below.</li>
+        </ul>
+        <p>Skips, timeouts and answers given before the question has finished count as misses. The card says "Too early" for those.</p>
       </details>
 
       <details class="faq-item">
-        <summary>What is Sonuscore?</summary>
-        <p>Sonuscore is your score for a timed run. It is <b>ceiling × accuracy × speed</b>.</p>
+        <summary>How are quizzes and streaks scored?</summary>
+        <p>The same way as a speedrun, by how long the run took. A speedrun's time is its length. A quiz or streak's time is the time you spent answering.</p>
         <ul>
-          <li><b>Ceiling:</b> how hard the setup is. Interval runs start at 400, and each of the six harder settings below adds 100.</li>
-          <li><b>Accuracy:</b> correct answers ÷ all answers.</li>
-          <li><b>Speed:</b> answers up to 0.5 seconds keep full speed. It falls gently after that, down to half speed.</li>
+          <li>A run with under 30 seconds of answering is timed as 30 seconds, so a few quick answers can't spike the score.</li>
+          <li>A quiz has to be finished to score. Stopping early leaves it unranked.</li>
+          <li>A streak ends on your first miss. If you stop it yourself, the stop counts as that miss at your average answer time, so stopping never scores better than missing.</li>
+          <li>Endless training has no Sonuscore.</li>
         </ul>
-        <p>An answer given before the second note has started counts as a miss, and the card says "Too early".</p>
+        <p>Quizzes still give a letter grade from your accuracy, next to the Sonuscore.</p>
       </details>
 
       <details class="faq-item">
         <summary>How do I get a higher Sonuscore?</summary>
-        <p>Turn on the six harder interval settings. Each one adds 100 to the ceiling, so only all six reach 1000:</p>
+        <p>Each harder interval setting raises difficulty:</p>
         <ol>
           <li>Any ninth or above in the pool.</li>
-          <li>Simultaneous notes, instead of one after another.</li>
+          <li>Notes together, or 0.15 seconds apart.</li>
           <li>Just tuning.</li>
           <li>Instant next question.</li>
-          <li>A 120 second run.</li>
-          <li>Every interval in the pool.</li>
         </ol>
-        <p>Then answer correctly and in about a second or less. A run with all six settings, perfect accuracy and answers near one second scores about 950. That is the Master range. Master is above ${R.BADGE_GOALS.masterScore}.</p>
+        <p>A bigger pool raises the bits per answer, and answering right and fast raises the rest. The default setup scores about 500 with every answer right in 2 seconds. With all four settings, all 20 intervals and every answer right in 1 second, a run scores about 950. Master is above ${R.BADGE_GOALS.masterScore}, which on that setup takes every answer right in about 1.25 seconds or less.</p>
       </details>
 
       <details class="faq-item">
@@ -140,7 +146,7 @@
 
       <details class="faq-item">
         <summary>What do W and L mean?</summary>
-        <p>Wins and losses only count in 1v1 matches against other players. They do not count solo runs. The 1v1 results are not recorded yet, so the stat shows a dash for now.</p>
+        <p>Wins and losses only count in 1v1 matches against other players. They do not count solo runs. A draw or a void match counts for neither. Signed out, the stat shows a dash.</p>
       </details>
 
       <details class="faq-item">

@@ -1,0 +1,613 @@
+/* 1v1 challenges, the browser side. Friends challenge each other to an Ear training speedrun or an Auditation run.
+   The server keeps the clock, draws the questions from a seed that it only sends when a run begins, checks every answer
+   and decides the winner (functions/api/challenge.js). This file shows an invite (a minute to answer), counts a live match
+   down, starts a run at the time the server gives, sends the result back and shows the result.
+   Rules: an invite left unanswered for a minute counts as a decline. A run in progress can't be halted or left. */
+(function () {
+  'use strict';
+  const AT = window.AT;
+  const esc = AT.esc;
+  const SEEN_KEY = 'meh.matchSeen';   // ids of results already shown (or recorded on a first visit) on this device
+  const IDLE_MS = 5000;               // how often to look while nothing is open
+  const BUSY_MS = 2000;               // while an invite, a countdown, a result or a run is on
+  const HIDDEN_MS = 20000;            // while the tab is hidden
+  const LEAD_MS = 2000;               // a live run is begun this long before its start (the server accepts from 2.5 s early)
+  const LATE_MS = 25000;              // a live countdown stops trying to begin this long after its start
+  const INVITE_MS = 60000;            // an invite waits a minute (the server's rule)
+  const CHALLENGE_NOTES = ['challenge', 'challenge_accepted', 'challenge_declined', 'challenge_expired', 'challenge_turn', 'challenge_result'];
+  const PRACTICE_MSG = 'Finish your practice run first. Then play your challenge.';
+
+  const M = {
+    data: null,            // the last state from the server
+    offset: 0,             // server clock minus this browser's clock, in ms
+    timer: 0,              // the one pending look
+    inflight: null,        // the look on its way, shared by everyone who asks meanwhile
+    sig: '',               // what the friend rows last showed (they are only redrawn when this changes)
+    dismissed: new Set(),  // invites closed without answering (they still count as a decline if they run out)
+    overlay: null,         // the element on screen: an invite, a countdown or a result
+    overlayKey: '',        // 'invite:7', 'countdown:7' or 'result:7'
+    overlayTimer: 0,
+    queue: [],             // results waiting to be shown
+    showingId: null,       // the result being prepared (its pictures are still loading)
+    run: null,             // the run this page is playing
+    retryAt: 0,            // no begin attempt before this time
+    noBegin: new Set(),    // live matches whose begin failed, so the countdown stops trying
+    noteIds: new Set(),    // inbox notes seen on this page
+    seenMem: null,         // results shown or recorded on this device (read from storage on first use)
+    seenKnown: true        // false only on a device's first visit, when results are recorded silently
+  };
+  try { M.seenKnown = localStorage.getItem(SEEN_KEY) !== null; } catch (e) { M.seenKnown = true; }
+  let bar = null;          // the match bar (a turn to play, or a run to wait on)
+
+  const signedIn = () => !!(AT.friends && AT.friends.signedIn && AT.friends.signedIn());
+  const training = () => !!(AT.isTraining && AT.isTraining());
+  const now = () => Date.now() + M.offset;
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  function seenSet() {
+    if (!M.seenMem) {
+      let list = [];
+      try { const v = JSON.parse(localStorage.getItem(SEEN_KEY)); if (Array.isArray(v)) list = v; } catch (e) { /* none saved */ }
+      M.seenMem = new Set(list);
+    }
+    return M.seenMem;
+  }
+  function persistSeen() {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(seenSet()).slice(-200))); } catch (e) { /* not saved; kept for this visit */ }
+  }
+  function markSeen(id) { seenSet().add(id); persistSeen(); }
+
+  /* ---------- the server ---------- */
+
+  // One request to the challenge endpoint. Returns { ok, status, data }. Never throws.
+  async function call(method, body) {
+    const opts = { method, credentials: 'same-origin', headers: {} };
+    if (body !== undefined) { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch('/api/challenge', opts); } catch (e) { return { ok: false, status: 0, data: { error: 'No connection. Try again.' } }; }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* no body */ }
+    return { ok: res.ok, status: res.status, data };
+  }
+  const act = (body) => call('POST', body);
+
+  // Gets the state from the server and sets the clock from it (half the trip is allowed for either way).
+  function refresh() {
+    if (!signedIn()) {
+      if (M.data) { M.data = null; M.sig = ''; closeOverlay(); updateBar(); }
+      return Promise.resolve(null);
+    }
+    if (M.inflight) return M.inflight;
+    const sent = Date.now();
+    M.inflight = call('GET').then((r) => {
+      M.inflight = null;
+      if (!r.ok || !r.data || r.data.serverNow == null) return null;
+      M.offset = r.data.serverNow - (sent + Date.now()) / 2;
+      M.data = r.data;
+      try { react(); } catch (e) { console.error(e); }
+      return r.data;
+    });
+    return M.inflight;
+  }
+
+  function delay() {
+    if (document.hidden) return HIDDEN_MS;
+    const d = M.data;
+    const busy = !!(M.run || M.overlay || M.queue.length || (d && (d.incoming.length || d.outgoing.length || d.active.length)));
+    return busy ? BUSY_MS : IDLE_MS;
+  }
+  // One chain of looks: each look schedules the next, and scheduling replaces the pending one, so chains never double up.
+  function schedule(ms) { clearTimeout(M.timer); M.timer = setTimeout(tick, ms); }
+  // Signed out, a look costs nothing (no request is sent), so it runs often: the first state arrives soon after sign-in is known.
+  function tick() {
+    refresh().then(() => schedule(signedIn() ? delay() : 1500), () => schedule(1500));
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(0); });
+
+  /* ---------- reacting to a state ---------- */
+
+  // Looks at a new state: the friend rows, results, the countdown, an invite that ran out, and the bar.
+  function react() {
+    const d = M.data;
+    if (!d) return;
+    const sig = stateSig(d);
+    if (sig !== M.sig) { M.sig = sig; if (AT.refreshSocial) AT.refreshSocial(); }
+    seeResults(d);
+    syncCountdown(d);
+    if (M.overlayKey.indexOf('invite:') === 0) {
+      const id = Number(M.overlayKey.slice(7));
+      if (!d.incoming.some((v) => v.id === id)) closeOverlay();
+    }
+    showNext();
+    updateBar();
+  }
+
+  function stateSig(d) {
+    return [
+      d.incoming.map((v) => v.id).join(','),
+      d.outgoing.map((v) => v.id).join(','),
+      d.active.map((v) => [v.id, v.turn, v.me.started, v.me.score != null, v.them.score != null].join(':')).join(','),
+      d.results.map((m) => m.id).join(',')
+    ].join('|');
+  }
+
+  // Results since the last look are queued. On a device's first visit they are only recorded, so old matches are not celebrated.
+  function seeResults(d) {
+    if (!M.seenKnown) {
+      M.seenKnown = true;
+      d.results.forEach((m) => seenSet().add(m.id));
+      persistSeen();
+      return;
+    }
+    const seen = seenSet();
+    let queued = false;
+    d.results.forEach((m) => {
+      if (seen.has(m.id) || m.id === M.showingId || M.overlayKey === 'result:' + m.id) return;
+      if (M.queue.some((q) => q.id === m.id)) return;
+      M.queue.push(m);
+      queued = true;
+    });
+    if (queued && AT.refreshFriends) AT.refreshFriends();   // the friend rows carry the 1v1 record
+  }
+
+  // A live match that has not started gets a countdown. It takes priority over an invite or a result on screen (those come back
+  // afterwards: a result that is not dismissed stays unseen, so it is queued again), because the match is about to start.
+  function syncCountdown(d) {
+    if (M.run) {
+      if (M.run.begun && M.run.phase === 'arming' && M.run.mode === 'live' && M.overlayKey !== 'countdown:' + M.run.id) {
+        showCountdown(M.run.id, M.run.label, M.run.opp);
+      }
+      return;
+    }
+    const wait = d.active.find((v) => v.mode === 'live' && !v.me.started);
+    if (wait) {
+      if (M.overlayKey !== 'countdown:' + wait.id) showCountdown(wait.id, wait.label, wait.opponent.username);
+      return;
+    }
+    if (M.overlayKey.indexOf('countdown:') === 0) closeOverlay();
+  }
+
+  // Shows the next thing that waits: an invite first, then a result. Nothing shows over a practice run or a run in progress.
+  function showNext() {
+    if (M.overlay || M.showingId != null || M.run || training()) return;
+    const d = M.data;
+    if (!d) return;
+    const inv = d.incoming.find((v) => !M.dismissed.has(v.id) && (v.expires == null || v.expires > now()));
+    if (inv) { showInvite(inv); return; }
+    let res = M.queue.shift();
+    while (res && seenSet().has(res.id)) res = M.queue.shift();
+    if (res) showResult(res);
+  }
+
+  /* ---------- the overlay: one at a time ---------- */
+
+  function put(key, html) {
+    if (!M.overlay) {
+      M.overlay = document.createElement('div');
+      M.overlay.className = 'cl-live';
+      M.overlay.addEventListener('click', onOverlayClick);
+      document.body.appendChild(M.overlay);
+    }
+    M.overlay.innerHTML = html;
+    M.overlay.hidden = false;
+    M.overlayKey = key;
+    clearInterval(M.overlayTimer);
+    M.overlayTimer = key.indexOf('result:') === 0 ? 0 : setInterval(overlayTick, 100);
+    // Focus the card, not a button: pressing Enter must not accept an invite by accident.
+    const target = M.overlay.querySelector('[data-m="ok"]') || M.overlay.querySelector('.cl-card');
+    if (target && target.focus) target.focus();
+  }
+
+  function closeOverlay() {
+    clearInterval(M.overlayTimer);
+    M.overlayTimer = 0;
+    if (M.overlay) M.overlay.remove();
+    M.overlay = null;
+    M.overlayKey = '';
+  }
+
+  // Runs while an invite or a countdown is on screen: the ring, the number, and the start.
+  function overlayTick() {
+    if (!M.overlay) return;
+    const parts = M.overlayKey.split(':');
+    const id = Number(parts[1]);
+    if (parts[0] === 'invite') {
+      const v = M.data && M.data.incoming.find((x) => x.id === id);
+      const left = v ? v.expires - now() : 0;
+      if (!v || left <= 0) { M.dismissed.add(id); closeOverlay(); refresh(); return; }   // ran out: the server counts it as a decline
+      setRing(left / INVITE_MS, Math.ceil(left / 1000));
+    } else if (parts[0] === 'countdown') {
+      countdownTick(id);
+    }
+  }
+
+  function setRing(frac, secs) {
+    if (!M.overlay) return;
+    const arc = M.overlay.querySelector('[data-role="arc"]');
+    const num = M.overlay.querySelector('[data-role="secs"]');
+    if (arc) arc.style.strokeDashoffset = String(100 * (1 - Math.min(1, Math.max(0, frac))));
+    if (num) num.textContent = String(Math.max(0, secs));
+  }
+
+  function onOverlayClick(e) {
+    const key = M.overlayKey;
+    if (e.target === M.overlay) {
+      if (key.indexOf('invite:') === 0) dismissInvite();
+      else if (key.indexOf('result:') === 0) closeResult();
+      return;
+    }
+    const b = e.target.closest('[data-m]');
+    if (!b) return;
+    const id = Number(key.split(':')[1]);
+    switch (b.dataset.m) {
+      case 'accept': answer(id, true); break;
+      case 'decline': answer(id, false); break;
+      case 'ok': closeResult(); break;
+      case 'stop': AT.haltAll(); break;            // stops the practice run that is in the way; the countdown then goes on
+      case 'close': closeOverlay(); showNext(); break;
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !M.overlay) return;
+    if (M.overlayKey.indexOf('invite:') === 0) dismissInvite();
+    else if (M.overlayKey.indexOf('result:') === 0) closeResult();
+  });
+
+  /* ---------- invites ---------- */
+
+  function showInvite(v) {
+    const how = v.mode === 'turn'
+      ? 'They go first, then you. You see their score before you play. Each turn has 24 hours.'
+      : 'You both start together after a 10-second countdown.';
+    put('invite:' + v.id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clTitle">
+        <p class="cl-kicker">1v1 challenge</p>
+        <div class="cl-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="cl-track" cx="40" cy="40" r="34"></circle><circle class="cl-arc" data-role="arc" cx="40" cy="40" r="34" pathLength="100"></circle></svg><b data-role="secs">60</b></div>
+        <h2 id="clTitle">@${esc(v.opponent.username)} challenges you</h2>
+        <p class="cl-sub">${esc(v.label)}</p>
+        <p class="cl-note">${esc(how)}</p>
+        <div class="cl-btns"><button class="btn" type="button" data-m="decline">Decline</button><button class="btn go" type="button" data-m="accept">Accept</button></div>
+      </div>`);
+    setRing((v.expires - now()) / INVITE_MS, Math.ceil(Math.max(0, v.expires - now()) / 1000));
+  }
+
+  function dismissInvite() {
+    M.dismissed.add(Number(M.overlayKey.split(':')[1]));
+    closeOverlay();
+    showNext();
+  }
+
+  // Accepting or declining. A dismissed invite stays in the dismissed set, so a slow look can't show it again.
+  async function answer(id, accept) {
+    if (accept && training()) { AT.toast(PRACTICE_MSG); return; }
+    M.dismissed.add(id);
+    closeOverlay();
+    if (accept && AT.ensureAudio) AT.ensureAudio();   // this click is what lets the sound play during the match
+    const r = await act({ action: 'respond', id, accept });
+    if (!r.ok) AT.toast(r.data.error || 'That challenge is no longer open.');
+    else AT.toast(accept ? 'Challenge accepted' : 'Challenge declined');
+    refresh();
+  }
+
+  /* ---------- live countdown and the start of a run ---------- */
+
+  function showCountdown(id, label, who) {
+    put('countdown:' + id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-label="Live match">
+        <p class="cl-kicker">Live match</p>
+        <h2 class="cl-big" data-role="big">…</h2>
+        <p class="cl-sub">vs @${esc(who)} · ${esc(label)}</p>
+        <p class="cl-note" data-role="note">Your run begins the moment the countdown ends.</p>
+        <div class="cl-btns"><button class="btn" type="button" data-m="stop" hidden>Stop practice run</button><button class="btn" type="button" data-m="close" hidden>Close</button></div>
+      </div>`);
+  }
+
+  // Runs every 100 ms while a countdown is up. It begins your run in time for a live match, and starts it at the server's time.
+  // If a practice run is on, it says so and offers to stop it: a countdown must not be covered by a run the player can't see.
+  function countdownTick(id) {
+    if (!M.overlay) return;
+    const r = M.run && M.run.id === id ? M.run : null;
+    const v = M.data && M.data.active.find((x) => x.id === id);
+    const start = r && r.begun ? r.startedAt : v ? v.startAt : null;
+    if (start == null) return;
+    const left = start - now();
+    const busy = training();
+    const failed = M.noBegin.has(id) || (!(r && r.begun) && left < -LATE_MS);
+    const big = M.overlay.querySelector('[data-role="big"]');
+    const note = M.overlay.querySelector('[data-role="note"]');
+    const stop = M.overlay.querySelector('[data-m="stop"]');
+    const close = M.overlay.querySelector('[data-m="close"]');
+    if (big) big.textContent = failed ? '–' : left > 0 ? String(Math.ceil(left / 1000)) : 'Go';
+    if (note) {
+      note.textContent = failed ? 'Your side of this match could not start, so it counts as a forfeit.'
+        : busy ? 'A practice run is on. Stop it to start your match.'
+        : 'Your run begins the moment the countdown ends.';
+    }
+    if (stop) stop.hidden = !busy || failed;
+    if (close) close.hidden = !failed;
+    if (failed) return;
+    if (r && r.begun && r.phase === 'arming' && left <= 0) { launchRun(); return; }
+    if (!r && v && left <= LEAD_MS && left > -LATE_MS && now() >= M.retryAt && !busy) beginRun(v);
+  }
+
+  // Asks the server to start your one run. Checks for a practice run and the microphone first, so a run never starts half-ready.
+  async function beginRun(v) {
+    if (M.run) return;
+    const r = {
+      id: v.id, game: v.game, mode: v.mode, label: v.label, opp: v.opponent.username,
+      banner: 'Challenge vs @' + v.opponent.username + ' · ' + v.label,
+      begun: false, phase: 'arming', submitted: false, startedAt: 0, seed: 0, cfg: null
+    };
+    M.run = r;
+    const stop = (msg) => { if (M.run === r) M.run = null; if (msg) AT.toast(msg); updateBar(); };
+    const own = v.game === 'ear' ? AT.earMatch.practising() : AT.audMatch.practising();
+    if (own || training()) { M.retryAt = now() + 1500; return stop(PRACTICE_MSG); }
+    if (v.game === 'aud') {
+      const mic = await AT.audMatch.ready();
+      if (M.run !== r) return;
+      if (!mic) { M.noBegin.add(v.id); return stop('Allow the microphone to play Auditation.'); }
+    }
+    const res = await act({ action: 'begin', id: v.id });
+    if (M.run !== r) return;
+    if (res.status === 425 || res.status === 0) { M.run = null; M.retryAt = now() + 400; return; }   // too early, or no connection: try again shortly
+    if (!res.ok) { M.noBegin.add(v.id); stop(res.data.error || 'That run could not start.'); refresh(); return; }
+    r.begun = true;
+    r.seed = res.data.seed;
+    r.cfg = res.data.config;
+    r.startedAt = res.data.startedAt;
+    if (v.mode === 'live' && M.overlayKey !== 'countdown:' + v.id) showCountdown(v.id, v.label, v.opponent.username);
+    if (v.mode === 'turn' || now() >= r.startedAt) launchRun();   // a turn run starts at once; a live run that is already late starts now
+    updateBar();
+  }
+
+  // Starts the run on screen: opens Ear training (Auditation lives there too) and hands the engine the server's settings.
+  function launchRun() {
+    const r = M.run;
+    if (!r || r.phase !== 'arming') return;
+    r.phase = 'running';
+    closeOverlay();
+    const cfg = Object.assign({}, r.cfg);
+    const done = (res) => submitRun(res);
+    AT.openRoom('ear');
+    if (r.game === 'ear') {
+      if (!AT.earMatch.start({ cfg, seed: r.seed, label: r.banner, done })) { abandon(r); return; }
+    } else {
+      AT.audMatch.start({ cfg, seed: r.seed, label: r.banner, done }).then((ok) => { if (!ok) abandon(r); });
+    }
+    AT.refresh();
+    updateBar();
+  }
+
+  // The run could not start on screen after the server began it. It is quit at once, so it counts as a forfeit now.
+  function abandon(r) {
+    if (M.run === r) M.run = null;
+    AT.toast('That run could not start, so it counts as a forfeit.');
+    act({ action: 'quit', id: r.id }).then(() => refresh());
+    updateBar();
+  }
+
+  // Sends the run's log (Ear training) or rounds (Auditation) to the server, which scores it and decides the winner.
+  async function submitRun(res) {
+    const r = M.run;
+    if (!r) return;
+    r.phase = 'submitting';
+    r.submitted = true;
+    const body = r.game === 'ear' ? { action: 'submit', id: r.id, log: res.log } : { action: 'submit', id: r.id, rounds: res.log };
+    let out = await act(body);
+    if (out.status === 0) { await pause(1500); out = await act(body); }   // one retry on a dropped connection
+    if (M.run === r) M.run = null;
+    if (!out.ok || !out.data || !out.data.match) {
+      AT.toast((out.data && out.data.error) || 'Your run did not send.');
+      refresh();
+      updateBar();
+      return;
+    }
+    const m = out.data.match;
+    if (m.status === 'finished' || m.status === 'void') {
+      if (!seenSet().has(m.id) && !M.queue.some((q) => q.id === m.id)) M.queue.push(m);
+      if (AT.refreshFriends) AT.refreshFriends();
+    } else {
+      AT.toast('Your run is in. Waiting for @' + m.opponent.username + '.');
+    }
+    await refresh();
+    showNext();
+  }
+
+  // Turn runs: the player taps Play on their turn.
+  function playTurn(id) {
+    const v = M.data && M.data.active.find((x) => x.id === id);
+    if (!v) { refresh(); return; }
+    if (v.turn !== 'me') { AT.toast('It is not your turn yet.'); return; }
+    beginRun(v);
+  }
+
+  /* ---------- the match bar ---------- */
+
+  function updateBar() {
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'match-bar';
+      bar.setAttribute('role', 'status');
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-m="play"]');
+        if (b) playTurn(Number(b.dataset.id));
+      });
+      document.body.appendChild(bar);
+    }
+    let html = '';
+    const d = M.data;
+    if (d && !(M.run && M.run.phase === 'running')) {
+      const turn = d.active.find((v) => v.mode === 'turn' && v.turn === 'me');
+      const waiting = d.active.find((v) => v.me.score != null);
+      if (turn) {
+        const beat = turn.them.score != null ? ' · beat ' + Number(turn.them.score).toFixed(1) : '';
+        html = `<span>Your turn vs @${esc(turn.opponent.username)}${beat}</span><button class="btn sm go" type="button" data-m="play" data-id="${turn.id}">Play</button>`;
+      } else if (waiting) {
+        html = `<span>Waiting for @${esc(waiting.opponent.username)} ${waiting.mode === 'turn' ? 'to play their turn' : 'to finish'}</span>`;
+      }
+    }
+    bar.innerHTML = html;
+    bar.hidden = !html;
+  }
+
+  /* ---------- friend rows ---------- */
+
+  // What a 1v1 with this friend is doing (or null). Used by the friend rows in Social.
+  function challengeFor(user) {
+    const d = M.data;
+    if (!d) return null;
+    const inc = d.incoming.find((v) => v.opponent.username === user);
+    if (inc) return { kind: 'answer', id: inc.id, text: 'Challenged you' };
+    const out = d.outgoing.find((v) => v.opponent.username === user);
+    if (out) return { kind: 'sent', id: out.id, text: 'Challenge sent' };
+    const v = d.active.find((x) => x.opponent.username === user);
+    if (!v) return null;
+    if (v.mode === 'turn') return v.turn === 'me' ? { kind: 'play', id: v.id, text: 'Your turn' } : { kind: 'wait', id: v.id, text: 'Their turn' };
+    if (v.me.score != null) return { kind: 'wait', id: v.id, text: 'Waiting for their run' };
+    if (v.me.started) return { kind: 'wait', id: v.id, text: 'Live match running' };
+    return { kind: 'wait', id: v.id, text: 'Live match starts soon' };
+  }
+
+  /* ---------- results ---------- */
+
+  // The opponent's picture and level, from the friends list (only shared once you are friends).
+  async function friendInfo(username) {
+    try {
+      const r = await AT.friends.list();
+      const f = r && r.ok && r.data && Array.isArray(r.data.friends) ? r.data.friends.find((x) => x.username === username) : null;
+      return f ? { pfp: f.pfp || null, level: f.level || 1 } : {};
+    } catch (e) { return {}; }
+  }
+
+  const statLines = (game, s) => (game === 'ear'
+    ? [`${s.correct} right of ${s.trials}`, `${Math.round((s.accuracy || 0) * 100)}% accuracy`, `${(s.bitsPerMin || 0).toFixed(1)} bits a minute`, `Difficulty ${(s.difficulty || 1).toFixed(2)}×`]
+    : [`Found ${s.found} of 10`, `${Math.round(s.average || 0)} average a round`, `Ceiling ${s.ceiling}`]);
+
+  // The result graphic. The winner stands on the right, bigger and in the brighter colour, and the loser's side breaks up on the left.
+  // A draw shows both sides the same, with no breaking.
+  function resultHTML(m, me, opp) {
+    const tie = m.winner === 'draw';
+    const iWon = m.winner === 'me';
+    const mine = { who: me, score: m.me.score, stats: m.me.stats, forfeited: !!m.me.forfeited, you: true };
+    const theirs = { who: opp, score: m.them.score, stats: m.them.stats, forfeited: !!m.them.forfeited, you: false };
+    const side = (s, role) => {
+      const pic = s.who.pfp ? `<img src="${esc(s.who.pfp)}" alt="">` : esc(String(s.who.display || s.who.username || '?').charAt(0).toUpperCase());
+      const score = s.score == null ? '—' : Number(s.score).toFixed(1);
+      const lines = s.forfeited || !s.stats ? ['No run'] : statLines(m.game, s.stats);
+      return `<div class="mr-side ${role}">
+          <div class="mr-pfp">${pic}</div>
+          <b class="mr-name">${esc(s.who.display || s.who.username)}</b>
+          <small class="mr-handle">@${esc(s.who.username)} · Level ${Number(s.who.level) || 1}</small>
+          <span class="mr-label">Sonuscore</span>
+          <div class="mr-score">${score}</div>
+          <ul class="mr-stats">${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+          <p class="mr-tag">${s.you ? 'You' : 'Them'}${s.forfeited ? ' · forfeited' : ''}</p>
+        </div>`;
+    };
+    let stage;
+    let fx = '';
+    if (tie) {
+      stage = side(mine, 'tie') + side(theirs, 'tie');
+    } else {
+      const loser = iWon ? theirs : mine;
+      const winner = iWon ? mine : theirs;
+      stage = side(loser, 'loser') + side(winner, 'winner');
+      // Shards break off the loser's side and fly left. Rays and a beam come off the winner's side.
+      const shards = Array.from({ length: 18 }, () => {
+        const x = -(60 + Math.random() * 160);
+        const y = (Math.random() * 2 - 1) * 130;
+        const rot = Math.random() * 720 - 360;
+        const sx = 3 + Math.random() * 40;
+        const sy = 14 + Math.random() * 66;
+        const d = Math.round(Math.random() * 200);
+        const pts = [0, 1, 2].map(() => `${Math.round(Math.random() * 100)}% ${Math.round(Math.random() * 100)}%`).join(', ');
+        return `<i class="mr-shard" style="--sx:${sx.toFixed(1)}%;--sy:${sy.toFixed(1)}%;--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${rot.toFixed(0)}deg;--d:${d}ms;clip-path:polygon(${pts})"></i>`;
+      }).join('');
+      const rays = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${(i % 4) * 60}ms"></i>`).join('');
+      fx = shards + `<span class="mr-burst" aria-hidden="true">${rays}</span><span class="mr-beam" aria-hidden="true"></span>`;
+    }
+    const title = tie ? 'Draw' : iWon ? 'Victory' : 'Defeat';
+    const sub = tie ? 'The same Sonuscore. Nobody takes the win.'
+      : iWon ? (theirs.forfeited ? `@${esc(opp.username)} forfeited.` : `You beat @${esc(opp.username)}.`)
+      : (mine.forfeited ? 'You forfeited.' : `@${esc(opp.username)} beat you.`);
+    return `<div class="mr-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mrTitle">
+      <p class="mr-kicker">1v1 · ${esc(m.label)}</p>
+      <h2 class="mr-title ${tie ? 'tie' : iWon ? 'win' : 'lose'}" id="mrTitle">${title}</h2>
+      <p class="mr-sub">${sub}</p>
+      <div class="mr-stage">${stage}${fx}</div>
+      <div class="cl-btns"><button class="btn go" type="button" data-m="ok">Nice</button></div>
+    </div>`;
+  }
+
+  async function showResult(m) {
+    M.showingId = m.id;
+    let shown = false;
+    try {
+      if (m.winner === 'void') {
+        markSeen(m.id);
+        AT.toast('Nobody started that match, so there is no result.');
+        return;
+      }
+      const fr = await friendInfo(m.opponent.username);
+      if (M.overlay) { M.queue.unshift(m); return; }   // something opened while the pictures loaded: wait for it
+      const me =(AT.profileIdentity && AT.profileIdentity()) || { display: 'You', username: '', pfp: null, level: 1 };
+      const opp = { display: m.opponent.display || m.opponent.username, username: m.opponent.username, pfp: fr.pfp || null, level: fr.level || 1 };
+      put('result:' + m.id, resultHTML(m, me, opp));
+      shown = true;
+    } finally {
+      M.showingId = null;
+      if (!shown) showNext();
+    }
+  }
+
+  // A result counts as seen once it is dismissed. Until then (even across a reload) it can be shown again.
+  function closeResult() {
+    const id = Number(M.overlayKey.split(':')[1]);
+    if (id) markSeen(id);
+    closeOverlay();
+    showNext();
+  }
+
+  /* ---------- leaving in the middle of a run ---------- */
+
+  // Leaving the page during a run forfeits it, so the other player is not kept waiting. keepalive lets the request finish.
+  window.addEventListener('pagehide', () => {
+    const r = M.run;
+    if (!r || !r.begun || r.submitted) return;
+    try {
+      fetch('/api/challenge', {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'quit', id: r.id })
+      });
+    } catch (e) { /* the page is closing */ }
+  });
+
+  /* ---------- hooks for the rest of the page ---------- */
+
+  AT.matchLocked = () => !!(M.run && M.run.phase === 'running');
+  AT.matchBusy = () => !!(M.overlay || M.run);            // an invite, countdown or result is up, or a run is going: pop-ups wait
+  AT.challengeFor = challengeFor;
+  AT.challenge = { act, refresh, state: () => M.data };
+  AT.challengeOpen = (id) => {
+    if (training()) { AT.toast(PRACTICE_MSG); return; }
+    const v = M.data && M.data.incoming.find((x) => x.id === id);
+    if (!v) { refresh(); return; }
+    M.dismissed.delete(id);
+    closeOverlay();
+    showInvite(v);
+  };
+  AT.challengePlay = playTurn;
+
+  // The inbox brings challenge notes too. A new one means the state may have changed, so look now.
+  const prevInbox = AT.onInbox;
+  AT.onInbox = (d) => {
+    if (prevInbox) prevInbox(d);
+    if (!d || !d.notes) return;
+    let fresh = false;
+    d.notes.forEach((n) => {
+      if (CHALLENGE_NOTES.indexOf(n.kind) !== -1 && !M.noteIds.has(n.id)) { M.noteIds.add(n.id); fresh = true; }
+    });
+    if (fresh) refresh();
+  };
+
+  schedule(0);
+})();

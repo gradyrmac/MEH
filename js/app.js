@@ -237,6 +237,8 @@
   }
 
   function renderRoom(id) {
+    // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
+    if (AT.matchLocked && AT.matchLocked() && id !== 'ear') { AT.toast('Finish your challenge run first.'); return; }
     APP.room = id;
     AT.readPalette();
     AT.clearMounts();
@@ -313,6 +315,7 @@
   }
 
   function applyPreset(o) {
+    if (AT.matchLocked && AT.matchLocked()) return;   // a preset would reset the settings a challenge run is using
     if (!o || o.v !== 1) throw new Error('unknown preset version');
     // Links never change the reader's theme, account or profile. They only set up the rooms and tones.
     setMaster(o.master === 'piano' || o.master === 'meow' ? o.master : 'wave');
@@ -347,12 +350,14 @@
 
   /* ---------- global controls ---------- */
   function haltAll() {
+    if (AT.matchLocked && AT.matchLocked()) { AT.toast('A challenge run cannot be stopped. It ends on its own.'); return; }
     AT.haltAll();
     AT.refresh();
     AT.toast('Everything halted');
   }
 
   function deleteAll() {
+    if (AT.matchLocked && AT.matchLocked()) { AT.toast('Finish your challenge run first.'); return; }
     AT.haltAll();
     Object.keys(AT.sections).forEach((id) => {
       const d = AT.sections[id];
@@ -642,7 +647,10 @@
 
     document.addEventListener('click', (e) => {
       const halt = e.target.closest('[data-halt]');
-      if (halt) { AT.halt(halt.dataset.halt); AT.refresh(); return; }
+      if (halt) {
+        if (AT.matchLocked && AT.matchLocked()) { AT.toast('A challenge run cannot be stopped. It ends on its own.'); return; }
+        AT.halt(halt.dataset.halt); AT.refresh(); return;
+      }
       const room = e.target.closest('[data-room]');
       if (room) {
         // Social needs an account. Until you are signed in, it opens your profile, where you make one.
@@ -732,7 +740,7 @@
       AT.preload && AT.preload();   // fetch the piano now, so the first note is never late
     } else {
       AT.haltAll();
-      if (AT.ctx && AT.ctx.state === 'running') AT.ctx.suspend();
+      if (AT.ctx && AT.ctx.state === 'running' && !(AT.matchLocked && AT.matchLocked())) AT.ctx.suspend();
     }
     soundOn = on;
     const top = $('enable');
