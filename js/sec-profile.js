@@ -438,7 +438,8 @@
 
   // A card as other people see it. Used on the profile page, in a friend's row and in the editor preview.
   function cardHTML(p, who) {
-    const valueOf = (id) => (who.values && who.values[id] != null ? who.values[id] : statValue(id));
+    // A friend's card shows only their own numbers. Your own card (no values passed) reads your stats.
+    const valueOf = (id) => (who.values ? (who.values[id] != null ? who.values[id] : '—') : statValue(id));
     const stats = p.stats.filter(Boolean).map((id) => `<div class="cl-stat"><b>${esc(valueOf(id))}</b><span>${esc(PUB_STAT_LABEL[id])}</span></div>`).join('');
     const badges = p.badges.filter(Boolean).map((id) => {
       const b = badgeById(id);
@@ -454,6 +455,7 @@
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
         <div class="cl-id"><b>${esc(who.name)}</b><small>@${esc(who.user)} · Level ${who.level}${who.joined ? ' · ' + esc(who.joined) : ''}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+        ${who.actions ? `<div class="cl-actions">${who.actions}</div>` : ''}
       </div>
       ${midi}
       ${stats ? `<div class="cl-stats">${stats}</div>` : noStats}
@@ -641,13 +643,13 @@
           <button class="btn" data-act="closeEditor">Close</button>
         </div>
       </div>
-      <div class="pe-name">
+      <div class="pe-top"><div class="pe-name">
         <label class="field">Nickname <input data-role="inDisplay" maxlength="24"></label>
         <label class="field">@username <input data-role="inUser" maxlength="20" placeholder="letters, numbers or _"></label>
         <button class="btn sm" data-act="saveProfile">Save name</button>
         <p class="muted" data-role="userHint"></p>
       </div>
-      <p class="muted pe-how">Tap a tile to put a copy on your card, or drag it onto a slot. Tap a placed tile to take it off. Three stats, three badges.</p>
+      <p class="muted pe-how">Tap a tile to put a copy on your card, or drag it onto a slot. Tap a placed tile to take it off. Three stats, three badges.</p></div>
       <div class="pe-stage" data-role="stage"></div>
       <div class="pe-tray">
         <h5>Stats</h5>
@@ -826,34 +828,31 @@
   }
 
   function friendRowHTML(f) {
-    const open = openCards.has(f.user);
     const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : '';
     const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
-    const viewable = !f.pending;
-    let act = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${esc(f.user)}">Accept</button>` : '';
-    if (!f.pending) act = f.challenge
+    const nm = esc(f.name);
+    const u = esc(f.user);
+    const removeBtn = `<button class="fr-ico fr-remove" type="button" data-act="unfriend" data-user="${u}" data-name="${nm}" aria-label="Remove ${nm} as a friend" title="Remove friend"><span class="ico ico-remove" aria-hidden="true"></span></button>`;
+    if (f.pending) {
+      // Requests that are not accepted show no profile. Incoming requests can be accepted here.
+      const accept = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${u}">Accept</button>` : '';
+      return `<div class="pf-friend-wrap"><div class="pf-friend">
+        <div class="fr-id"><i>${avatar}</i><span class="fr-name"><b>${nm}</b><small>@${u}${status ? ' · ' + status : ''}</small></span></div>
+        <div class="fr-actions">${accept}${removeBtn}</div>
+      </div></div>`;
+    }
+    const challengeBtn = f.challenge
       ? `<span class="fr-sent">Challenge sent</span>`
-      : `<button class="btn sm go" data-act="challenge" data-user="${esc(f.user)}">Challenge</button>`;
+      : `<button class="fr-ico fr-challenge" type="button" data-act="challenge" data-user="${u}" aria-label="Challenge ${nm}" title="Challenge ${nm}"><span class="ico ico-challenge" aria-hidden="true"></span></button>`;
     const cardData = normalizePub(f.card || null);
-    const card = viewable
-      ? `<div class="fr-card" ${open ? '' : 'hidden'}>${cardHTML(Object.assign({}, cardData, { theme: cardData.theme || f.theme || '' }), { name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card, values: f.values || {}, joined: f.joined || '', note: f.card ? '' : 'No published stats yet.' })}</div>`
-      : '';
+    const theme = cardData.theme || f.theme || '';
+    const card = cardHTML(Object.assign({}, cardData, { theme }), {
+      name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card,
+      values: f.values || {}, joined: f.joined || '', note: f.card ? '' : 'No published stats yet.',
+      actions: challengeBtn + removeBtn,
+    });
     const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
-    return `<div class="pf-friend-wrap">
-      <div class="pf-friend">
-        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>
-          <i>${avatar}</i>
-          <span><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></span>
-        </button>
-        <div class="fr-actions">
-          <button class="btn sm" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>View profile</button>
-          ${act}
-          <button class="btn sm" data-act="unfriend" data-user="${esc(f.user)}">Remove</button>
-        </div>
-      </div>
-      ${challenge}
-      ${card}
-    </div>`;
+    return `<div class="pf-friend-wrap">${challenge}<div class="fr-card">${card}</div></div>`;
   }
 
   function publicHTML() {
@@ -1049,6 +1048,7 @@
           refreshServerFriends();
         });
       } else if (act === 'unfriend') {
+        if (!window.confirm('Remove ' + (b.dataset.name || 'this person') + ' as a friend?')) return;
         if (AT.friends && AT.friends.signedIn()) {
           AT.friends.act('remove', b.dataset.user).then(() => refreshServerFriends());
         } else {
