@@ -814,4 +814,8 @@ body.signed-in .pf-signed-only { display: contents; }
 .fr-challenge { background: var(--accent); border-color: var(--accent); color: #ffffff; }
 .cl-badges .cl-badge b { font-size: 16px; }
 .cl-badges .cl-badge small { font-size: 13px; }
-.cl-level { display: block; font-family: var(--font-head); font-size: 22px; font-weight: 800; line-height: 1.1; color: #2563eb; }
+.cl-banner { display: block; width: 100%; height: 110px; object-fit: cover; border-radius: var(--radius-xs); margin-bottom: 10px; }
+.pe-banner-prev { display: block; width: 100%; max-width: 320px; height: 100px; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
+.cl-id b { font-size: 22px; line-height: 1.15; }
+
+.cl-id small { display: block; }

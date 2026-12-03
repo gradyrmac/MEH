@@ -61,7 +61,9 @@
   };
 
   // Levels that unlock things. Each one has a line on the level track (LEVEL_REWARDS) below.
-  const UNLOCK = { THEME: 5, CAT: 9, MIDI: 25, GUILD: 30 };
+  const UNLOCK = { THEME: 10, CAT: 9, MIDI: 25, GUILD: 30, BANNER: 50 };
+  // Largest banner picture that can be saved, as text (a data URL). Kept small so a friend's card stays light.
+  const BANNER_MAX_CHARS = 30000;
   // The same unlocks under the old curve, so existing accounts keep what they had.
   const LEGACY_UNLOCK = { THEME: 5, MIDI: 10, GUILD: 25 };
 
@@ -78,7 +80,7 @@
   const LEVEL_REWARDS = [
     { level: 1, text: 'You start here' },
     { level: 2, text: 'Your level shows on your profile card' },
-    { level: UNLOCK.THEME, text: '2 stats and 2 badges on your profile card, and profile card themes' },
+    { level: 5, text: '2 stats and 2 badges on your profile card' },
     { level: 7, text: 'Lucky badge', badge: 'Lucky' },
     { level: UNLOCK.CAT, text: 'Cat theme: buttons that stand alone get cat ears' },
     { level: 12, text: 'Octave badge', badge: 'Octave' },
@@ -88,13 +90,15 @@
     { level: UNLOCK.GUILD, text: 'Guilds, and ranked play with them (coming soon)' },
     { level: 31, text: 'Edo badge', badge: 'Edo' },
     { level: 33, text: 'Architect badge', badge: 'Architect' },
+    { level: UNLOCK.THEME, text: 'Profile card themes: any theme you own can sit on your card' },
     { level: 45, text: '4 stats and 4 badges on your profile card' },
     { level: 50, text: 'Tritone badge', badge: 'Tritone' },
     { level: 64, text: 'Stacked badge', badge: 'Stacked' },
     { level: 67, text: 'Headache badge', badge: 'Headache' },
     { level: 69, text: 'Heh badge', badge: 'Heh' },
-    { level: 88, text: 'Grand badge', badge: 'Grand' }
-  ];
+    { level: 88, text: 'Grand badge', badge: 'Grand' },
+    { level: UNLOCK.BANNER, text: 'Custom profile banner: your own picture, and a theme for the card buttons' }
+  ].sort((a, b) => a.level - b.level);   // in level order, whatever order the rows are typed in
   // Badges given by reaching a level. They pay no XP or Brots of their own, since the level already does.
   const LEVEL_BADGES = LEVEL_REWARDS.filter((r) => r.badge).map((r) => ({
     level: r.level, name: r.badge, id: r.badge.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -137,7 +141,7 @@
     RUN_XP_DIVISOR, BROT_DIVISOR, RUN_BROTS_DIVISOR, BROT_SHARE_TEXT, DAILY_XP_BASE, DAILY_XP_PER_WEEK,
     BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS,
     BADGE_GOALS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
-    LEVEL_REWARDS, LEVEL_BADGES, PRICE, LEGACY_PRICE, LEVEL_THEMES, FRUTIGER_THEMES
+    LEVEL_REWARDS, LEVEL_BADGES, BANNER_MAX_CHARS, PRICE, LEGACY_PRICE, LEVEL_THEMES, FRUTIGER_THEMES
   };
   root.MEH_BALANCE = B;
   if (typeof module !== 'undefined' && module.exports) module.exports = B;

@@ -6,6 +6,28 @@
   const esc = AT.esc;
   const DAY = 864e5;
   // Shrinks a picked picture to a square of the given size, returned as a small JPEG data address that can be saved.
+  // A wide banner for the top of a card: cropped to 640 x 200, then made smaller until it fits the save limit.
+  AT.resizeBanner = (file) => new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 200;
+      const x = c.getContext('2d');
+      const sc = Math.max(640 / img.width, 200 / img.height);
+      const w = 640 / sc, h = 200 / sc;
+      x.drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, 640, 200);
+      URL.revokeObjectURL(url);
+      for (const q of [0.7, 0.5, 0.35]) {
+        const d = c.toDataURL('image/jpeg', q);
+        if (d.length <= BANNER_MAX()) { resolve(d); return; }
+      }
+      reject(new Error('too big'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('picture')); };
+    img.src = url;
+  });
+  const BANNER_MAX = () => window.MEH_BALANCE.BANNER_MAX_CHARS;
   AT.resizeImage = (file, size) => new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -170,11 +192,22 @@
     const l = ledger();
     if (l.top == null) {
       const old = BAL.legacyLevel(earned());
-      l.grants = Object.assign({}, l.grants, { midi: old >= BAL.LEGACY_UNLOCK.MIDI, guild: old >= BAL.LEGACY_UNLOCK.GUILD });
+      l.grants = Object.assign({}, l.grants, {
+        theme: old >= BAL.LEGACY_UNLOCK.THEME,
+        midi: old >= BAL.LEGACY_UNLOCK.MIDI,
+        guild: old >= BAL.LEGACY_UNLOCK.GUILD
+      });
+      l.grantsV = 2;
       l.top = Math.max(level(), old);
       saveLedger(l);
       if (AT.refreshThemes) AT.refreshThemes();
       return;
+    }
+    // Accounts from before the profile theme moved from level 5 to level 10 keep the theme they had.
+    if (l.grantsV !== 2) {
+      l.grants = Object.assign({}, l.grants, { theme: l.top >= BAL.LEGACY_UNLOCK.THEME });
+      l.grantsV = 2;
+      saveLedger(l);
     }
     const now = level();
     if (now <= l.top) return;
@@ -375,7 +408,7 @@
   const ringOk = (id) => { const r = RINGS.find((x) => x.id === id); return !!r && (previewOn() || r.ok()); };
 
   // The published card: three stats, three badges, a ring, an optional MIDI song, a profile theme and the Discord switch.
-  const emptyPub = () => ({ stats: [null, null, null, null], badges: [null, null, null, null], ring: 'none', theme: '', discord: false, midi: null });
+  const emptyPub = () => ({ stats: [null, null, null, null], badges: [null, null, null, null], ring: 'none', theme: '', discord: false, midi: null, banner: null, btnTheme: '' });
   function normalizeMidi(m) {
     if (!m || typeof m.data !== 'string' || !m.data || m.data.length > MIDI_MAX_BYTES * 1.4) return null;
     return { name: String(m.name || 'Song').slice(0, 40), data: m.data };
@@ -393,6 +426,8 @@
     e.theme = typeof p.theme === 'string' ? p.theme : '';
     e.discord = !!p.discord;
     e.midi = normalizeMidi(p.midi);
+    e.banner = typeof p.banner === 'string' && /^data:image\/(jpeg|png);base64,/.test(p.banner) && p.banner.length <= BANNER_MAX() ? p.banner : null;
+    e.btnTheme = typeof p.btnTheme === 'string' && /^[a-z0-9]{1,20}$/.test(p.btnTheme) ? p.btnTheme : '';
     return e;
   }
   const pub = () => normalizePub(P.pub);
@@ -469,16 +504,20 @@
       return `<div class="cl-badge"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`;
     }).join('');
     const midi = p.midi
-      ? `<div class="cl-midi"><span>♫ ${esc(p.midi.name)}</span>${midiUser === who.user
+      ? `<div class="cl-midi" data-theme="${esc(p.btnTheme || '')}"><span>♫ ${esc(p.midi.name)}</span>${midiUser === who.user
           ? `<button class="btn sm warn" data-act="stopMidi" data-user="${esc(who.user)}">Stop</button>`
           : `<button class="btn sm go" data-act="playMidi" data-user="${esc(who.user)}">Play</button>`}</div>`
       : '';
     const noStats = who.note && !stats ? `<p class="muted cl-note">${esc(who.note)}</p>` : '';
+    // Levels start at 2, so a level 1 card shows no level.
+    const lvl = who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
+    const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
     return `<div class="card-live" data-theme="${esc(p.theme || currentTheme())}">
+      ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
-        <div class="cl-id"><b>${esc(who.name)}</b><small>@${esc(who.user)}${who.joined ? ' · ' + esc(who.joined) : ''}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small><span class="cl-level">Level ${who.level}</span></div>
-        ${who.actions ? `<div class="cl-actions">${who.actions}</div>` : ''}
+        <div class="cl-id"><b>${esc(who.name)}</b>${lvl}<small>@${esc(who.user)}${who.joined ? ' · ' + esc(who.joined) : ''}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+        ${who.actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${who.actions}</div>` : ''}
       </div>
       ${midi}
       ${stats ? `<div class="cl-stats">${stats}</div>` : noStats}
@@ -687,12 +726,19 @@
         <h5>Profile theme</h5>
         <select class="sel" data-role="draftTheme" aria-label="Profile theme"></select>
         <p class="muted" data-role="themeHint"></p>
+        <h5>Banner</h5>
+        <div class="pe-midi" data-role="bannerBox"></div>
+        <p class="muted" data-role="bannerHint"></p>
+        <h5>Card buttons</h5>
+        <select class="sel" data-role="btnTheme" aria-label="Card button theme"></select>
+        <p class="muted" data-role="btnHint"></p>
         <h5>Discord</h5>
         <label class="pf-check"><input type="checkbox" data-role="draftDiscord"> Show my linked Discord</label>
         <p class="muted" data-role="discordHint"></p>
       </div>
       <input type="file" accept="image/*" data-role="file" hidden>
       <input type="file" accept=".mid,.midi,audio/midi" data-role="midiFile" hidden>
+      <input type="file" accept="image/*" data-role="bannerFile" hidden>
     </section>`;
   }
 
@@ -755,6 +801,23 @@
     sq('[data-role="themeHint"]').textContent = !rewardOpen('theme')
       ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '.'
       : 'Any theme you own can sit on your card.';
+    const bannerOk = rewardOpen('banner');
+    const bb = sq('[data-role="bannerBox"]');
+    if (bb) {
+      bb.innerHTML = draft.banner
+        ? `<img class="pe-banner-prev" src="${esc(draft.banner)}" alt=""><button class="btn sm" data-act="bannerPick"${bannerOk ? '' : ' disabled'}>Replace</button><button class="btn sm" data-act="bannerRemove"${bannerOk ? '' : ' disabled'}>Remove</button>`
+        : `<button class="btn sm" data-act="bannerPick"${bannerOk ? '' : ' disabled'}>Upload banner</button>`;
+    }
+    sq('[data-role="bannerHint"]').textContent = bannerOk
+      ? 'A wide picture across the top of your card.'
+      : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '. You are level ' + level() + '.';
+    const bsel = sq('[data-role="btnTheme"]');
+    bsel.innerHTML = themeOptionsHTML();
+    bsel.value = draft.btnTheme || '';
+    bsel.disabled = !bannerOk;
+    sq('[data-role="btnHint"]').textContent = bannerOk
+      ? 'The theme for the buttons on your card. Use my current theme follows your app theme.'
+      : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '.';
     const dc = sq('[data-role="draftDiscord"]');
     dc.checked = !!draft.discord;
     dc.disabled = !P.discordLinked;
@@ -1031,6 +1094,12 @@
       } else if (act === 'midiPick') {
         const f = sq('[data-role="midiFile"]');
         if (f) f.click();
+      } else if (act === 'bannerPick') {
+        const f = sq('[data-role="bannerFile"]');
+        if (f) f.click();
+      } else if (act === 'bannerRemove') {
+        draft.banner = null;
+        socUpdate();
       } else if (act === 'midiRemove') {
         draft.midi = null;
         socUpdate();
@@ -1093,6 +1162,16 @@
       const t = e.target;
       if (t.dataset.role === 'draftTheme' && draft) { draft.theme = t.value; socUpdate(); return; }
       if (t.dataset.role === 'draftDiscord' && draft) { draft.discord = t.checked; socUpdate(); return; }
+      if (t.dataset.role === 'btnTheme' && draft) { draft.btnTheme = t.value; socUpdate(); return; }
+      if (t.dataset.role === 'bannerFile') {
+        const f = t.files && t.files[0];
+        t.value = '';
+        if (!f || !draft) return;
+        if (!rewardOpen('banner')) { AT.toast('Banners unlock at level ' + BAL.UNLOCK.BANNER); return; }
+        AT.resizeBanner(f).then((url) => { draft.banner = url; socUpdate(); })
+          .catch(() => AT.toast('That picture is too big. Try a smaller one.'));
+        return;
+      }
       if (t.dataset.role === 'file') {
         const f = t.files && t.files[0];
         if (!f) return;
