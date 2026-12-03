@@ -151,7 +151,7 @@
     AT.addRun && AT.addRun(score);
     AT.recordRun && AT.recordRun({ score });
     setText('[data-role="target"]', 'Score ' + score.toFixed(1) + ' / ' + r.ceil);
-    setText('[data-role="status"]', 'Run finished. Faster matches score higher. The score is worth ' + (score / 10).toFixed(1) + ' XP.');
+    setText('[data-role="status"]', 'Run finished. Faster matches score higher. The score is worth ' + (score / window.MEH_BALANCE.RUN_XP_DIVISOR).toFixed(1) + ' XP.');
     setText('[data-role="progress"]', '');
     setButtons(false);
   }

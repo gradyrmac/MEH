@@ -32,14 +32,14 @@
   const OG_BEFORE = '2027-01-01';
   const USER_RE = /^[a-z0-9_]{3,20}$/;
   const DEFAULT_PIC = 'img/meh-mono.png';   // the desaturated MEH logo, used until someone uploads a picture
-  const THEME_LEVEL = 5;   // profile themes unlock at this level
-  const MIDI_LEVEL = 10;   // the profile MIDI slot unlocks at this level
-  const GUILD_LEVEL = 25;  // making or joining a guild
-  const MAX_LEVEL = 100;
-  // Level curve: each level costs 5 XP more than the one before. Level 2 costs 100 XP, and level 100 costs 590.
-  const levelCost = (L) => 150 + 10 * (L - 1);             // XP to go from level L to level L + 1
-  const LEVEL_START = [0, 0];                             // LEVEL_START[n] = total XP needed to reach level n
-  for (let n = 2; n <= MAX_LEVEL; n++) LEVEL_START[n] = LEVEL_START[n - 1] + levelCost(n - 1);
+  // Numbers (levels, XP, Brots, prices, rewards) live in js/balance.js. Change them there.
+  const BAL = window.MEH_BALANCE;
+  const MAX_LEVEL = BAL.MAX_LEVEL;
+  const levelCost = BAL.levelCost;
+  const LEVEL_START = BAL.LEVEL_START;
+  const THEME_LEVEL = BAL.UNLOCK.THEME;   // profile themes unlock at this level
+  const MIDI_LEVEL = BAL.UNLOCK.MIDI;     // the profile MIDI slot unlocks at this level
+  const GUILD_LEVEL = BAL.UNLOCK.GUILD;   // making or joining a guild
   const MIDI_MAX_BYTES = 300000;   // profile MIDI files are kept small so they fit on this device
   // Preview unlocks (everything unlocked, max level, every badge, the sample friend, extra Brots) are for the admin account only.
   // The server sets the flag at sign-in. Everyone else sees the real numbers.
@@ -151,9 +151,9 @@
 
   /* ---------- XP: streak days, badges and ear runs ---------- */
   // Each day you open the site earns 10 XP, plus 1 more for every full week of streak. No cap: progress is steady, it just takes time.
-  const dailyXp = (s) => (s < 1 ? 10 : 10 + Math.floor((s - 1) / 7));
-  // Each day you open the site also earns Brots: one fifth of that day's XP, so 2 Brots at first. No cap.
-  const streakBrots = (s) => Math.floor(dailyXp(s) / 5);
+  const dailyXp = (s) => (s < 1 ? BAL.DAILY_XP_BASE : BAL.DAILY_XP_BASE + BAL.DAILY_XP_PER_WEEK * Math.floor((s - 1) / 7));
+  // Each day you open the site also earns Brots: a share of that day's XP (BROT_DIVISOR in balance.js). No cap.
+  const streakBrots = (s) => Math.floor(dailyXp(s) / BAL.BROT_DIVISOR);
   function ledger() {
     try { return Object.assign({ xp: 0, day: '' }, JSON.parse(localStorage.getItem(XP_KEY))); } catch (e) { return { xp: 0, day: '' }; }
   }
@@ -184,41 +184,40 @@
     const after = before + Math.max(0, Number(score) || 0);
     e.score = after;
     // XP and Brots are worked out from the running total, so short runs add up instead of rounding to zero.
-    const xp = Math.floor(after / 10) - Math.floor(before / 10);
-    const brots = Math.floor(after / 50) - Math.floor(before / 50);
+    const xp = Math.floor(after / BAL.RUN_XP_DIVISOR) - Math.floor(before / BAL.RUN_XP_DIVISOR);
+    const brots = Math.floor(after / BAL.RUN_BROTS_DIVISOR) - Math.floor(before / BAL.RUN_BROTS_DIVISOR);
     try { localStorage.setItem(ECON_KEY, JSON.stringify(e)); } catch (err) { /* not saved */ }
     renderChip();
     return { xp, brots };
   };
 
   // Badges are placeholders. Names and wording are drafts for the real creative pass later.
-  const BADGE_XP = 50;
-  const BADGE_BROTS = 50;   // every badge you hold pays this many Brots, once
+  const { BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, BADGE_GOALS: G } = BAL;
   // Read by the FAQ, so its numbers always match the code.
-  AT.rules = { BADGE_XP, BADGE_BROTS, REFERRAL_XP: 250, REFERRAL_BROTS: 250, MAX_LEVEL };
+  AT.balance = BAL;
   AT.levelCost = levelCost;
   AT.xpForLevel = (n) => LEVEL_START[Math.max(1, Math.min(n, MAX_LEVEL))];
   const BADGES = [
-    { id: 'brovertone', name: 'Brovertone', desc: 'Add 5 friends', ok: () => accepted().length >= 5 },
+    { id: 'brovertone', name: 'Brovertone', desc: `Add ${G.friendsBrovertone} friends`, ok: () => accepted().length >= G.friendsBrovertone },
     { id: 'og', name: 'OG', desc: 'Joined before 2027', ok: () => isOG() },
-    { id: 'week', name: 'Week Warrior', desc: '7-day streak', ok: () => streak() >= 7 },
-    { id: 'hundred', name: 'Hundred Club', desc: '100-day streak', ok: () => streak() >= 100 },
-    { id: 'magnet', name: 'L’aimant', desc: '10 friends', ok: () => accepted().length >= 10 },
+    { id: 'week', name: 'Week Warrior', desc: `${G.weekStreak}-day streak`, ok: () => streak() >= G.weekStreak },
+    { id: 'hundred', name: 'Hundred Club', desc: `${G.hundredStreak}-day streak`, ok: () => streak() >= G.hundredStreak },
+    { id: 'magnet', name: 'L’aimant', desc: `${G.friendsMagnet} friends`, ok: () => accepted().length >= G.friendsMagnet },
     { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => realStats().misses >= 1 },
     { id: 'pitch', name: 'Test Taker', desc: '100% on a quiz', ok: () => (realStats().perfect || 0) >= 1 },
     { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => realStats().runs >= 1 },
     { id: 'discord', name: 'Discord linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
     { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified },
     { id: 'locked', name: 'Locked In', desc: '100% on the maximum question count', ok: () => (realStats().maxClean || 0) >= 1 },
-    { id: 'bread', name: 'Bread', desc: 'Earn 1,000 Brots', ok: () => earned() >= 1000 },
-    { id: 'bakery', name: 'Bakery', desc: 'Earn 10,000 Brots', ok: () => earned() >= 10000 },
-    { id: 'better', name: 'I’m Better', desc: 'Reach level 100', ok: () => level() >= MAX_LEVEL },
+    { id: 'bread', name: 'Bread', desc: `Earn ${G.bread.toLocaleString()} Brots`, ok: () => brotsEarned() >= G.bread },
+    { id: 'bakery', name: 'Bakery', desc: `Earn ${G.bakery.toLocaleString()} Brots`, ok: () => brotsEarned() >= G.bakery },
+    { id: 'better', name: 'I’m Better', desc: `Reach level ${MAX_LEVEL}`, ok: () => level() >= MAX_LEVEL },
     { id: 'wheels', name: 'Training Wheels', desc: 'Finish a training run on the easiest settings', ok: () => (realStats().easyRuns || 0) >= 1 },
-    { id: 'master', name: 'Master', desc: 'Sonuscore above 900', ok: () => realStats().bestScore > 900 },
+    { id: 'master', name: 'Master', desc: `Sonuscore above ${G.masterScore}`, ok: () => realStats().bestScore > G.masterScore },
     { id: 'jumped', name: 'Jumped the gun', desc: 'Answer before the second note', ok: () => (realStats().jumps || 0) >= 1 },
     { id: 'yikes', name: 'Yikes', desc: 'Score 0 on a quiz', ok: () => (realStats().zeros || 0) >= 1 },
     { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified },
-    { id: 'leader', name: 'Leader', desc: 'Get 10 referrals', ok: () => (AT.refCount || 0) >= 10 }
+    { id: 'leader', name: 'Leader', desc: `Get ${G.referralsLeader} referrals`, ok: () => (AT.refCount || 0) >= G.referralsLeader }
   ];
   const badgeById = (id) => BADGES.find((b) => b.id === id);
   const hasBadge = (b) => previewOn() || b.ok();
@@ -227,7 +226,7 @@
   // Brots are the shop currency. From play you earn one Brot for every five XP, and spending them never lowers your XP.
   const FREE_THEMES = ['modern', 'moderndark'];
   // The Frutiger themes come with one pack, which only a verified school email can unlock. No Brots.
-  const FRUTIGER = ['aero', 'dark', 'technozen', 'xp'];
+  const FRUTIGER = BAL.FRUTIGER_THEMES;
   const FRUT_NAMES = { aero: 'Frutiger Aero', dark: 'Dark Aero', technozen: 'Technozen', xp: 'Windows XP' };
   // Fixed colours for the pack chips, so each one shows its own theme whatever is equipped.
   const FRUT_LOOK = {
@@ -237,30 +236,19 @@
     xp: 'linear-gradient(#3c8a1f, #1f5fc2)'
   };
   const SHOP = [
-    { id: 'frutiger', name: 'Frutiger pack', price: 0, pack: true, needs: 'Link school email', blurb: 'Four Frutiger themes. A verified school email unlocks the pack and gives 1000 Brots.' },
-    { id: 'galaxy', name: 'Galaxy', price: 3000, blurb: 'Deep space, stars and violet light.' },
-    { id: 'royalty', name: 'Royalty', price: 2000, blurb: 'Gold on deep purple.' },
-    { id: 'heat', name: 'Heat', price: 1500, blurb: 'Fire colours, orange to red.' },
-    { id: 'cloud9', name: 'Cloud 9', price: 1200, blurb: 'Just you, in the sky.' },
-    { id: 'blossom', name: 'Cherry Blossom', price: 1000, blurb: 'Soft pink petals that fall.' },
-    { id: 'sunflower', name: 'Sunflower', price: 1000, blurb: 'Warm yellow, brown and sunflowers.' },
-    { id: 'mono', name: 'The Void', price: 800, blurb: 'Black and white, inverted.' },
-    { id: 'synth', name: 'Synthwave', price: 1500, blurb: 'Neon grid and a pink sun.' },
-    { id: 'forest', name: 'Forest', price: 1500, blurb: 'Pines, moss and a serif heading.' },
+    { id: 'frutiger', name: 'Frutiger pack', price: 0, pack: true, needs: 'Link school email', blurb: `Four Frutiger themes. A verified school email unlocks the pack and gives ${BAL.FRUTIGER_PACK_BROTS} Brots.` },
+    { id: 'galaxy', name: 'Galaxy', price: BAL.PRICE.galaxy, blurb: 'Deep space, stars and violet light.' },
+    { id: 'royalty', name: 'Royalty', price: BAL.PRICE.royalty, blurb: 'Gold on deep purple.' },
+    { id: 'heat', name: 'Heat', price: BAL.PRICE.heat, blurb: 'Fire colours, orange to red.' },
+    { id: 'cloud9', name: 'Cloud 9', price: BAL.PRICE.cloud9, blurb: 'Just you, in the sky.' },
+    { id: 'blossom', name: 'Cherry Blossom', price: BAL.PRICE.blossom, blurb: 'Soft pink petals that fall.' },
+    { id: 'sunflower', name: 'Sunflower', price: BAL.PRICE.sunflower, blurb: 'Warm yellow, brown and sunflowers.' },
+    { id: 'mono', name: 'The Void', price: BAL.PRICE.mono, blurb: 'Black and white, inverted.' },
+    { id: 'synth', name: 'Synthwave', price: BAL.PRICE.synth, blurb: 'Neon grid and a pink sun.' },
+    { id: 'forest', name: 'Forest', price: BAL.PRICE.forest, blurb: 'Pines, moss and a serif heading.' },
     { id: 'xmas', name: 'Christmas 2026', price: 0, og: true, needs: 'Joined before 2027', blurb: 'A winter theme for early accounts, like an OG token.' }
   ];
 
-  // Level track: what each level gives. Nothing here is bought, it is all earned by XP.
-  const TRACK_REWARDS = {
-    1: 'Where it starts',
-    2: 'Level badge on your profile',
-    3: 'A custom song on your profile (coming soon)',
-    5: 'Pick any theme you own for your profile card',
-    8: 'Extra profile frames (coming soon)',
-    10: 'Profile MIDI: a song that plays on your card',
-    15: 'More Shop themes first (coming soon)',
-    20: 'Extra badge slot (coming soon)'
-  };
 
   function unlocks() {
     try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)) || []; } catch (e) { return []; }
@@ -275,9 +263,9 @@
   const earnedBadges = () => BADGES.filter((b) => !STATUS_BADGES.includes(b.id) && hasBadge(b));
   AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS, status: STATUS_BADGES.includes(b.id) }));
   // XP: level progress. Streak XP, ear-run XP, badge XP and referral XP.
-  const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + Math.floor((econ().score || 0) / 10) + earnedBadges().length * BADGE_XP + (AT.refBonus || 0));
+  const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + Math.floor((econ().score || 0) / BAL.RUN_XP_DIVISOR) + earnedBadges().length * BADGE_XP + (AT.refXp || 0));
   // Brots: the shop currency. Streak Brots, ear-run Brots and badge Brots. Spending never lowers either total.
-  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + Math.floor((econ().score || 0) / 50) + earnedBadges().length * BADGE_BROTS + (AT.refBonus || 0));
+  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + Math.floor((econ().score || 0) / BAL.RUN_BROTS_DIVISOR) + earnedBadges().length * BADGE_BROTS + (AT.refBrots || 0));
   const earned = () => (previewOn() ? Math.max(realEarned(), LEVEL_START[MAX_LEVEL]) : realEarned());
   const spent = () => SHOP.filter((i) => unlocks().includes(i.id)).reduce((s, i) => s + (i.price || 0), 0);
   const balance = () => brotsEarned() + previewBrots() - spent();
@@ -524,12 +512,11 @@
   }
 
   function trackHTML() {
-    const nodes = [];
-    for (let lvl = 1; lvl <= 20; lvl++) {
-      const state = level() >= lvl ? 'done' : (level() + 1 === lvl ? 'next' : 'locked');
-      nodes.push(`<div class="skill-node ${state}"><b>Level ${lvl}</b><span>${esc(TRACK_REWARDS[lvl] || 'Keep going')}</span></div>`);
-    }
-    return nodes.join('');
+    const next = BAL.LEVEL_REWARDS.find((r) => r.level > level());
+    return BAL.LEVEL_REWARDS.map((r) => {
+      const state = level() >= r.level ? 'done' : (next && next.level === r.level ? 'next' : 'locked');
+      return `<div class="skill-node ${state}"><b>Level ${r.level}</b><span>${esc(r.text)}</span></div>`;
+    }).join('');
   }
 
   AT.define({
@@ -569,12 +556,12 @@
           <div class="pf-live" data-role="live"></div>
           <div class="pf-refer">
             <b>Refer a friend</b>
-            <span>When your friend makes an account, they enter your @username. You both get 250 Brots and 250 XP, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
+            <span>When your friend makes an account, they enter your @username. You both get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
           </div>
           <div class="pf-school">
             <b>School email</b>
-            <span>Verify one to unlock the Frutiger pack and get 1000 Brots. It is kept separate from your account email.</span>
+            <span>Verify one to unlock the Frutiger pack and get ${BAL.FRUTIGER_PACK_BROTS} Brots. It is kept separate from your account email.</span>
             <button class="btn sm" data-act="schoolSoon">Verify school email</button>
           </div>
           </div>
@@ -1174,7 +1161,7 @@
     const bal = balance();
     shopRoot.innerHTML = `
       <div class="pf">
-        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at one fifth of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
+        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at ${BAL.BROT_SHARE_TEXT} of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats shop-stats">
           ${symStat(bal, 'brots')}
           ${symStat(earned(), 'xp')}

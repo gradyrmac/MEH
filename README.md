@@ -29,6 +29,12 @@ A free, in-browser tone lab for musicians. It is plain HTML, CSS and JavaScript 
 - Nothing is saved on a server. Share links carry your setup in the link itself.
 - Everything the feedback form sends goes to Web3Forms, then to your inbox.
 
+## Balance: levels, XP, Brots and prices
+
+Every number that sets how the game plays lives in `js/balance.js`: the level curve, XP and Brots from play, streak and referral rewards, badge goals, Shop prices, unlock levels and the level track. The profile, Shop, level track and FAQ all read from it, so change a number there and the rest follows.
+
+After any change, run `node tests/balance.test.js`. It checks that the level curve keeps rising, that every unlock has a line on the level track, that every priced theme has its colours in `css/themes.css`, and that the Shop, profile and FAQ have no typed-in balance numbers.
+
 ## Accounts and friends (server)
 
 The server runs as Cloudflare Pages Functions in `functions/`. Accounts, sessions, progress saves and friends live in a D1 database.

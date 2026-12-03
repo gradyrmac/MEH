@@ -1,5 +1,5 @@
 /* Section: FAQ. How XP, Brots, Sonuscore, streaks and badges work, plus what MEH records and how to opt out.
-   The numbers come from AT.rules and AT.badgeList (set in sec-profile.js), so this page always matches the code.
+   The numbers come from window.MEH_BALANCE (js/balance.js) and AT.badgeList (set in sec-profile.js), so this page always matches the code.
    Also holds AT.track, which sends anonymous visit and run records (see the privacy policy). */
 (function () {
   'use strict';
@@ -60,28 +60,28 @@
   function badgeRows() {
     const list = AT.badgeList ? AT.badgeList() : [];
     return list.map((b) => {
-      const reward = b.status ? 'Status badge, no extra reward' : (b.brots ? '+' + n(b.brots) + ' Brots' : 'No Brots') + ' and ' + n(AT.rules.BADGE_XP) + ' XP';
+      const reward = b.status ? 'Status badge, no extra reward' : (b.brots ? '+' + n(b.brots) + ' Brots' : 'No Brots') + ' and ' + n(window.MEH_BALANCE.BADGE_XP) + ' XP';
       return `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.desc)}</td><td>${esc(reward)}</td></tr>`;
     }).join('');
   }
 
   function faqHTML() {
-    const R = AT.rules || { BADGE_XP: 50, BADGE_BROTS: 50, REFERRAL_XP: 250, REFERRAL_BROTS: 250, MAX_LEVEL: 100 };
+    const R = AT.balance || window.MEH_BALANCE;
     return `
     <div class="faq">
       <p class="faq-lead">Short answers first, then the detail. Every number here is the number the site uses.</p>
 
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
-        <p><b>XP</b> decides your level. Each level costs 10 XP more than the one before: ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
-        <p><b>Brots</b> are the Shop currency. From play they come at one fifth of your XP: a run with Sonuscore 500 gives 50 XP and 10 Brots. Badges and referrals pay the same amount of each. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
+        <p><b>XP</b> decides your level. Going from level L to L + 1 costs ${R.LEVEL_BASE_XP} + ${R.LEVEL_STEP_XP} × L² XP, so each step costs more than the last. That is ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
+        <p><b>Brots</b> are the Shop currency. From play they come at ${R.BROT_SHARE_TEXT} of your XP: a run with Sonuscore 500 gives ${n(500 / R.RUN_XP_DIVISOR)} XP and ${n(500 / R.RUN_BROTS_DIVISOR)} Brots. Badges pay what the badge list says, and each referral pays both people ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
       </details>
 
       <details class="faq-item">
         <summary>How do I get XP?</summary>
         <ul>
-          <li><b>Opening MEH:</b> 10 XP a day on your streak, plus 1 more for each full week of streak. There is no cap.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 10.</li>
+          <li><b>Opening MEH:</b> ${n(R.DAILY_XP_BASE)} XP a day on your streak, plus ${n(R.DAILY_XP_PER_WEEK)} more for each full week of streak. There is no cap.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ ${R.RUN_XP_DIVISOR}.</li>
           <li><b>Badges:</b> ${n(R.BADGE_XP)} XP for each badge you hold.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_XP)} XP when you refer someone, and ${n(R.REFERRAL_XP)} XP when someone refers you.</li>
         </ul>
@@ -90,8 +90,8 @@
       <details class="faq-item">
         <summary>How do I get Brots?</summary>
         <ul>
-          <li><b>Opening MEH:</b> one fifth of your daily XP, so 2 Brots a day at first. There is no cap.</li>
-          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ 50, added up over all your runs, so short runs count too.</li>
+          <li><b>Opening MEH:</b> ${R.BROT_SHARE_TEXT} of your daily XP, so ${n(R.DAILY_XP_BASE / R.BROT_DIVISOR)} Brots a day at first. There is no cap.</li>
+          <li><b>Speedrun and Streak runs:</b> your Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all your runs, so short runs count too.</li>
           <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. The full list is below.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>
@@ -125,7 +125,7 @@
           <li>A 120 second run.</li>
           <li>Every interval in the pool.</li>
         </ol>
-        <p>Then answer correctly and in about a second or less. A run with all six settings, perfect accuracy and answers near one second scores about 950. That is the Master range. Master is above 900.</p>
+        <p>Then answer correctly and in about a second or less. A run with all six settings, perfect accuracy and answers near one second scores about 950. That is the Master range. Master is above ${R.BADGE_GOALS.masterScore}.</p>
       </details>
 
       <details class="faq-item">

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const AT = window.AT;
+  const B = window.MEH_BALANCE;   // rewards and referral amounts, see js/balance.js
   const esc = AT.esc;
   const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.econ', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
   const SAVE_EVERY = 60 * 1000;
@@ -132,9 +133,10 @@
       const refs = (state.referral && state.referral.referrals) || 0;
       state.referral = { referredBy: r.data.referredBy, referrals: refs };
       state.referOpen = false;
-      AT.refBonus = 250 + refs * 250;
+      AT.refXp = B.REFERRAL_XP + refs * B.REFERRAL_XP;
+      AT.refBrots = B.REFERRAL_BROTS + refs * B.REFERRAL_BROTS;
       if (AT.renderChip) AT.renderChip();
-      state.msg = 'Referral saved. You both get 250 Brots and 250 XP.';
+      state.msg = `Referral saved. You both get ${B.REFERRAL_BROTS} Brots and ${B.REFERRAL_XP} XP.`;
       if (AT.toast) AT.toast(state.msg);
     } else {
       state.msg = (r.data && r.data.error) || 'That did not work. Try again.';
@@ -253,8 +255,9 @@
     state.user = r.ok && r.data.user ? r.data.user : null;
     const ref = (r.ok && r.data.referral) || {};
     state.referral = state.user ? ref : null;
-    // XP from referrals: 250 for being referred, and 250 for each person you referred.
-    AT.refBonus = state.user ? (ref.referredBy ? 250 : 0) + (Number(ref.referrals) || 0) * 250 : 0;
+    // Referral XP and Brots: one share for being referred, and one share for each person you referred.
+    AT.refXp = state.user ? (ref.referredBy ? B.REFERRAL_XP : 0) + (Number(ref.referrals) || 0) * B.REFERRAL_XP : 0;
+    AT.refBrots = state.user ? (ref.referredBy ? B.REFERRAL_BROTS : 0) + (Number(ref.referrals) || 0) * B.REFERRAL_BROTS : 0;
     // How many people you referred. The Leader badge and the Referrals stat read this.
     AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
     if (AT.renderChip) AT.renderChip();
