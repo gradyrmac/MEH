@@ -441,8 +441,8 @@ canvas.roll { border-radius: var(--radius-xs); }
 .splash.out { opacity: 0; pointer-events: none; }
 .splash[hidden] { display: none; }
 .splash-logo {
-  display: grid; justify-items: center; gap: 12px; padding: 14px; background: none; border: 0; cursor: pointer;
-  color: var(--text); font: inherit; border-radius: var(--radius);
+  display: block; padding: 0; background: none; border: 0; cursor: pointer;
+  color: var(--text); font: inherit; border-radius: 50%;
 }
 .splash-logo .orb { width: 110px; height: 110px; }
 .splash-name { font-family: var(--font-head); font-size: 34px; font-weight: 700; color: var(--text); }

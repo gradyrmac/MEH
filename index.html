@@ -107,9 +107,9 @@
 <div class="splash" id="splash" role="dialog" aria-label="Welcome to MEH">
   <button class="splash-logo" id="splashLogo" type="button" aria-label="Tap to continue">
     <img class="logo-img" src="img/meh-logo.png" alt="">
-    <span class="splash-name">MEH</span>
-    <span class="brand-sub">Music Megatool</span>
   </button>
+  <span class="splash-name">MEH</span>
+  <span class="brand-sub">Music Megatool</span>
   <p class="splash-streak" id="splashStreak"></p>
   <p class="muted splash-hint">Tap the logo to continue</p>
 </div>
@@ -151,7 +151,10 @@
         <button class="btn go" id="enable">Enable sound</button>
         <button class="btn warn" id="haltAll">Halt all</button>
       </div>
-      <button class="profile-chip" id="profileBtn" data-room="profile" aria-label="Your profile"></button>
+      <div class="profile-chip" id="profileChip">
+        <span class="chip-name" data-role="chipName"></span>
+        <button class="chip-pic" id="profileBtn" data-room="profile" aria-label="Your profile"></button>
+      </div>
       <div class="chip-group">
         <button class="chip-btn" id="inboxBtn" data-act="inbox" aria-label="Inbox" title="Inbox"><span class="ico ico-inbox" aria-hidden="true"></span><span class="inbox-badge" data-role="inboxBadge" hidden></span></button>
         <button class="chip-btn" id="socialBtn" data-room="social" aria-label="Social" title="Social"><span class="ico ico-social" aria-hidden="true"></span></button>

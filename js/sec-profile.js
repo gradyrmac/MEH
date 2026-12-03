@@ -313,7 +313,9 @@
   function renderChip() {
     const b = document.getElementById('profileBtn');
     if (!b) return;
-    b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span><span class="chip-name">${esc(P.display)}</span>`;
+    b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span>`;
+    const n = document.querySelector('#profileChip .chip-name');
+    if (n) n.textContent = P.display || '';
   }
   AT.renderChip = renderChip;
 
@@ -839,9 +841,9 @@
     const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
     return `<div class="pf-friend-wrap">
       <div class="pf-friend">
-        <div class="fr-name"><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></div>
-        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}" aria-label="View ${esc(f.name)}'s profile"${viewable ? '' : ' disabled'}>
+        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>
           <i>${avatar}</i>
+          <span><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></span>
         </button>
         <div class="fr-actions">
           <button class="btn sm" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>View profile</button>
