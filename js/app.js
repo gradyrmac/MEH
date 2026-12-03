@@ -10,7 +10,7 @@
   const THEME_GROUPS = [
     { name: 'Frutiger', items: [['aero', 'Frutiger Aero'], ['dark', 'Dark Aero'], ['technozen', 'Technozen'], ['xp', 'Windows XP']] },
     { name: 'Modern', items: [['modern', 'Light'], ['moderndark', 'Dark']] },
-    { name: 'More', items: [['blossom', 'Cherry Blossom'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'The Void'], ['galaxy', 'Galaxy'], ['royalty', 'Royalty'], ['heat', 'Heat'], ['cloud9', 'Cloud 9'], ['xmas', 'Christmas 2026']] }
+    { name: 'More', items: [['blossom', 'Cherry Blossom'], ['cat', 'Cat'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['sunflower', 'Sunflower'], ['mono', 'The Void'], ['galaxy', 'Galaxy'], ['royalty', 'Royalty'], ['heat', 'Heat'], ['cloud9', 'Cloud 9'], ['xmas', 'Christmas 2026']] }
   ];
   const THEMES = THEME_GROUPS.reduce((all, g) => all.concat(g.items), []);
 

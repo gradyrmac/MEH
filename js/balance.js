@@ -1,7 +1,7 @@
 /* Balance: every number that sets levels, XP, Brots, prices, unlocks, badge goals and level rewards.
  *
  * Change a number here and everything that shows it follows: the Shop prices and blurbs, the level track,
- * the badge list, the FAQ, the referral text and the XP and Brots rules in the code.
+ * the level badges, the stat slots, the FAQ, the referral text and the XP and Brots rules in the code.
  * Run `node tests/balance.test.js` after a change. It fails if the pieces stop agreeing.
  *
  * This file loads first (see index.html). It must not depend on anything else.
@@ -10,12 +10,17 @@
   const MAX_LEVEL = 100;
 
   // Level curve. The step from level L to L + 1 costs LEVEL_BASE_XP + LEVEL_STEP_XP × L².
-  // That gives a steep climb without a pure exponential: the step from 99 to 100 costs about 1,900 times the step from 1 to 2.
+  // Level 2 costs 37 XP. The step from 99 to 100 costs about 1,850 times that.
   const LEVEL_BASE_XP = 30;
   const LEVEL_STEP_XP = 7;
   const levelCost = (L) => LEVEL_BASE_XP + LEVEL_STEP_XP * L * L;   // XP to go from level L to level L + 1
   const LEVEL_START = [0, 0];                                       // LEVEL_START[n] = total XP needed to reach level n
   for (let n = 2; n <= MAX_LEVEL; n++) LEVEL_START[n] = LEVEL_START[n - 1] + levelCost(n - 1);
+
+  // The curve before the change above (150 + 10 for each level). Used once, to keep the rewards existing accounts already earned.
+  const LEGACY_LEVEL_START = [0, 0];
+  for (let n = 2; n <= MAX_LEVEL; n++) LEGACY_LEVEL_START[n] = LEGACY_LEVEL_START[n - 1] + (150 + 10 * (n - 2));
+  const legacyLevel = (xp) => { let L = 1; while (L < MAX_LEVEL && xp >= LEGACY_LEVEL_START[L + 1]) L++; return L; };
 
   // XP and Brots from play.
   const RUN_XP_DIVISOR = 10;                                        // a finished run gives Sonuscore ÷ 10 XP
@@ -33,6 +38,16 @@
   const REFERRAL_BROTS = 250;      // Brots for each side of a referral
   const FRUTIGER_PACK_BROTS = 1000; // Brots for verifying a school email
 
+  // Brots paid for each level you reach that has no named reward on the track. From each level up to the next tier.
+  const BROT_TIERS = [
+    { from: 2, brots: 50 },
+    { from: 10, brots: 100 },
+    { from: 20, brots: 500 },
+    { from: 25, brots: 1000 },
+    { from: 50, brots: 1500 },
+    { from: 75, brots: 2000 }
+  ];
+
   // Goals for badges that have a number in them.
   const BADGE_GOALS = {
     friendsBrovertone: 5,
@@ -45,10 +60,55 @@
     masterScore: 900    // Sonuscore above this
   };
 
-  // Levels that unlock things. The level track reads these, so changing one moves its line on the track.
-  const UNLOCK = { THEME: 5, MIDI: 10, GUILD: 25 };
+  // Levels that unlock things. Each one has a line on the level track (LEVEL_REWARDS) below.
+  const UNLOCK = { THEME: 5, CAT: 9, MIDI: 25, GUILD: 30 };
+  // The same unlocks under the old curve, so existing accounts keep what they had.
+  const LEGACY_UNLOCK = { THEME: 5, MIDI: 10, GUILD: 25 };
 
-  // Shop prices in Brots, by theme id. Themes not listed here are free or come from a pack or the OG token.
+  // Profile card slots: how many stats and how many badges you can show, by level.
+  const STAT_SLOTS = [
+    { level: 1, slots: 1 },
+    { level: 5, slots: 2 },
+    { level: 15, slots: 3 },
+    { level: 45, slots: 4 }
+  ];
+  const statSlots = (L) => STAT_SLOTS.filter((s) => L >= s.level).pop().slots;
+
+  // The level track. Every entry is a reward you can see on the track. A badge entry also names the badge it gives.
+  const LEVEL_REWARDS = [
+    { level: 1, text: 'You start here' },
+    { level: 2, text: 'Your level shows on your profile card' },
+    { level: UNLOCK.THEME, text: '2 stats and 2 badges on your profile card, and profile card themes' },
+    { level: 7, text: 'Lucky badge', badge: 'Lucky' },
+    { level: UNLOCK.CAT, text: 'Cat theme: buttons that stand alone get cat ears' },
+    { level: 12, text: 'Octave badge', badge: 'Octave' },
+    { level: 15, text: '3 stats and 3 badges on your profile card' },
+    { level: 20, text: 'Perfect 4th badge', badge: 'Perfect 4th' },
+    { level: UNLOCK.MIDI, text: 'Profile MIDI: play your song with a start and stop button' },
+    { level: UNLOCK.GUILD, text: 'Guilds, and ranked play with them (coming soon)' },
+    { level: 31, text: 'Edo badge', badge: 'Edo' },
+    { level: 33, text: 'Architect badge', badge: 'Architect' },
+    { level: 45, text: '4 stats and 4 badges on your profile card' },
+    { level: 50, text: 'Tritone badge', badge: 'Tritone' },
+    { level: 64, text: 'Stacked badge', badge: 'Stacked' },
+    { level: 67, text: 'Headache badge', badge: 'Headache' },
+    { level: 69, text: 'Heh badge', badge: 'Heh' },
+    { level: 88, text: 'Grand badge', badge: 'Grand' }
+  ];
+  // Badges given by reaching a level. They pay no XP or Brots of their own, since the level already does.
+  const LEVEL_BADGES = LEVEL_REWARDS.filter((r) => r.badge).map((r) => ({
+    level: r.level, name: r.badge, id: r.badge.toLowerCase().replace(/[^a-z0-9]/g, '')
+  }));
+  const NAMED_LEVELS = LEVEL_REWARDS.map((r) => r.level);
+  // Brots for a level you reach. Levels with a named reward pay none; the rest follow BROT_TIERS.
+  const levelBrots = (L) => {
+    if (NAMED_LEVELS.includes(L)) return 0;
+    let brots = 0;
+    for (const t of BROT_TIERS) if (L >= t.from) brots = t.brots;
+    return brots;
+  };
+
+  // Shop prices in Brots, by theme id. Themes not listed here are free, come from a pack, from the OG token or from a level.
   const PRICE = {
     galaxy: 25000,
     royalty: 16500,
@@ -60,25 +120,24 @@
     synth: 12500,
     forest: 12500
   };
+  // What each theme cost before the price change. Anything bought then still costs this, so nobody's balance drops.
+  const LEGACY_PRICE = {
+    galaxy: 3000, royalty: 2000, heat: 1500, cloud9: 1200, blossom: 1000,
+    sunflower: 1000, mono: 800, synth: 1500, forest: 1500
+  };
+
+  // Themes that come from a level: theme id -> the level that unlocks it.
+  const LEVEL_THEMES = { cat: UNLOCK.CAT };
 
   // The Frutiger pack: four themes unlocked by one verified school email.
   const FRUTIGER_THEMES = ['aero', 'dark', 'technozen', 'xp'];
 
-  // Level rewards that are live today, in order. Only real features go here.
-  // Each entry's level is read from UNLOCK where it has one, so the track can't drift from the gate it describes.
-  const LEVEL_REWARDS = [
-    { level: 1, text: 'Where it starts' },
-    { level: 2, text: 'Your level shows on your profile card' },
-    { level: UNLOCK.THEME, text: 'Pick any theme you own for your profile card' },
-    { level: UNLOCK.MIDI, text: 'Profile MIDI: a song that plays on your card' },
-    { level: UNLOCK.GUILD, text: 'Make or join a guild (coming soon)' }
-  ];
-
   const B = {
-    MAX_LEVEL, LEVEL_BASE_XP, LEVEL_STEP_XP, levelCost, LEVEL_START,
+    MAX_LEVEL, LEVEL_BASE_XP, LEVEL_STEP_XP, levelCost, LEVEL_START, LEGACY_LEVEL_START, legacyLevel,
     RUN_XP_DIVISOR, BROT_DIVISOR, RUN_BROTS_DIVISOR, BROT_SHARE_TEXT, DAILY_XP_BASE, DAILY_XP_PER_WEEK,
     BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS,
-    BADGE_GOALS, UNLOCK, PRICE, FRUTIGER_THEMES, LEVEL_REWARDS
+    BADGE_GOALS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
+    LEVEL_REWARDS, LEVEL_BADGES, PRICE, LEGACY_PRICE, LEVEL_THEMES, FRUTIGER_THEMES
   };
   root.MEH_BALANCE = B;
   if (typeof module !== 'undefined' && module.exports) module.exports = B;

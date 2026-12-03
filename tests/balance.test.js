@@ -14,41 +14,76 @@ check('the level curve rises every step', () => {
   for (let L = 1; L < B.MAX_LEVEL; L++) assert(B.levelCost(L + 1) > B.levelCost(L), 'step ' + L + ' is not harder than step ' + (L - 1));
 });
 
-check('the last step is far harder than the first (insanely harder, not a runaway exponential)', () => {
+check('the last step is far harder than the first, but not a runaway exponential', () => {
   const ratio = B.levelCost(B.MAX_LEVEL - 1) / B.levelCost(1);
-  assert(ratio >= 1000, 'ratio ' + ratio.toFixed(0) + ' is too small');
-  assert(ratio <= 5000, 'ratio ' + ratio.toFixed(0) + ' is too large');
+  assert(ratio >= 1000 && ratio <= 5000, 'ratio ' + ratio.toFixed(0));
 });
 
-check('level totals are in step with the curve', () => {
+check('level totals match the curve', () => {
   assert.strictEqual(B.LEVEL_START[2], B.levelCost(1));
   assert.strictEqual(B.LEVEL_START[B.MAX_LEVEL], B.LEVEL_START[B.MAX_LEVEL - 1] + B.levelCost(B.MAX_LEVEL - 1));
 });
 
-check('every unlock level has a line on the level track, and the track is in level order', () => {
+check('every unlock has a line on the level track', () => {
   for (const [key, level] of Object.entries(B.UNLOCK)) {
     assert(B.LEVEL_REWARDS.some((r) => r.level === level), 'no level track line for ' + key);
   }
+});
+
+check('the track is in level order, with no placeholder text', () => {
   const levels = B.LEVEL_REWARDS.map((r) => r.level);
   assert.deepStrictEqual(levels, levels.slice().sort((a, b) => a - b));
   for (const r of B.LEVEL_REWARDS) {
     assert(r.level >= 1 && r.level <= B.MAX_LEVEL, 'level out of range: ' + r.level);
     assert(r.text && r.text.trim(), 'empty track text at level ' + r.level);
-    assert(!/keep going|coming soon/i.test(r.text) || r.level === B.UNLOCK.GUILD, 'placeholder text at level ' + r.level);
+    assert(!/keep going/i.test(r.text), 'placeholder text at level ' + r.level);
+    assert(!/coming soon/i.test(r.text) || r.level === B.UNLOCK.GUILD, 'coming soon on level ' + r.level);
   }
 });
 
-check('every priced theme and every Frutiger theme has its colours in css/themes.css', () => {
+check('every level badge has its track line, and names the same badge', () => {
+  for (const lb of B.LEVEL_BADGES) {
+    const row = B.LEVEL_REWARDS.find((r) => r.level === lb.level);
+    assert(row && row.badge === lb.name, 'badge ' + lb.name + ' is not on the track at level ' + lb.level);
+    assert(lb.id && /^[a-z0-9]+$/.test(lb.id), 'bad badge id for ' + lb.name);
+  }
+});
+
+check('Brots per level: none on named levels, then the tiers', () => {
+  assert.strictEqual(B.levelBrots(20), 0, 'level 20 has a named reward');
+  assert.strictEqual(B.levelBrots(3), 50);
+  assert.strictEqual(B.levelBrots(11), 100);
+  assert.strictEqual(B.levelBrots(21), 500);
+  assert.strictEqual(B.levelBrots(26), 1000);
+  assert.strictEqual(B.levelBrots(51), 1500);
+  assert.strictEqual(B.levelBrots(76), 2000);
+});
+
+check('stat and badge slots grow with level: 1, 2, 3, then 4', () => {
+  assert.strictEqual(B.statSlots(1), 1);
+  assert.strictEqual(B.statSlots(5), 2);
+  assert.strictEqual(B.statSlots(14), 2);
+  assert.strictEqual(B.statSlots(15), 3);
+  assert.strictEqual(B.statSlots(45), 4);
+  assert.strictEqual(B.statSlots(100), 4);
+});
+
+check('the old curve and old prices are kept for existing accounts', () => {
+  assert.strictEqual(B.legacyLevel(B.LEGACY_LEVEL_START[26]), 26);
+  assert.strictEqual(B.legacyLevel(B.LEGACY_LEVEL_START[26] - 1), 25);
+  for (const id of Object.keys(B.LEGACY_PRICE)) assert(B.PRICE[id] != null, 'legacy price for unknown theme ' + id);
+  assert.strictEqual(B.LEGACY_PRICE.galaxy, 3000);
+});
+
+check('every priced theme, level theme and Frutiger theme has its colours in css/themes.css', () => {
   const css = read('css/themes.css');
-  for (const id of [...Object.keys(B.PRICE), ...B.FRUTIGER_THEMES]) {
+  for (const id of [...Object.keys(B.PRICE), ...Object.keys(B.LEVEL_THEMES), ...B.FRUTIGER_THEMES]) {
     assert(css.includes(`[data-theme="${id}"]`), 'no theme colours for ' + id);
   }
 });
 
 check('the shop prices are positive whole numbers, and galaxy is 25,000', () => {
-  for (const [id, price] of Object.entries(B.PRICE)) {
-    assert(Number.isInteger(price) && price > 0, 'bad price for ' + id);
-  }
+  for (const [id, price] of Object.entries(B.PRICE)) assert(Number.isInteger(price) && price > 0, 'bad price for ' + id);
   assert.strictEqual(B.PRICE.galaxy, 25000);
 });
 
@@ -57,7 +92,11 @@ check('Brots are one share of the XP from play, and runs use the same divisors',
   assert.strictEqual(B.BROT_SHARE_TEXT, 'one fifth');
 });
 
-check('the shop, FAQ and profile read their numbers from balance, not from typed-in numbers', () => {
+check('the Brots icon file is in place', () => {
+  assert(fs.existsSync(path.join(root, 'img/icon-brots.png')));
+});
+
+check('the Shop, profile, account and FAQ read numbers from balance, not typed in', () => {
   const profile = read('js/sec-profile.js');
   const faq = read('js/sec-faq.js');
   const account = read('js/sec-account.js');
@@ -66,6 +105,7 @@ check('the shop, FAQ and profile read their numbers from balance, not from typed
   assert(!/\bAT\.rules\b/.test(faq + profile), 'AT.rules is back');
   assert(!/refBonus/.test(profile + account), 'refBonus is back');
   assert(!/one fifth|10 XP more|Sonuscore ÷ 10\./.test(faq), 'the FAQ has typed-in balance numbers');
+  assert(!/(THEME|MIDI|GUILD)_LEVEL\s*=\s*\d/.test(profile), 'an unlock level is typed in');
 });
 
 console.log(`\n${passed} checks passed`);

@@ -767,3 +767,47 @@
   --font-head: "Mountains of Christmas", Georgia, serif;
 }
 [data-theme="xmas"] .decor { display: none; }
+
+[data-theme="cat"] {
+  --bg-image: #f4f0fb;
+  --panel: rgba(252,250,255,.96);
+  --panel-solid: #fcfaff;
+  --panel-edge: #d9cdef;
+  --panel-shadow: 0 1px 2px rgba(122,52,74,.08), 0 4px 14px rgba(122,52,74,.06);
+  --card: #fbf8ff;
+  --text: #4b3d5c; --text-dim: #8c7aa3;
+  --accent: #b9a2e6; --accent2: #f7c9e0; --accent-soft: rgba(185,162,230,.18); --on-accent: #3b2d52;
+  --ok: #5f9c7a; --bad: #c93a4e; --warn: #8e4a6b;
+  --bar: #f8dde6; --bar-text: #4a1a2c; --bar-edge: #e7b3c3;
+  --btn: #ffffff; --btn-text: #4a2630; --btn-edge: #e2b1bf; --btn-shine: 0;
+  --go: #b9a2e6; --go-edge: #9a80cc; --go-text: #2f2245;
+  --warnb: #f0a9c9; --warnb-edge: #d98aae; --warnb-text: #3b1f33;
+  --danger: #c2344f; --danger-edge: #8f1d30; --danger-text: #ffffff;
+  --note: #fbe8ee; --note-text: #4a1a2c; --note-edge: #e7b3c3;
+  --field: #ffffff; --field-edge: #e2b1bf; --field-text: #4a2630;
+  --track: #f1d9d4;
+  --fill: #d6457a;
+  --thumb: #d6457a; --thumb-edge: #b83665;
+  --display: #3b1a24; --display-edge: #e7a3b6; --line: #ff8fb0; --line2: #b8698f;
+  --radius: 12px; --radius-sm: 10px; --radius-xs: 6px;
+  --font-head: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%234a2630'/></svg>");
+  --scroll-thumb: #e7a3b6; --scroll-track: rgba(255,255,255,.5);
+  --tag-on: #e3f1e8; --tag-off: #f2dbe6; --tag-edge-on: #5f9c7a; --tag-edge-off: #b07a98;
+  --math-bg: rgba(255,255,255,.75); --math-edge: #e7a3b6;
+  --c-root: #b83665; --c-ratio: #e0708f; --c-hz: #5f9c7a; --c-beat: #8e4a6b;
+  --glow: rgba(255,143,176,.7);
+  --shape-fill: rgba(214,69,122,.16);
+}
+/* Cat theme: a button that stands alone in its row gets cat ears. */
+[data-theme="cat"] .btn:only-child { position: relative; }
+[data-theme="cat"] .btn:only-child::before,
+[data-theme="cat"] .btn:only-child::after {
+  content: ""; position: absolute; top: -9px; width: 0; height: 0;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 10px solid var(--accent2);
+  pointer-events: none;
+}
+[data-theme="cat"] .btn:only-child::before { left: 12%; transform: rotate(-14deg); }
+[data-theme="cat"] .btn:only-child::after { right: 12%; transform: rotate(14deg); }

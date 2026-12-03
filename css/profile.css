@@ -437,7 +437,7 @@ details.teach > summary::before { content: "?"; font-weight: 700; }
 .ico-training { -webkit-mask-image: url("../img/icon-training.png"); mask-image: url("../img/icon-training.png"); }
 .ico-shop { -webkit-mask-image: url("../img/icon-shop.png"); mask-image: url("../img/icon-shop.png"); }
 .ico-social { -webkit-mask-image: url("../img/icon-social.png"); mask-image: url("../img/icon-social.png"); }
-.ico-brots { -webkit-mask-image: url("../img/icon-brots.png"); mask-image: url("../img/icon-brots.png"); }
+.ico-brots { -webkit-mask-image: url("../img/icon-brots.png?v=23"); mask-image: url("../img/icon-brots.png?v=23"); }
 .brot-ico { width: 1em; height: 1em; vertical-align: -0.18em; }
 input.hp { display: none !important; }
 
@@ -768,7 +768,7 @@ body.signed-in .pf-signed-only { display: contents; }
 /* Round twenty: Brots, XP and Settings icons follow the theme text colour; stat rows read left to right; friend name beside the picture. */
 .ico-settings { -webkit-mask-image: url("../img/icon-settings.png"); mask-image: url("../img/icon-settings.png"); }
 .ico-brots, .ico-xp { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
-.ico-brots { -webkit-mask-image: url("../img/icon-brots.png"); mask-image: url("../img/icon-brots.png"); }
+.ico-brots { -webkit-mask-image: url("../img/icon-brots.png?v=23"); mask-image: url("../img/icon-brots.png?v=23"); }
 .ico-xp { -webkit-mask-image: url("../img/icon-xp.png"); mask-image: url("../img/icon-xp.png"); }
 .pf-stats.shop-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pf-stat.sym, .pf-stat.lvl { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 72px; color: var(--text); }
@@ -807,3 +807,11 @@ body.signed-in .pf-signed-only { display: contents; }
   .pe-tile b { font-size: 17px; }
   .pe-tile small { font-size: 13px; }
 }
+
+/* Round 23: Brots and XP always take the text colour of the theme. Challenge is the primary colour.
+   Badge words are bigger on friend cards. The level on a friend card is big and blue. */
+.ico-brots, .ico-xp, .brot-ico, .sym-ico.ico-brots, .sym-ico.ico-xp, .brot-gain .ico, .brot-gain .brot-ico { background-color: var(--text) !important; }
+.fr-challenge { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.cl-badges .cl-badge b { font-size: 16px; }
+.cl-badges .cl-badge small { font-size: 13px; }
+.cl-level { display: block; font-family: var(--font-head); font-size: 22px; font-weight: 800; line-height: 1.1; color: #2563eb; }

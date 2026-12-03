@@ -74,7 +74,7 @@
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
         <p><b>XP</b> decides your level. Going from level L to L + 1 costs ${R.LEVEL_BASE_XP} + ${R.LEVEL_STEP_XP} × L² XP, so each step costs more than the last. That is ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
-        <p><b>Brots</b> are the Shop currency. From play they come at ${R.BROT_SHARE_TEXT} of your XP: a run with Sonuscore 500 gives ${n(500 / R.RUN_XP_DIVISOR)} XP and ${n(500 / R.RUN_BROTS_DIVISOR)} Brots. Badges pay what the badge list says, and each referral pays both people ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
+        <p><b>Brots</b> are the Shop currency. From play they come at ${R.BROT_SHARE_TEXT} of your XP: a run with Sonuscore 500 gives ${n(500 / R.RUN_XP_DIVISOR)} XP and ${n(500 / R.RUN_BROTS_DIVISOR)} Brots. Levels on the track with no named reward pay Brots too: ${R.BROT_TIERS.map((t) => n(t.brots) + ' from level ' + t.from).join(', ')}. Badges pay what the badge list says, and each referral pays both people ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
       </details>
 
       <details class="faq-item">
