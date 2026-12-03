@@ -1413,22 +1413,7 @@
     reset() {}
   });
 
-  /* ---------- the Index: every badge, skin, ring, sound and stat, and how to get it ---------- */
-  // What it takes to get each stat. Shown in the Index.
-  const STAT_HOW = {
-    wl: 'Coming with 1v1 matches. Not recorded yet.',
-    best: 'Finish a scored run. A flagged run counts once you pass the bot check.',
-    speed: 'Finish any run: an ear training run, a quiz or Audiate.',
-    fastest: `Finish a run with ${BAL.BADGE_GOALS.fastestMinCorrect} or more correct answers. The fastest average of those runs is kept.`,
-    days: 'Counts from the day you first opened MEH.',
-    quizzes: 'Finish a quiz.',
-    answers: 'Answer any question.',
-    accuracy: 'Correct answers out of all answers.',
-    longest: 'Your longest run of correct answers in a row.',
-    friends: 'Friends who accepted your request.',
-    streak: 'Use a tool or training each day, in a row.',
-    referrals: 'People who made an account with your @username.'
-  };
+  /* ---------- the Index: every badge, skin, ring and sound, and how to get it ---------- */
   // How to get a theme, in words.
   function skinHow(id) {
     if (id === 'modern' || id === 'moderndark') return 'Free.';
@@ -1439,7 +1424,6 @@
     const item = SHOP.find((i) => i.id === id);
     return item && item.price ? 'Buy for ' + item.price + ' Brots in the Shop.' : '';
   }
-  AT.indexStats = () => PUB_STATS.map(([id, label]) => ({ id, label, value: statValue(id), how: STAT_HOW[id] || '' }));
   AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS }));
   AT.indexSkins = () => [
     { name: 'Free', ids: ['modern', 'moderndark'] },

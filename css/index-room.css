@@ -3,25 +3,28 @@
 /* ---------- the Index button in the top-left chip row ---------- */
 .ico-index { -webkit-mask-image: url("../img/icon-index.png"); mask-image: url("../img/icon-index.png"); }
 
-/* ---------- Index room ---------- */
+/* ---------- Index room: each item is a block. Owned items are normal; the rest are dark grey. ---------- */
 .ix-tabs { margin-bottom: 10px; flex-wrap: wrap; }
 .ix-count { margin: 4px 0 10px; }
-.ix-group { margin: 16px 0 6px; font-family: var(--font-head); color: var(--text); }
-.ix-list { display: grid; gap: 6px; }
-.ix-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
-  padding: 10px 12px; background: var(--card); color: var(--text);
-  border: 1px solid var(--panel-edge); border-radius: var(--radius-xs);
+.ix-group { margin: 18px 0 8px; font-family: var(--font-head); color: var(--text); }
+.ix-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ix-tile {
+  display: grid; align-content: start; gap: 6px; min-height: 96px; padding: 14px 16px;
+  border: 0; border-radius: var(--radius-xs); background: var(--card); color: var(--text);
 }
-.ix-row.ok { border-color: var(--accent); }
-.ix-row small { grid-column: 1 / -1; color: var(--text-dim); font-size: 13px; line-height: 1.4; }
-.ix-name b { font-family: var(--font-head); color: var(--text); }
-.ix-note { display: block; color: var(--text-dim); font-size: 12px; }
-.ix-state {
-  font-family: var(--font-mono); font-size: 12px; color: var(--text-dim);
-  padding: 2px 9px; border: 1px solid var(--panel-edge); border-radius: 999px;
+.ix-tile b { font-family: var(--font-head); font-size: 16px; line-height: 1.25; color: var(--text); }
+.ix-tile small { color: var(--text-dim); font-size: 13px; line-height: 1.45; }
+.ix-note { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+.ix-tile.own { background: var(--accent-soft); }
+.ix-tile.todo { background: #3a3f48; color: #c4c9d3; }
+.ix-tile.todo b { color: #eef0f4; }
+.ix-tile.todo small, .ix-tile.todo .ix-note { color: #aeb4bf; }
+@media (min-width: 721px) {
+  .ix-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .ix-tile { min-height: 130px; padding: 18px 20px; }
+  .ix-tile b { font-size: 18px; }
+  .ix-tile small { font-size: 14px; }
 }
-.ix-row.ok .ix-state { color: var(--ok); border-color: var(--ok); }
 
 /* ---------- pop-ups: level ups, badges, invites ---------- */
 .pop {
