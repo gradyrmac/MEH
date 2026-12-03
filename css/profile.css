@@ -658,12 +658,12 @@ body.signed-in .pf-signed-only { display: contents; }
 @media (max-width: 720px) {
   .bar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "brand chips profile" "tabs tabs tabs" "tools tools tools";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand profile" "chips chips" "tabs tabs" "tools tools";
     align-items: center; row-gap: 14px; column-gap: 10px;
   }
   .bar .brand { grid-area: brand; padding-right: 0; min-width: 0; }
-  .bar .chip-group { grid-area: chips; position: static; width: auto; margin: 0; order: 0; justify-content: flex-end; }
+  .bar .chip-group { grid-area: chips; position: static; width: 100%; margin: 0; order: 0; justify-content: flex-end; gap: 10px; }
   .bar .profile-chip { grid-area: profile; position: static; justify-self: end; margin: 0 18px 0 0; }
   .bar .tabs { grid-area: tabs; min-width: 0; }
   .bar .tools { grid-area: tools; }
@@ -764,14 +764,20 @@ body.signed-in .pf-signed-only { display: contents; }
   .fr-who:hover, .fr-who:active, .profile-chip:hover, .profile-chip:active { transform: none; filter: none; box-shadow: none; }
 }
 
-/* Round nineteen: image icons, Level-first Shop row, gear Settings button, friend profile notes. */
-img.ico-img { display: inline-block; object-fit: contain; vertical-align: middle; }
-.pf-stat.sym .sym-ico, .sym-ico.ico-img { width: 40px; height: 40px; }
-.pf-stat.sym b { font-size: 30px; }
-.gain-bar img.sym-ico { width: 28px; height: 28px; }
-.shop-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.pf-stat.lvl { display: flex; align-items: center; min-height: 72px; }
-.pf-stat.lvl b { font-size: 36px; line-height: 1; font-family: var(--font-head); }
-.icon-btn { width: 46px; height: 46px; padding: 0; display: inline-grid; place-items: center; }
-.icon-btn img { width: 26px; height: 26px; object-fit: contain; }
-.cl-note { margin: 8px 0 0; font-size: 14px; }
+/* Round twenty: Brots, XP and Settings icons follow the theme text colour; stat rows read left to right; friend name beside the picture. */
+.ico-settings { -webkit-mask-image: url("../img/icon-settings.png"); mask-image: url("../img/icon-settings.png"); }
+.ico-brots, .ico-xp { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
+.ico-brots { -webkit-mask-image: url("../img/icon-brots.png"); mask-image: url("../img/icon-brots.png"); }
+.ico-xp { -webkit-mask-image: url("../img/icon-xp.png"); mask-image: url("../img/icon-xp.png"); }
+.pf-stats.shop-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pf-stat.sym, .pf-stat.lvl { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 72px; color: var(--text); }
+.pf-stat.sym b, .pf-stat.lvl b { font-family: var(--font-head); font-size: 30px; line-height: 1; color: var(--text); }
+.pf-stat.lvl b { font-size: 36px; }
+.pf-stat.sym .ico.ico-brots, .pf-stat.sym .ico.ico-xp { width: 32px; height: 32px; flex: 0 0 auto; background-color: var(--text); }
+.gain-bar .ico.ico-brots, .gain-bar .ico.ico-xp { width: 24px; height: 24px; background-color: currentColor; }
+.pf-friend { flex-wrap: nowrap; }
+.fr-name { display: grid; min-width: 0; flex: 1 1 auto; text-align: left; }
+.fr-name b { font-family: var(--font-head); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-name small { color: var(--text-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-friend .fr-who { flex: 0 0 auto; order: 1; }
+.pf-friend .fr-actions { order: 2; }

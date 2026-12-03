@@ -294,7 +294,7 @@
     || (id === 'xmas' && isOG());
 
   // The Brot symbol: a B with a line through it, inside a circle.
-  const brotIcon = (cls = 'brot-ico') => `<img class="${cls} ico-img" src="img/icon-brots.png" alt="Brots">`;
+  const brotIcon = (cls = 'brot-ico') => `<span class="${cls} ico ico-brots" role="img" aria-label="Brots"></span>`;
   // Social links. Logos are round. Used under the account box and in About us.
   const SOCIAL = [
     { href: 'https://discord.gg/c9HxUCHPkp', img: 'img/discord.png', label: 'Discord' },
@@ -306,7 +306,7 @@
   AT.refreshFriends = () => refreshServerFriends();
   AT.brotIcon = brotIcon;
   // XP symbol: until the XP icon file is added, XP shows as a small text tag.
-  const xpIcon = (cls = 'sym-ico') => `<img class="${cls} ico-img" src="img/icon-xp.png" alt="XP">`;
+  const xpIcon = (cls = 'sym-ico') => `<span class="${cls} ico ico-xp" role="img" aria-label="XP"></span>`;
   const symStat = (n, kind) => `<div class="pf-stat sym"><b>${n}</b>${kind === 'brots' ? brotIcon('sym-ico') : xpIcon()}</div>`;
 
   /* ---------- header chip: your picture and name ---------- */
@@ -506,9 +506,9 @@
     const bar = pq('[data-role="lvlBar"]');
     if (bar) bar.style.width = (100 * xpInLevel() / levelNeed()) + '%';
     const pts = pq('[data-role="points"]');
-    if (pts) pts.innerHTML = `<div class="pf-stat lvl"><b>Level ${level()}</b></div>
-      ${symStat(balance(), 'brots')}
-      ${symStat(earned(), 'xp')}`;
+    if (pts) pts.innerHTML = `${symStat(balance(), 'brots')}
+      ${symStat(earned(), 'xp')}
+      <div class="pf-stat lvl"><b>Level ${level()}</b></div>`;
     const all = pq('[data-role="allStats"]');
     if (all) all.innerHTML = allStatsHTML();
     const more = pq('[data-act="more"]');
@@ -839,9 +839,9 @@
     const challenge = f.challenge ? `<p class="fr-sent">Challenge: ${esc(f.challenge)}</p>` : '';
     return `<div class="pf-friend-wrap">
       <div class="pf-friend">
-        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>
+        <div class="fr-name"><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></div>
+        <button class="fr-who" type="button" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}" aria-label="View ${esc(f.name)}'s profile"${viewable ? '' : ' disabled'}>
           <i>${avatar}</i>
-          <span><b>${esc(f.name)}</b><small>@${esc(f.user)}${f.pending || f.incoming ? '' : `<span class="presence ${f.online ? 'on' : 'off'}" title="${f.online ? 'Online' : 'Offline'}"></span>`}${status ? ' · ' + status : ''}</small></span>
         </button>
         <div class="fr-actions">
           <button class="btn sm" data-act="showCard" data-user="${esc(f.user)}" aria-expanded="${open}"${viewable ? '' : ' disabled'}>View profile</button>
@@ -1174,9 +1174,9 @@
       <div class="pf">
         <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at one fifth of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats shop-stats">
-          <div class="pf-stat lvl"><b>Level ${level()}</b></div>
           ${symStat(bal, 'brots')}
           ${symStat(earned(), 'xp')}
+          <div class="pf-stat lvl"><b>Level ${level()}</b></div>
         </div>
         <div class="shop-grid">${SHOP.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map((item) => {
           const has = shopIsOwned(item);
