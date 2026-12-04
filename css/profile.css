@@ -845,3 +845,23 @@ body.signed-in .pf-signed-only { display: contents; }
 .cl-id { flex: 1 1 100px; }
 .fr-card .cl-id small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* Profile Brots and XP: always side by side. As the numbers grow, the text and icons shrink to fit the row
+   instead of one box dropping under the other. Sizes follow the row's own width (container query units). */
+.pf-stats.pf-points { flex-wrap: nowrap; container-type: inline-size; }
+.pf-stats.pf-points > .pf-stat { flex: 0 1 auto; min-width: 0; padding: 10px clamp(8px, 3cqw, 14px); }
+.pf-stats.pf-points > .pf-stat b { font-size: clamp(18px, 8.5cqw, 36px); white-space: nowrap; }
+.pf-stats.pf-points > .pf-stat .ico.ico-brots, .pf-stats.pf-points > .pf-stat .ico.ico-xp { width: clamp(18px, 8.5cqw, 36px); height: clamp(18px, 8.5cqw, 36px); }
+
+/* Profile picture cropper: a square frame with a round guide; the picture is dragged and zoomed underneath. */
+.crop-box { width: min(360px, 100%); justify-items: center; }
+.crop-box h3 { justify-self: start; }
+.crop-view { position: relative; width: min(280px, 72vw); aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: #000; touch-action: none; cursor: grab; user-select: none; }
+.crop-view:active { cursor: grabbing; }
+.crop-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.crop-view img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+/* Everything outside the circle is dimmed, so it is clear what the picture will show. */
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, .55); border: 2px solid rgba(255, 255, 255, .85); pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 13px; color: var(--text); }
+.crop-zoom input { flex: 1; }
+.crop-box .ch-btns { width: 100%; }

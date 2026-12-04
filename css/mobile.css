@@ -45,6 +45,10 @@
   input[type=range] { height: 34px; }
   input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; }
   input[type=range]::-moz-range-thumb { width: 26px; height: 26px; }
+  /* Switches keep their switch shape: the 42px touch height above is for text boxes and menus, not switches. */
+  input[type="checkbox"] { min-height: 0; width: 48px; height: 28px; }
+  input[type="checkbox"]::after { top: 3px; left: 3px; width: 20px; height: 20px; }
+  input[type="checkbox"]:checked::after { transform: translateX(20px); }
 
   /* Single-column layouts */
   .sx-split, .sx-grid2, .tuner-layout, .circle-layout, .ear-body, .midi-top { grid-template-columns: 1fr !important; }

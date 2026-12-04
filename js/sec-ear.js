@@ -55,6 +55,7 @@
     card: null,    // finished card
     kbd: false,    // the key listener is attached
     keymode: false,  // answer by pressing keys instead of clicking
+    flats: false,    // perfect pitch names the black keys with flats (D♭) instead of sharps (C♯)
     binds: {},       // 'intervals:7' -> 'k'. An empty string means the item has no key
     listen: null,    // the item waiting for a key press to bind
     matchSaved: null // the player's own settings while a challenge run is on, put back afterwards
@@ -79,6 +80,8 @@
     if (cat === 'pitch') return T.SHARP.map((n, i) => ({ id: i, label: n }));
     return [];
   }
+  // What an answer is called on screen. Perfect pitch follows the sharps or flats switch.
+  const labelOf = (o, cat = E.cat) => (cat === 'pitch' ? (E.flats ? T.FLAT : T.SHARP)[o.id] : o.label);
   const bindKeyOf = (cat, id) => cat + ':' + id;
   // The key for one item: the player's own binding if set, otherwise its place in the default list.
   function keyFor(id, cat = E.cat) {
@@ -628,6 +631,11 @@
     const gapRow = q1('[data-role="gapRow"]');
     if (gapRow) gapRow.style.display = (E.cat === 'intervals' && E.melodic) || (E.cat === 'chords' && E.arp) || E.cat === 'scales' ? '' : 'none';
     const km = q1('[data-role="keymode"]'); if (km) km.checked = E.keymode;
+    const names = q1('[data-role="names"]');
+    if (names) {
+      names.style.display = E.cat === 'pitch' ? '' : 'none';
+      names.innerHTML = [[0, 'Sharps ♯'], [1, 'Flats ♭']].map(([v, l]) => `<button class="${(E.flats ? 1 : 0) === v ? 'on' : ''}" data-act="names" data-v="${v}" aria-pressed="${(E.flats ? 1 : 0) === v}">${l}</button>`).join('');
+    }
     const keymap = q1('[data-role="keymap"]');
     if (keymap) {
       keymap.style.display = E.keymode ? '' : 'none';
@@ -667,12 +675,13 @@
         const key = E.keymode
           ? `<kbd>${keyLabel(keyFor(o.id))}</kbd>`
           : (q.options.length <= 9 ? `<kbd>${i + 1}</kbd>` : '');
-        return `<button class="${cls}" data-act="answer" data-idx="${i}">${key}${esc(o.label)}</button>`;
+        return `<button class="${cls}" data-act="answer" data-idx="${i}">${key}${esc(labelOf(o))}</button>`;
       };
       // Intervals and chords sit in the competitive pair order, two to a row. Everything else is a plain grid.
       const rowsFor = E.cat === 'intervals' ? INT_ROWS : E.cat === 'chords' ? CHORD_ROWS : null;
       // Buttons stay big unless the pool reaches above the octave, then they shrink to fit the phone.
       options.classList.toggle('compact', E.cat === 'intervals' && q.options.some((o) => o.id > 12));
+      options.classList.toggle('pitch', E.cat === 'pitch');   // the twelve notes sit 4 across and 3 down
       if (rowsFor) {
         options.innerHTML = rowsFor.map((row) => {
           const items = row.map((id) => q.options.findIndex((o) => o.id === id)).filter((i) => i >= 0);
@@ -695,7 +704,7 @@
     if (q.jumped) return { cls: 'bad', text: 'Too early. Wait until the question has finished.' };
     if (q.ok) return { cls: 'good', text: 'Correct · ' + q.secs.toFixed(2) + ' s' };
     const right = q.options.find((o) => o.id === q.answer);
-    return { cls: 'bad', text: (q.picked == null ? 'Skipped. ' : 'Not quite. ') + 'It was ' + (right ? right.label : '') + '.' };
+    return { cls: 'bad', text: (q.picked == null ? 'Skipped. ' : 'Not quite. ') + 'It was ' + (right ? labelOf(right) : '') + '.' };
   }
 
   // Changing the category or mode ends the run like Stop does. A speedrun stopped early is not ranked.
@@ -710,7 +719,8 @@
       if (!b) return;
       const act = b.dataset.act;
       // A challenge run is locked: only answering, replaying, skipping and copying work until it ends.
-      if (E.run && E.run.match && !['answer', 'replay', 'skip', 'copy', 'dismiss'].includes(act)) return;
+      if (E.run && E.run.match && !['answer', 'replay', 'skip', 'copy', 'dismiss', 'names'].includes(act)) return;
+      if (act === 'names') { E.flats = b.dataset.v === '1'; AT.refresh(); return; }
       if (act === 'cat') changeCat(b.dataset.id);
       else if (act === 'mode') { if (E.run) endSession(true); E.mode = b.dataset.id; E.card = null; }
       else if (act === 'len') E.len = +b.dataset.v;
@@ -823,7 +833,7 @@
   function currentState() {
     return {
       cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
-      instr: AT.instrOf(GROUP), keymode: E.keymode, binds: E.binds, octaves: Array.from(E.octaves),
+      instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves),
       intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
     };
   }
@@ -917,6 +927,7 @@
               <button class="btn sm" data-act="skip">Skip</button>
               <span class="muted" data-role="timer"></span>
             </div>
+            <div class="seg ear-names" data-role="names"></div>
             <div class="ear-options" data-role="options"></div>
             <div class="ear-feedback" data-role="feedback"></div>
           </div>
@@ -944,6 +955,7 @@
       AT.halt(GROUP);
       applyState(o);
       E.keymode = o.keymode === true;
+      E.flats = o.flats === true;
       E.binds = {};
       if (o.binds && typeof o.binds === 'object') {
         Object.keys(o.binds).forEach((k) => { if (typeof o.binds[k] === 'string' && o.binds[k].length <= 1) E.binds[k] = o.binds[k]; });

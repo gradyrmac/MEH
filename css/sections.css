@@ -203,3 +203,11 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 .aero-items h4 { font-family: var(--font-head); font-size: 14px; margin: 0 0 4px; color: var(--text); }
 .aero-items ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text); }
 .aero-items p { margin: 0; font-size: 13px; }
+
+/* Perfect pitch: the twelve notes sit 4 across and 3 down, on every screen size. */
+.ear-options.pitch { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.ear-options.pitch .opt { min-height: 56px; }
+/* The sharps or flats switch for perfect pitch, just above the notes. */
+.ear-names { display: inline-flex; gap: 4px; margin: 0 0 8px; }
+.ear-names button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.room-grid-match .ear-names { display: flex; justify-content: center; }

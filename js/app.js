@@ -67,7 +67,7 @@
       id: 'shop', name: 'Shop',
       blurb: 'Spend Brots on themes.',
       sections: ['shop'],
-      guide: 'Brots come from the XP you earn. Buy a theme here, then pick it under Use this theme or in Settings. Everything is cosmetic. Check your level and the rewards for each level under More on your profile.'
+      guide: `Streak, badges and finished ear runs earn XP, which sets your level. Brots come at ${(window.MEH_BALANCE && window.MEH_BALANCE.BROT_SHARE_TEXT) || 'one fifth'} of the XP you earn from play, and you spend them here. Spending never lowers your XP. Buy a theme here, then pick it under Use this theme or in Settings. Everything is cosmetic, and nothing costs money. Check your level and the rewards for each level under More on your profile.`
     },
     {
       id: 'social', name: 'Social',

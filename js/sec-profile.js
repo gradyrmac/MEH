@@ -28,6 +28,138 @@
     img.src = url;
   });
   const BANNER_MAX = () => window.MEH_BALANCE.BANNER_MAX_CHARS;
+
+  // Crop a picked picture before it becomes the profile picture. The picture sits under a round frame: drag it to place it,
+  // zoom with the slider, a pinch, the mouse wheel or + and -, and the arrow keys nudge it. "Use picture" keeps exactly
+  // what is inside the frame, as a size x size JPEG. Resolves with the data address, or null when cancelled.
+  AT.cropImage = (file, size) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('picture')); };
+    img.onload = () => {
+      const W = img.naturalWidth, H = img.naturalHeight;
+      const back = document.createElement('div');
+      back.className = 'ch-backdrop crop-backdrop';
+      back.innerHTML = `<div class="ch-box crop-box" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+          <h3 id="cropTitle">Crop your picture</h3>
+          <div class="crop-view" data-role="view" tabindex="0" aria-label="Drag to move the picture. Arrow keys move it, plus and minus zoom.">
+            <img data-role="img" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span>
+          </div>
+          <label class="crop-zoom"><span>Zoom</span><input type="range" min="1" max="4" step="0.01" value="1" data-role="zoom" aria-label="Zoom"></label>
+          <div class="ch-btns"><button class="btn" type="button" data-crop="cancel">Cancel</button><button class="btn go" type="button" data-crop="ok">Use picture</button></div>
+        </div>`;
+      document.body.appendChild(back);
+      const view = back.querySelector('[data-role="view"]');
+      const pic = back.querySelector('[data-role="img"]');
+      const zoomIn = back.querySelector('[data-role="zoom"]');
+      pic.src = url;
+      let V = view.clientWidth || 260;
+      let base = V / Math.min(W, H);     // the smallest scale that still fills the frame
+      let zoom = 1, x = 0, y = 0;        // x, y: the picture's top-left corner inside the frame
+      const scale = () => base * zoom;
+      const clamp = () => {
+        const s = scale();
+        x = Math.min(0, Math.max(V - W * s, x));
+        y = Math.min(0, Math.max(V - H * s, y));
+      };
+      const draw = () => {
+        clamp();
+        const s = scale();
+        pic.style.width = (W * s) + 'px';
+        pic.style.height = (H * s) + 'px';
+        pic.style.transform = `translate(${x}px, ${y}px)`;
+        zoomIn.value = String(zoom);
+      };
+      // Zoom about a point in the frame (the centre unless a pinch or the wheel says where).
+      const zoomTo = (z, cx = V / 2, cy = V / 2) => {
+        const before = scale();
+        zoom = Math.min(4, Math.max(1, z));
+        const after = scale();
+        x = cx - (cx - x) * (after / before);
+        y = cy - (cy - y) * (after / before);
+        draw();
+      };
+      x = (V - W * base) / 2; y = (V - H * base) / 2;   // start centred
+      draw();
+
+      const pts = new Map();
+      let pinch = null;
+      view.addEventListener('pointerdown', (e) => {
+        view.setPointerCapture(e.pointerId);
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2) {
+          const [a, b] = Array.from(pts.values());
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom };
+        }
+      });
+      view.addEventListener('pointermove', (e) => {
+        const p = pts.get(e.pointerId);
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2 && pinch) {
+          const [a, b] = Array.from(pts.values());
+          const r = view.getBoundingClientRect();
+          zoomTo(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        } else if (pts.size === 1) {
+          x += dx; y += dy; draw();
+        }
+      });
+      const lift = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+      view.addEventListener('pointerup', lift);
+      view.addEventListener('pointercancel', lift);
+      view.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const r = view.getBoundingClientRect();
+        zoomTo(zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+      }, { passive: false });
+      zoomIn.addEventListener('input', () => zoomTo(Number(zoomIn.value)));
+      window.addEventListener('resize', onResize);
+      function onResize() {   // the frame can change size (a phone turning): keep the same part of the picture in view
+        const nv = view.clientWidth || V;
+        if (nv === V) return;
+        const k = nv / V;
+        x *= k; y *= k; V = nv; base = V / Math.min(W, H); draw();
+      }
+
+      const finish = (ok) => {
+        let out = null;
+        if (ok) {
+          const s = scale();
+          const c = document.createElement('canvas');
+          c.width = c.height = size;
+          const g = c.getContext('2d');
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, -x / s, -y / s, V / s, V / s, 0, 0, size, size);
+          out = c.toDataURL('image/jpeg', 0.85);
+        }
+        window.removeEventListener('resize', onResize);
+        back.remove();
+        URL.revokeObjectURL(url);
+        resolve(out);
+      };
+      back.addEventListener('click', (e) => {
+        if (e.target === back) { finish(false); return; }
+        const b = e.target.closest('[data-crop]');
+        if (b) finish(b.dataset.crop === 'ok');
+      });
+      back.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); finish(true); }
+        else if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.1);
+        else if (e.key === '-') zoomTo(zoom / 1.1);
+        else if (e.key.indexOf('Arrow') === 0 && e.target === view) {
+          e.preventDefault();
+          const step = e.shiftKey ? 20 : 5;
+          if (e.key === 'ArrowLeft') x += step; else if (e.key === 'ArrowRight') x -= step;
+          else if (e.key === 'ArrowUp') y += step; else y -= step;
+          draw();
+        }
+      });
+      view.focus();
+    };
+    img.src = url;
+  });
   AT.resizeImage = (file, size) => new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -702,7 +834,7 @@
               <button class="btn sm" data-act="more" aria-expanded="false" aria-controls="skillTrack">More</button>
             </div>
             <div class="pf-bar"><i data-role="lvlBar"></i></div>
-            <div class="pf-stats shop-stats" data-role="points"></div>
+            <div class="pf-stats shop-stats pf-points" data-role="points"></div>
           </div>
           <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
           <details class="bubble" open>
@@ -1365,8 +1497,11 @@
       if (t.dataset.role === 'file') {
         const f = t.files && t.files[0];
         if (!f) return;
-        AT.resizeImage(f, 128).then((url) => { P.avatarUrl = url; save(); socUpdate(); AT.toast('Picture saved.'); })
-          .catch(() => AT.toast('That picture could not be used.'));
+        t.value = '';   // picking the same file again opens the cropper again
+        AT.cropImage(f, 128).then((url) => {
+          if (!url) return;   // cancelled: the old picture stays
+          P.avatarUrl = url; save(); socUpdate(); AT.toast('Picture saved.');
+        }).catch(() => AT.toast('That picture could not be used.'));
       }
       if (t.dataset.role === 'midiFile') {
         const f = t.files && t.files[0];
@@ -1468,7 +1603,6 @@
     const bal = balance();
     shopRoot.innerHTML = `
       <div class="pf">
-        <p class="pf-banner">Streak, badges and finished ear runs earn XP, which sets your level. Brots come at ${BAL.BROT_SHARE_TEXT} of the XP you earn from play, and you spend them here. Spending never lowers your XP. Everything is cosmetic. Nothing costs money.</p>
         <div class="pf-stats shop-stats">
           ${symStat(bal, 'brots')}
         </div>
