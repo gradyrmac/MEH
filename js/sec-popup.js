@@ -103,6 +103,14 @@
     quietSince = 0;
   }
 
+  // A match screen is opening: the pop-up on screen goes away but stays queued, and shows again once the match is over.
+  AT.popStepAside = () => {
+    if (!open) return;
+    open = false;
+    if (layer) layer.hidden = true;
+    quietSince = 0;
+  };
+
   // Runs every so often. Shows the next queued item once the page has been quiet for a moment.
   function tick() {
     if (open || !AT.popQueue) return;

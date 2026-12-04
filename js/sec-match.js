@@ -182,6 +182,7 @@
   /* ---------- the overlay: one at a time ---------- */
 
   function put(key, html) {
+    if (AT.popStepAside) AT.popStepAside();   // a level-up or badge pop-up waits until the match screen is gone
     if (!M.overlay) {
       M.overlay = document.createElement('div');
       M.overlay.className = 'cl-live';
@@ -367,7 +368,9 @@
     closeOverlay();
     const cfg = Object.assign({}, r.cfg);
     const done = (res) => submitRun(res);
-    AT.openRoom('ear');
+    M.roomGame = r.game;
+    if (AT.popStepAside) AT.popStepAside();
+    AT.openRoom('match');
     if (r.game === 'ear') {
       if (!AT.earMatch.start({ cfg, seed: r.seed, label: r.banner, done })) { abandon(r); return; }
     } else {
@@ -380,6 +383,7 @@
   // The run could not start on screen after the server began it. It is quit at once, so it counts as a forfeit now.
   function abandon(r) {
     if (M.run === r) M.run = null;
+    setTimeout(leaveMatchRoom, 0);
     AT.toast('That run could not start, so it counts as a forfeit.');
     act({ action: 'quit', id: r.id }).then(() => refresh());
     updateBar();
@@ -399,6 +403,7 @@
       AT.toast((out.data && out.data.error) || 'Your run did not send.');
       refresh();
       updateBar();
+      leaveMatchRoom();
       return;
     }
     const m = out.data.match;
@@ -410,6 +415,7 @@
     }
     await refresh();
     showNext();
+    leaveMatchRoom();   // stays while the result is up; closes after it, or now when the other player is still to play
   }
 
   // Turn runs: the player taps Play on their turn.
@@ -417,6 +423,7 @@
     const v = M.data && M.data.active.find((x) => x.id === id);
     if (!v) { refresh(); return; }
     if (v.turn !== 'me') { AT.toast('It is not your turn yet.'); return; }
+    if (AT.ensureAudio) AT.ensureAudio();   // this tap is what lets the sound play during the run
     beginRun(v);
   }
 
@@ -474,7 +481,7 @@
     try {
       const r = await AT.friends.list();
       const f = r && r.ok && r.data && Array.isArray(r.data.friends) ? r.data.friends.find((x) => x.username === username) : null;
-      return f ? { pfp: f.pfp || null, level: f.level || 1 } : {};
+      return f ? { pfp: f.pfp || null, level: f.level || 1, theme: (f.card && f.card.theme) || f.theme || '' } : {};
     } catch (e) { return {}; }
   }
 
@@ -482,58 +489,113 @@
     ? [`${s.correct} right of ${s.trials}`, `${Math.round((s.accuracy || 0) * 100)}% accuracy`, `${(s.bitsPerMin || 0).toFixed(1)} bits a minute`, `Difficulty ${(s.difficulty || 1).toFixed(2)}×`]
     : [`Found ${s.found} of 10`, `${Math.round(s.average || 0)} average a round`, `Ceiling ${s.ceiling}`]);
 
-  // The result graphic. The winner stands on the right, bigger and in the brighter colour, and the loser's side breaks up on the left.
-  // A draw shows both sides the same, with no breaking.
+  // A player's colours, from their public profile theme. The winner shows the theme's primary colour and the loser its
+  // secondary, so each side carries that player's own look. Text on each colour is picked for contrast.
+  function themeColors(theme) {
+    const probe = document.createElement('div');
+    probe.setAttribute('data-theme', theme || 'modern');
+    probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
+    document.body.appendChild(probe);
+    const read = (v, fb) => {
+      probe.style.color = '';
+      probe.style.color = getComputedStyle(probe).getPropertyValue(v).trim() || fb;
+      return getComputedStyle(probe).color;
+    };
+    const out = { primary: read('--accent', '#2563eb'), secondary: read('--accent2', '#93c5fd') };
+    probe.remove();
+    const lum = (rgb) => {
+      const n = (rgb.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((x) => { const c = Number(x) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+      return 0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2];
+    };
+    // Dark text when white would read worse (contrast ratio against white vs against near-black).
+    const ink = (rgb) => { const L = lum(rgb); return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.06) ? '#ffffff' : '#0b0d14'; };
+    out.onPrimary = ink(out.primary);
+    out.onSecondary = ink(out.secondary);
+    return out;
+  }
+
+  // Scores count up from 0 when the result opens.
+  function countUp(root) {
+    if (!root || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    root.querySelectorAll('[data-count]').forEach((el) => {
+      const to = Number(el.dataset.count);
+      if (!Number.isFinite(to)) return;
+      const t0 = performance.now(), dur = 1100;
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / dur);
+        el.textContent = (to * (1 - Math.pow(1 - k, 3))).toFixed(1);
+        if (k < 1 && el.isConnected) requestAnimationFrame(step);
+      };
+      el.textContent = '0.0';
+      requestAnimationFrame(step);
+    });
+  }
+
+  // The result graphic, made to be screenshotted. The winner stands on the right, bigger, in their theme's primary colour,
+  // with a turning shine, rising sparks and rays. The loser is on the left in their theme's secondary colour, cracked,
+  // with shards breaking off. The match settings sit at the bottom. A draw shows both sides the same, in their primaries.
   function resultHTML(m, me, opp) {
     const tie = m.winner === 'draw';
     const iWon = m.winner === 'me';
     const mine = { who: me, score: m.me.score, stats: m.me.stats, forfeited: !!m.me.forfeited, you: true };
     const theirs = { who: opp, score: m.them.score, stats: m.them.stats, forfeited: !!m.them.forfeited, you: false };
+    const rnd = (a, b) => a + Math.random() * (b - a);
     const side = (s, role) => {
+      const c = themeColors(s.who.theme);
+      const bg = role === 'loser' ? c.secondary : c.primary;
+      const fg = role === 'loser' ? c.onSecondary : c.onPrimary;
       const pic = s.who.pfp ? `<img src="${esc(s.who.pfp)}" alt="">` : esc(String(s.who.display || s.who.username || '?').charAt(0).toUpperCase());
-      const score = s.score == null ? '—' : Number(s.score).toFixed(1);
+      const score = s.score == null ? null : Number(s.score);
       const lines = s.forfeited || !s.stats ? ['No run'] : statLines(m.game, s.stats);
-      return `<div class="mr-side ${role}">
+      const extra = role === 'winner'
+        ? `<span class="mr-crown" aria-hidden="true">WINNER</span><span class="mr-sparks" aria-hidden="true">${Array.from({ length: 14 }, () => `<i style="--x:${rnd(4, 96).toFixed(0)}%;--s:${rnd(3, 7).toFixed(1)}px;--d:${rnd(0, 2.4).toFixed(2)}s;--t:${rnd(1.8, 3.2).toFixed(2)}s"></i>`).join('')}</span>`
+        : role === 'loser'
+          ? `<svg class="mr-cracks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 0 L22 18 L16 31 L30 47 L24 60"/><path d="M22 18 L40 22 L52 15"/><path d="M100 38 L82 44 L76 58 L86 71 L80 100"/><path d="M76 58 L60 62"/><path d="M30 47 L44 52"/></svg>`
+          : '';
+      return `<div class="mr-side ${role}" style="--side:${bg};--ink:${fg};--glow:${c.primary};--edge:${c.secondary}">
+          ${extra}
           <div class="mr-pfp">${pic}</div>
           <b class="mr-name">${esc(s.who.display || s.who.username)}</b>
           <small class="mr-handle">@${esc(s.who.username)} · Level ${Number(s.who.level) || 1}</small>
           <span class="mr-label">Sonuscore</span>
-          <div class="mr-score">${score}</div>
+          <div class="mr-score"${score == null ? '' : ` data-count="${score}"`}>${score == null ? '—' : score.toFixed(1)}</div>
           <ul class="mr-stats">${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           <p class="mr-tag">${s.you ? 'You' : 'Them'}${s.forfeited ? ' · forfeited' : ''}</p>
         </div>`;
     };
-    let stage;
-    let fx = '';
+    let stage, fx = '', winC = null, loseC = null;
     if (tie) {
-      stage = side(mine, 'tie') + side(theirs, 'tie');
+      stage = side(mine, 'tie') + `<span class="mr-vs" aria-hidden="true">=</span>` + side(theirs, 'tie');
     } else {
       const loser = iWon ? theirs : mine;
       const winner = iWon ? mine : theirs;
-      stage = side(loser, 'loser') + side(winner, 'winner');
-      // Shards break off the loser's side and fly left. Rays and a beam come off the winner's side.
-      const shards = Array.from({ length: 18 }, () => {
-        const x = -(60 + Math.random() * 160);
-        const y = (Math.random() * 2 - 1) * 130;
-        const rot = Math.random() * 720 - 360;
-        const sx = 3 + Math.random() * 40;
-        const sy = 14 + Math.random() * 66;
-        const d = Math.round(Math.random() * 200);
+      winC = themeColors(winner.who.theme);
+      loseC = themeColors(loser.who.theme);
+      stage = side(loser, 'loser') + `<span class="mr-vs" aria-hidden="true">VS</span>` + side(winner, 'winner');
+      // Shards break off the loser's side and fly left, in the loser's colour.
+      const shards = Array.from({ length: 22 }, () => {
         const pts = [0, 1, 2].map(() => `${Math.round(Math.random() * 100)}% ${Math.round(Math.random() * 100)}%`).join(', ');
-        return `<i class="mr-shard" style="--sx:${sx.toFixed(1)}%;--sy:${sy.toFixed(1)}%;--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${rot.toFixed(0)}deg;--d:${d}ms;clip-path:polygon(${pts})"></i>`;
+        return `<i class="mr-shard" style="--sx:${rnd(2, 36).toFixed(1)}%;--sy:${rnd(12, 82).toFixed(1)}%;--x:${(-rnd(60, 220)).toFixed(0)}px;--y:${rnd(-140, 140).toFixed(0)}px;--r:${rnd(-360, 360).toFixed(0)}deg;--d:${Math.round(rnd(0, 260))}ms;--z:${rnd(8, 20).toFixed(0)}px;clip-path:polygon(${pts})"></i>`;
       }).join('');
-      const rays = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${(i % 4) * 60}ms"></i>`).join('');
-      fx = shards + `<span class="mr-burst" aria-hidden="true">${rays}</span><span class="mr-beam" aria-hidden="true"></span>`;
+      const rays = Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20}deg;--d:${(i % 4) * 70}ms"></i>`).join('');
+      fx = shards + `<span class="mr-burst" aria-hidden="true">${rays}</span>`;
     }
     const title = tie ? 'Draw' : iWon ? 'Victory' : 'Defeat';
+    const diff = !tie && m.me.score != null && m.them.score != null ? Math.abs(m.me.score - m.them.score).toFixed(1) : null;
     const sub = tie ? 'The same Sonuscore. Nobody takes the win.'
-      : iWon ? (theirs.forfeited ? `@${esc(opp.username)} forfeited.` : `You beat @${esc(opp.username)}.`)
-      : (mine.forfeited ? 'You forfeited.' : `@${esc(opp.username)} beat you.`);
-    return `<div class="mr-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mrTitle">
-      <p class="mr-kicker">1v1 · ${esc(m.label)}</p>
-      <h2 class="mr-title ${tie ? 'tie' : iWon ? 'win' : 'lose'}" id="mrTitle">${title}</h2>
+      : iWon ? (theirs.forfeited ? `@${esc(opp.username)} forfeited.` : `You beat @${esc(opp.username)}${diff ? ` by ${diff}` : ''}.`)
+      : (mine.forfeited ? 'You forfeited.' : `@${esc(opp.username)} beat you${diff ? ` by ${diff}` : ''}.`);
+    const when = new Date(m.finished || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    // --me: your own theme's primary, for the Victory / Defeat / Draw title.
+    const meC = themeColors(me.theme);
+    const vars = (winC ? `--win:${winC.primary};--lose:${loseC.secondary}` : `--win:${meC.primary};--lose:${themeColors(opp.theme).primary}`) + `;--me:${meC.primary}`;
+    return `<div class="mr-card ${tie ? 'is-tie' : iWon ? 'is-win' : 'is-lose'}" style="${vars}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mrTitle">
+      <span class="mr-aura" aria-hidden="true"></span>
+      <h2 class="mr-title" id="mrTitle" data-text="${title}">${title}</h2>
       <p class="mr-sub">${sub}</p>
       <div class="mr-stage">${stage}${fx}</div>
+      <p class="mr-kicker">1v1 · ${esc(m.label)}</p>
+      <div class="mr-foot"><span class="mr-brand">MEH · myearhertz.com</span><span>${esc(when)}</span></div>
       <div class="cl-btns"><button class="btn go" type="button" data-m="ok">Nice</button></div>
     </div>`;
   }
@@ -550,8 +612,9 @@
       const fr = await friendInfo(m.opponent.username);
       if (M.overlay) { M.queue.unshift(m); return; }   // something opened while the pictures loaded: wait for it
       const me =(AT.profileIdentity && AT.profileIdentity()) || { display: 'You', username: '', pfp: null, level: 1 };
-      const opp = { display: m.opponent.display || m.opponent.username, username: m.opponent.username, pfp: fr.pfp || null, level: fr.level || 1 };
+      const opp = { display: m.opponent.display || m.opponent.username, username: m.opponent.username, pfp: fr.pfp || null, level: fr.level || 1, theme: fr.theme || '' };
       put('result:' + m.id, resultHTML(m, me, opp));
+      countUp(M.overlay);
       shown = true;
     } finally {
       M.showingId = null;
@@ -564,7 +627,15 @@
     const id = Number(M.overlayKey.split(':')[1]);
     if (id) markSeen(id);
     closeOverlay();
+    leaveMatchRoom();
     showNext();
+  }
+
+  // The Challenge room closes once its run is over and nothing about it is on screen. Friends is where the record is.
+  function leaveMatchRoom() {
+    if (M.run || M.overlay) return;
+    M.roomGame = null;
+    if (AT.roomNow && AT.roomNow() === 'match') AT.openRoom('social');
   }
 
   /* ---------- leaving in the middle of a run ---------- */
@@ -584,6 +655,7 @@
   /* ---------- hooks for the rest of the page ---------- */
 
   AT.matchLocked = () => !!(M.run && M.run.phase === 'running');
+  AT.matchRoom = () => (M.run && M.run.phase === 'running' ? M.run.game : M.roomGame || null);
   AT.matchBusy = () => !!(M.overlay || M.run);            // an invite, countdown or result is up, or a run is going: pop-ups wait
   AT.challengeFor = challengeFor;
   AT.challenge = { act, refresh, state: () => M.data };

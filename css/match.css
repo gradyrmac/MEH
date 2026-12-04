@@ -25,58 +25,167 @@
 .match-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* ---------- the result graphic ---------- */
-.mr-card { position: relative; width: min(680px, 100%); max-height: 94vh; overflow: hidden; padding: 16px 14px 16px; border-radius: var(--radius); background: var(--panel-solid); border: 1px solid var(--panel-edge); box-shadow: 0 20px 60px rgba(0, 0, 0, .4); text-align: center; color: var(--text); }
-.mr-kicker { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
-.mr-title { margin: 4px 0 0; font-family: var(--font-head); font-size: clamp(30px, 7vw, 46px); line-height: 1.05; letter-spacing: .04em; color: var(--accent); animation: mrTitle .6s cubic-bezier(.2, 1.4, .4, 1) .25s both; }
-.mr-title.lose { color: var(--text-dim); }
-.mr-title.tie { color: var(--text); }
-.mr-sub { margin: 2px 0 0; font-size: 14px; color: var(--text); }
+.mr-card {
+  --win: #3b82f6; --lose: #93c5fd;
+  position: relative; isolation: isolate; width: min(700px, 100%); max-height: 96vh; overflow: hidden;
+  padding: 20px 16px 14px; border-radius: 22px; text-align: center; color: #f4f6fb;
+  background:
+    radial-gradient(120% 70% at 85% 55%, color-mix(in srgb, var(--win) 34%, transparent), transparent 62%),
+    radial-gradient(90% 60% at 10% 62%, color-mix(in srgb, var(--lose) 20%, transparent), transparent 60%),
+    linear-gradient(160deg, #0d1020, #05060b 70%);
+  border: 1px solid color-mix(in srgb, var(--win) 45%, #ffffff 8%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .04) inset, 0 0 90px -30px var(--win);
+}
+/* The title is always in your own public theme's primary colour (--me). */
+/* A faint grid behind everything, for depth. */
+.mr-card::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .5; pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+  background-size: 26px 26px; mask-image: radial-gradient(80% 70% at 50% 45%, #000, transparent); -webkit-mask-image: radial-gradient(80% 70% at 50% 45%, #000, transparent); }
+.mr-aura { position: absolute; z-index: -1; right: -20%; top: 18%; width: 80%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent, color-mix(in srgb, var(--win) 40%, transparent), transparent 30%, color-mix(in srgb, var(--win) 28%, transparent), transparent 60%);
+  filter: blur(30px); animation: mrSpin 14s linear infinite; }
+.mr-card.is-lose .mr-aura { opacity: .7; }
+.mr-card.is-tie .mr-aura { right: 10%; }
 
-.mr-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: end; gap: 14px; margin-top: 34px; }
-.mr-side { position: relative; z-index: 1; display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 14px 10px 12px; border-radius: 16px; }
-.mr-side.winner { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--accent2), 0 0 56px 6px color-mix(in srgb, var(--accent) 55%, transparent), 0 16px 40px rgba(0, 0, 0, .3); transform: scale(1.06); transform-origin: right bottom; animation: mrPop .55s cubic-bezier(.2, 1.5, .4, 1) .1s both; }
-/* The loser is the theme's accent pushed toward black, so it is always the darker colour. */
-.mr-side.loser { background: #1a1e2a; background: color-mix(in srgb, var(--accent) 38%, #05060a); color: #f4f6fb; transform: scale(.92); transform-origin: left bottom; animation: mrSink .6s ease-out .05s both; }
-.mr-side.tie { background: var(--accent-soft); color: var(--text); }
+.mr-title { position: relative; margin: 0; font-family: var(--font-head); font-weight: 900; font-size: clamp(44px, 12vw, 72px); line-height: .95; letter-spacing: .06em; text-transform: uppercase;
+  background: linear-gradient(180deg, #ffffff 10%, var(--me, var(--win)) 95%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 22px color-mix(in srgb, var(--me, var(--win)) 70%, transparent));
+  animation: mrTitle .7s cubic-bezier(.2, 1.4, .4, 1) .2s both; }
+.mr-sub { margin: 8px 0 0; font-size: 15px; font-weight: 600; color: rgba(244, 246, 251, .9); }
 
-.mr-pfp { width: 70px; height: 70px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, .22); font-family: var(--font-head); font-size: 28px; }
-.mr-side.winner .mr-pfp { width: 96px; height: 96px; font-size: 38px; }
+.mr-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: end; gap: 14px; margin: 40px 6px 6px; }
+/* VS floats over the gap between the two sides. */
+.mr-vs { position: absolute; z-index: 3; left: calc((100% - 14px) / 2.3 + 7px); top: 50%; translate: -50% -50%; font-family: var(--font-head); font-weight: 900; font-size: 18px; letter-spacing: .08em; color: #ffffff;
+  padding: 8px 10px; border-radius: 10px; background: #0b0d16; border: 1px solid rgba(255, 255, 255, .25); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); transform: skewX(-12deg);
+  animation: mrVs .5s ease-out .45s both; }
+.mr-side { position: relative; z-index: 1; display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 16px 10px 12px; border-radius: 18px;
+  background: var(--side); color: var(--ink); }
+.mr-side.winner {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--side) 78%, #ffffff), var(--side) 45%, color-mix(in srgb, var(--side) 82%, #000000));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--side) 60%, #ffffff), 0 0 60px 8px color-mix(in srgb, var(--side) 55%, transparent), 0 20px 40px rgba(0, 0, 0, .45);
+  transform: scale(1.04); transform-origin: right bottom; animation: mrPop .6s cubic-bezier(.2, 1.5, .4, 1) .1s both; }
+/* A shine that keeps turning round the winner's edge. */
+.mr-side.winner::before { content: ''; position: absolute; inset: -2px; z-index: -1; border-radius: 20px; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--spin, 0deg), transparent 0 70%, #ffffff 80%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: mrEdge 3s linear infinite; }
+.mr-side.loser {
+  background: linear-gradient(170deg, var(--side), color-mix(in srgb, var(--side) 70%, #000000));
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45);
+  transform: scale(.9) rotate(-2deg); transform-origin: center bottom; animation: mrSink .7s cubic-bezier(.3, 1.4, .5, 1) .05s both; filter: saturate(.85); }
+.mr-side.tie { background: linear-gradient(170deg, var(--side), color-mix(in srgb, var(--side) 75%, #000000)); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+
+.mr-crown { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+  font-family: var(--font-head); font-weight: 900; font-size: 11px; letter-spacing: .22em; color: var(--ink);
+  background: color-mix(in srgb, var(--side) 70%, #ffffff); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); animation: mrCrown .5s cubic-bezier(.2, 1.6, .4, 1) .55s both; }
+.mr-sparks { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.mr-sparks i { position: absolute; bottom: 10%; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #ffffff;
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--side) 60%, #ffffff); opacity: 0; animation: mrSpark var(--t) ease-out var(--d) infinite; }
+.mr-cracks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mr-cracks path { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: .9; vector-effect: non-scaling-stroke; stroke-dasharray: 160; stroke-dashoffset: 160; animation: mrCrack .7s ease-out .35s forwards; }
+
+.mr-pfp { position: relative; width: 70px; height: 70px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .22); font-family: var(--font-head); font-size: 28px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 30%, transparent); }
+.mr-side.winner .mr-pfp { width: 100px; height: 100px; font-size: 40px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--side) 50%, #ffffff), 0 8px 24px rgba(0, 0, 0, .35); }
+.mr-side.loser .mr-pfp img { filter: grayscale(.45); }
 .mr-pfp img { width: 100%; height: 100%; object-fit: cover; }
-.mr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-head); font-size: 17px; }
-.mr-side.winner .mr-name { font-size: 20px; }
+.mr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-head); font-size: 17px; margin-top: 4px; }
+.mr-side.winner .mr-name { font-size: 22px; }
 .mr-handle { font-size: 12px; opacity: .85; }
-.mr-label { margin-top: 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
-.mr-score { font-family: var(--font-head); font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
-.mr-side.winner .mr-score { font-size: 54px; }
-.mr-stats { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font-size: 12px; opacity: .95; }
-.mr-tag { margin: 4px 0 0; font-size: 12px; font-weight: 700; }
+.mr-label { margin-top: 8px; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; opacity: .8; }
+.mr-score { font-family: var(--font-head); font-weight: 800; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+.mr-side.winner .mr-score { font-size: 58px; text-shadow: 0 4px 24px rgba(0, 0, 0, .25); }
+.mr-stats { list-style: none; margin: 8px 0 0; padding: 8px 0 0; display: grid; gap: 2px; font-size: 12px; opacity: .95; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); width: 100%; }
+.mr-tag { margin: 6px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
 
-/* Shards break off the loser's side and fly left. Each is a clipped triangle. */
-.mr-shard { position: absolute; z-index: 2; left: var(--sx); top: var(--sy); width: 16px; height: 16px; background: #c9d2ea; pointer-events: none; animation: mrShard .95s cubic-bezier(.2, .7, .3, 1) var(--d, 0ms) both; }
-/* Rays and a beam come off the winner's side. */
-.mr-burst { position: absolute; z-index: 0; right: 22%; top: 46%; width: 0; height: 0; pointer-events: none; }
-.mr-burst i { position: absolute; left: -2px; top: -4px; width: 4px; height: 46%; border-radius: 3px; background: linear-gradient(var(--accent2), transparent); transform-origin: 50% 100%; opacity: 0; animation: mrRay .9s ease-out var(--d, 0ms) both; transform: rotate(var(--a)); }
-.mr-beam { position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: 46%; pointer-events: none; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent2) 55%, transparent), transparent); transform: translateX(-120%); animation: mrBeam 1.1s ease-out .15s both; }
+.mr-kicker { margin: 16px 0 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(244, 246, 251, .62); }
+.mr-foot { display: flex; justify-content: space-between; gap: 8px; margin: 10px 2px 12px; font-size: 11px; color: rgba(244, 246, 251, .5); letter-spacing: .06em; }
+.mr-brand { font-family: var(--font-head); font-weight: 800; letter-spacing: .12em; color: rgba(244, 246, 251, .75); }
+.mr-card .cl-btns { justify-content: center; }
+.mr-card .btn.go { min-width: 140px; display: inline-flex; justify-content: center; text-align: center; background: var(--win); border-color: color-mix(in srgb, var(--win) 70%, #000000); color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 
-@keyframes mrPop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1.06); opacity: 1; } }
-@keyframes mrSink { from { transform: scale(1); } to { transform: scale(.92); } }
-@keyframes mrTitle { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* Shards break off the loser's side and fly left, in the loser's colour. */
+.mr-shard { position: absolute; z-index: 2; left: var(--sx); top: var(--sy); width: var(--z, 14px); height: var(--z, 14px); background: var(--lose); pointer-events: none;
+  animation: mrShard 1.1s cubic-bezier(.2, .7, .3, 1) var(--d, 0ms) both; }
+/* Rays burst from behind the winner. */
+.mr-burst { position: absolute; z-index: 0; right: 30%; top: 42%; width: 0; height: 0; pointer-events: none; }
+.mr-burst i { position: absolute; left: -2px; top: -4px; width: 4px; height: 52%; border-radius: 3px; background: linear-gradient(#ffffff, var(--win), transparent); transform-origin: 50% 100%; opacity: 0; animation: mrRay 1s ease-out var(--d, 0ms) both; transform: rotate(var(--a)); }
+
+@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes mrEdge { to { --spin: 360deg; } }
+@keyframes mrSpin { to { transform: rotate(360deg); } }
+@keyframes mrPop { from { transform: scale(.6) translateY(30px); opacity: 0; } to { transform: scale(1.04); opacity: 1; } }
+@keyframes mrSink { 0% { transform: scale(1) rotate(0); } 40% { transform: scale(.88) rotate(-4deg); } 100% { transform: scale(.9) rotate(-2deg); } }
+@keyframes mrTitle { from { transform: scale(1.8); opacity: 0; letter-spacing: .4em; } to { transform: scale(1); opacity: 1; letter-spacing: .06em; } }
+@keyframes mrVs { from { transform: skewX(-12deg) scale(0); } to { transform: skewX(-12deg) scale(1); } }
+@keyframes mrCrown { from { transform: translateX(-50%) translateY(-14px) scale(.4); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@keyframes mrSpark { 0% { opacity: 0; transform: translateY(0) scale(.5); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-140px) scale(1); } }
+@keyframes mrCrack { to { stroke-dashoffset: 0; } }
 @keyframes mrShard { from { transform: translate(0, 0) rotate(0deg); opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
-@keyframes mrRay { 0% { opacity: 0; transform: rotate(var(--a)) translateY(12px) scaleY(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-96px) scaleY(1); } }
-@keyframes mrBeam { to { transform: translateX(0); } }
+@keyframes mrRay { 0% { opacity: 0; transform: rotate(var(--a)) translateY(12px) scaleY(.2); } 30% { opacity: .9; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-110px) scaleY(1); } }
 
 @media (max-width: 520px) {
-  .mr-stage { gap: 8px; }
+  .mr-card { padding: 16px 10px 10px; border-radius: 18px; }
+  .mr-stage { gap: 8px; margin: 34px 4px 6px; }
+  .mr-vs { left: calc((100% - 8px) / 2.3 + 4px); font-size: 12px; padding: 5px 6px; }
+  .mr-side { padding: 14px 6px 10px; border-radius: 14px; }
   .mr-score { font-size: 26px; }
-  .mr-side.winner .mr-score { font-size: 40px; }
-  .mr-pfp { width: 56px; height: 56px; font-size: 22px; }
-  .mr-side.winner .mr-pfp { width: 74px; height: 74px; font-size: 30px; }
+  .mr-side.winner .mr-score { font-size: 42px; }
+  .mr-pfp { width: 54px; height: 54px; font-size: 22px; }
+  .mr-side.winner .mr-pfp { width: 76px; height: 76px; font-size: 30px; }
+  .mr-name { font-size: 15px; }
+  .mr-side.winner .mr-name { font-size: 18px; }
   .mr-stats { font-size: 11px; }
+  .mr-crown { font-size: 9px; padding: 3px 9px; top: -12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mr-shard, .mr-burst, .mr-beam, .mr-side, .mr-title { animation: none !important; }
-  .mr-shard { display: none; }
-  .mr-burst i { opacity: 0; }
-  .mr-beam { display: none; }
+  .mr-shard, .mr-burst, .mr-side, .mr-title, .mr-aura, .mr-side::before, .mr-sparks i, .mr-vs, .mr-crown { animation: none !important; }
+  .mr-shard, .mr-burst, .mr-sparks { display: none; }
+  .mr-cracks path { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ---------- The Challenge room: the trainer with only what a run needs ---------- */
+.room-grid-match { grid-template-columns: minmax(0, 1fr) !important; max-width: 760px; margin: 0 auto; }
+.room-grid-match .ear-top,
+.room-grid-match .ear-lengthrow,
+.room-grid-match .ear-box,
+.room-grid-match .ear-stats,
+.room-grid-match [data-role="result"],
+.room-grid-match [data-halt],
+.room-grid-match [data-act="start"],
+.room-grid-match .aud-set,
+.room-grid-match .aud-controls,
+.room-grid-match .aud > p.muted { display: none !important; }
+.room-grid-match .ear-body { grid-template-columns: minmax(0, 1fr) !important; }
+.room-grid-match .ear-match {
+  display: block !important;
+  margin: 0 0 12px; padding: 12px 16px; border-radius: var(--radius);
+  font-family: var(--font-head); font-weight: 700; font-size: 15px; letter-spacing: .02em; text-align: center;
+  color: var(--on-accent, #fff);
+  background: linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent2)));
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.room-grid-match .ear-stage { padding: 20px; }
+.room-grid-match .ear-actions { align-items: center; justify-content: space-between; margin: 10px 0 14px; }
+.room-grid-match [data-role="timer"] {
+  order: -1; flex: 1 1 100%; text-align: center; color: var(--text);
+  font-family: var(--font-head); font-weight: 800; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.room-grid-match .ear-prompt { text-align: center; }
+.room-grid-match .ear-feedback { text-align: center; }
+.room-grid-match .aud-target { font-size: 64px; min-height: 80px; }
+@media (max-width: 520px) {
+  .room-grid-match .ear-stage { padding: 12px; }
+  .room-grid-match .ear-match { font-size: 13px; padding: 10px 12px; }
+  .room-grid-match [data-role="timer"] { font-size: 34px; }
+  .room-grid-match .ear-actions .btn { flex: 1 1 0; min-height: 44px; }
+  .room-grid-match .ear-options .opt { min-height: 60px; }
+}
+.mr-card.is-tie .mr-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mr-card.is-tie .mr-vs { left: 50%; }
+/* While in the Challenge room: no room tabs, no sound bar (the tap that started the match turned sound on) and no window title. */
+body.in-match #tabs, body.in-match .tools { display: none !important; }
+.room-grid-match > .win > summary { display: none; }
+.room-grid-match > .win { border: 0; background: none; box-shadow: none; padding: 0; }
+.room-grid-match .ear-actions .btn { display: inline-flex; justify-content: center; align-items: center; }

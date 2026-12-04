@@ -368,7 +368,7 @@ details.bubble.pub-bubble { overflow: visible; }
 .pe-midi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text); }
 .pe-midi span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 120px; }
 .ch-backdrop { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
-.ch-box { display: grid; gap: 10px; width: min(380px, 100%); max-height: 90vh; overflow: auto; padding: 16px; border-radius: var(--radius); background: var(--card); color: var(--text); border: 1px solid var(--accent); box-shadow: var(--panel-shadow); box-sizing: border-box; }
+.ch-box { display: grid; gap: 10px; width: min(460px, 100%); max-height: 90vh; overflow: auto; padding: 16px; border-radius: var(--radius); background: var(--card); color: var(--text); border: 1px solid var(--accent); box-shadow: var(--panel-shadow); box-sizing: border-box; }
 .ch-box h3 { margin: 0; font-family: var(--font-head); font-size: 18px; color: var(--text); }
 .ch-box .field { display: grid; gap: 4px; font-size: 13px; color: var(--text); }
 .ch-box .sel { min-height: 40px; }
@@ -551,11 +551,10 @@ body.signed-in .pf-signed-only { display: contents; }
 .gate.show .gate-row > .gate-btn:nth-child(n+3):nth-child(-n+4) { animation-delay: .28s; }
 .gate.show .gate-row > .gate-btn:nth-child(n+5) { animation-delay: .48s; }
 
-/* Answer buttons: a quick green flash for a right answer, red for a miss. */
-.ear-options button.flash-good { animation: flashGood .95s ease-out; }
-.ear-options button.flash-bad { animation: flashBad .95s ease-out; }
-@keyframes flashGood { 0% { background-color: #22c55e; color: #fff; border-color: #16a34a; transform: scale(1.04); } 100% { transform: none; } }
-@keyframes flashBad { 0% { background-color: #ef4444; color: #fff; border-color: #b91c1c; transform: scale(.98); } 100% { transform: none; } }
+/* Answer buttons hold their colours until the next question; carried colours fade out as the next one plays. */
+.ear-options .opt.right, body[data-theme] .ear-options .opt.right { background: #22c55e; border-color: #15803d; color: #ffffff; }
+.ear-options .opt.wrong, body[data-theme] .ear-options .opt.wrong { background: #ef4444; border-color: #b91c1c; color: #ffffff; }
+.ear-options .opt.carry { transition: background-color .3s, border-color .3s, color .3s; }
 
 /* Online dot next to a friend's name. Green is on, grey is off. */
 .presence { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
@@ -819,3 +818,22 @@ body.signed-in .pf-signed-only { display: contents; }
 .cl-id b { font-size: 22px; line-height: 1.15; }
 
 .cl-id small { display: block; }
+
+/* Challenge form: every run setting, as segments and chips. Scrolls inside the box on a phone. */
+.ch-body { display: grid; gap: 12px; }
+.ch-row { display: grid; gap: 6px; }
+.ch-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+.ch-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.ch-seg button { flex: 1 1 auto; min-height: 38px; padding: 6px 10px; }
+.ch-pool { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-pool .chip { min-height: 34px; }
+.ch-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.ch-quick .chip { min-height: 30px; font-size: 12px; opacity: .85; }
+.ch-row small { font-size: 12px; }
+.ch-summary { margin: 2px 0 0; font-size: 13px; color: var(--accent); font-weight: 700; }
+.ch-summary.bad { color: var(--bad); }
+.ch-box .btn.go[disabled] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .ch-backdrop { padding: 8px; align-items: end; }
+  .ch-box { max-height: 92vh; padding: 14px 12px; }
+}

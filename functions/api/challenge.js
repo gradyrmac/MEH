@@ -324,7 +324,9 @@ function buildConfig(game, input) {
 function settingsLabel(game, cfg) {
   if (game === 'aud') return `Auditation · 10 rounds · ${REF_NAMES[cfg.ref] || cfg.ref} · ${cfg.count}-second countdown`;
   const kind = KIND_NAMES[cfg.cat] || cfg.cat;
-  return `${kind} speedrun · ${cfg.len} s · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'} · ${cfg.just ? 'just tuning' : 'equal tuning'}`;
+  const n = SONU.optionCount(cfg);
+  const tuning = cfg.cat === 'pitch' ? '' : ` · ${cfg.just ? 'just tuning' : 'equal tuning'}`;
+  return `${kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}`;
 }
 
 // The longest a run may take on the server's clock, from its start to its result. Only answer time counts toward a
@@ -384,6 +386,7 @@ function view(row, meId, people, t) {
       ? { submitted: hasScore(row, o), score: row[o + '_score'], stats: parseJson(row[o + '_stats'], null), forfeited: forfeit.includes(o) }
       : { submitted: hasScore(row, o), forfeited: forfeit.includes(o) },
     winner,
+    finished: row.finished || null,
     serverNow: t
   };
 }

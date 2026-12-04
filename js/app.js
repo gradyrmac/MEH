@@ -73,7 +73,14 @@
       id: 'social', name: 'Social',
       blurb: 'Friends, 1v1 and guilds.',
       sections: ['publicprofile', 'friends', 'guilds'],
-      guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, length and sound. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
+      guide: 'Public profile is where you build the card other people see. Friends: tap a name to see their card, then Challenge them and pick the game, pool and every setting. Guilds are invite only, and the leaderboard lists the top guilds. Accounts come later, so for now nothing is sent.'
+    },
+    {
+      // Only opens while a challenge is on: the trainer with its settings hidden. Not in the tiles or tabs.
+      id: 'match', name: 'Challenge',
+      blurb: 'Your 1v1 run.',
+      sections: ['ear'],
+      guide: ''
     },
     {
       id: 'faq', name: 'FAQ',
@@ -238,8 +245,12 @@
 
   function renderRoom(id) {
     // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
-    if (AT.matchLocked && AT.matchLocked() && id !== 'ear') { AT.toast('Finish your challenge run first.'); return; }
+    if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish your challenge run first.'); return; }
+    // The Challenge room only exists while a challenge is on (or its result is still up).
+    const matchGame = AT.matchRoom ? AT.matchRoom() : null;
+    if (id === 'match' && !matchGame) id = 'social';
     APP.room = id;
+    document.body.classList.toggle('in-match', id === 'match');   // the Challenge room hides the tabs and the sound bar
     AT.readPalette();
     AT.clearMounts();
     const view = $('view');
@@ -256,15 +267,17 @@
         head.innerHTML = `<div><h2 class="room-title">${room.name}</h2><p class="muted">${room.blurb}</p></div>${pickerHTML()}`;
         view.appendChild(head);
       }
-      // The info bar sits at the top of every room, under the title.
-      const info = document.createElement('details');
-      info.className = 'howto';
-      info.innerHTML = `<summary>Info</summary><p>${room.guide}</p>`;
-      view.appendChild(info);
+      // The info bar sits at the top of every room, under the title. The Challenge room has none.
+      if (room.guide) {
+        const info = document.createElement('details');
+        info.className = 'howto';
+        info.innerHTML = `<summary>Info</summary><p>${room.guide}</p>`;
+        view.appendChild(info);
+      }
       const grid = document.createElement('div');
-      grid.className = 'room-grid' + (id === 'social' ? ' room-grid-social' : '');
+      grid.className = 'room-grid' + (id === 'social' ? ' room-grid-social' : '') + (id === 'match' ? ' room-grid-match' : '');
       view.appendChild(grid);
-      const secs = id === 'custom' ? APP.custom : room.sections;
+      const secs = id === 'custom' ? APP.custom : id === 'match' ? [matchGame === 'aud' ? 'audiate' : 'ear'] : room.sections;
       if (!secs.length) grid.innerHTML = '<p class="muted empty-room">Nothing here yet. Tap a window above to add it.</p>';
       secs.forEach((s) => AT.mount(s, grid));
     }
@@ -286,7 +299,7 @@
       const d = AT.sections[id];
       if (d.serialize) sections[id] = AT.safe(() => d.serialize());
     });
-    return { v: 1, room: APP.room === 'home' ? 'sound' : APP.room, master: APP.master, custom: APP.custom, sections };
+    return { v: 1, room: APP.room === 'home' ? 'sound' : APP.room === 'match' ? 'ear' : APP.room, master: APP.master, custom: APP.custom, sections };
   }
 
   function toHex(obj) {
@@ -491,6 +504,7 @@
   // Any choice moves the logo to the top left, where it normally sits, and fades the picker out.
   // Other sections can open a room (for example, the profile's Edit public profile button).
   AT.openRoom = (id) => { if (roomById(id)) renderRoom(id); };
+  AT.roomNow = () => APP.room;
 
   function chooseGate(pick) {
     if (pick === 'tools' || pick === 'training') APP.mode = pick;

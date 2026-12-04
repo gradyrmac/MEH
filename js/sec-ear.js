@@ -215,6 +215,7 @@
     AT.halt(GROUP);
     AT.preload && AT.preload();   // the piano is ready before the first question
     E.card = null;
+    E.carry = null; E.lastFb = null;
     const seed = match ? match.seed : randomSeed();
     cfg.seed = seed;
     E.run = {
@@ -240,6 +241,12 @@
     E.queued = makeQuestion();       // drawn while the notes ring, shown next
     if (R.budget != null) armBudget();
     AT.refresh();
+    // Clear the carried colours when they run out (or when the new question opens, whichever comes first).
+    if (E.carry) {
+      const end = Math.min(E.carry.until, E.q.start);
+      E.carry.until = end;
+      AT.later(GROUP, Math.max(0, end - performance.now()) + 20, () => AT.refresh());
+    }
   }
 
   // The run's time runs out inside an answer window, so the open question is logged as a timeout.
@@ -286,12 +293,13 @@
     }
   }
 
-  // Flashes the chosen button (green if right, red if not) and the right answer, for about a second.
-  function flashAnswers(picked, ok) {
+  // After an answer the buttons hold their colours (right green, a wrong pick red) until the next question.
+  // With a short gap (Instant next) the colours carry onto the next question for about a second while it plays.
+  const CARRY_MS = 1000;
+  function markAnswered() {
     const q = E.q;
-    const flash = (i, cls) => { const el = document.querySelector('[data-act="answer"][data-idx="' + i + '"]'); if (!el) return; el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 950); };
-    if (picked >= 0) flash(picked, ok ? 'flash-good' : 'flash-bad');
-    if (!ok) { const ci = q.options.findIndex((o) => o.id === q.answer); if (ci >= 0) flash(ci, 'flash-good'); }
+    E.carry = { right: q.answer, wrong: q.ok ? null : q.picked, until: performance.now() + CARRY_MS };
+    E.lastFb = feedbackFor(q);
   }
 
   function answer(idx) {
@@ -311,8 +319,8 @@
     const ms = Math.max(now - q.start, AT.sonu.limits.MIN_ANSWER_MS);
     q.secs = ms / 1000;
     logAnswer(q.jumped ? 'jump' : q.ok ? 'ok' : 'wrong', ms, opt.id);
-    AT.refresh();                 // redraw the buttons first, so the flash lands on the new ones
-    flashAnswers(idx, q.ok);
+    markAnswered();
+    AT.refresh();
     afterAnswer(q.ok);
   }
 
@@ -329,8 +337,8 @@
     const ms = Math.max(now - q.start, AT.sonu.limits.MIN_ANSWER_MS);   // a skip costs the floor too, even during playback
     q.secs = ms / 1000;
     logAnswer('skip', ms);
+    markAnswered();
     AT.refresh();
-    flashAnswers(-1, false);
     afterAnswer(false);   // a skip is a miss
   }
 
@@ -375,12 +383,14 @@
     const okTimes = R.log.filter((e) => e.o === 'ok').map((e) => e.ms / 1000);
     // Bot check: 10 or more correct answers that all land within 0.05 s of each other.
     const flagged = okTimes.length >= 10 && Math.max(...okTimes) - Math.min(...okTimes) <= 0.05;
+    // Quiz badges and quiz counts need the whole quiz: a quiz stopped after one right answer is not 100% on a quiz.
+    const quizDone = R.mode === 'quiz' && R.total >= R.target;
     if (R.total > 0 && AT.recordRun) {
       const avgCorrect = okTimes.length ? okTimes.reduce((x, y) => x + y, 0) / okTimes.length : null;
       AT.recordRun({
         answers: R.total, correct: R.correct, score: card ? card.score : null, avgCorrect, easy: !!card && card.difficulty != null && card.difficulty <= 1, flagged,
-        jumps: R.jumps, zeroQuiz: R.mode === 'quiz' && R.correct === 0, brots: (card && card.brots) || 0, best: R.best,
-        maxed: R.mode === 'quiz' && R.target >= 100 && R.correct === R.total, perfect: R.mode === 'quiz' && R.correct === R.total, quiz: R.mode === 'quiz'
+        jumps: R.jumps, zeroQuiz: quizDone && R.correct === 0, brots: (card && card.brots) || 0, best: R.best,
+        maxed: quizDone && R.target >= 100 && R.correct === R.total, perfect: quizDone && R.correct === R.total, quiz: quizDone
       });
       // Anonymous run record for the statistics in the privacy policy. Skipped if the player opted out.
       if (AT.trackEvent) AT.trackEvent('run', {
@@ -650,6 +660,9 @@
         if (q.answered) {
           if (o.id === q.answer) cls += ' right';
           if (o.id === q.picked && !q.ok) cls += ' wrong';
+        } else if (E.carry && performance.now() < E.carry.until) {
+          if (o.id === E.carry.right) cls += ' right carry';
+          if (o.id === E.carry.wrong) cls += ' wrong carry';
         }
         const key = E.keymode
           ? `<kbd>${keyLabel(keyFor(o.id))}</kbd>`
@@ -671,15 +684,18 @@
       }
     }
     if (feedback) {
-      if (!q.answered) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
-      else if (q.jumped) { feedback.className = 'ear-feedback bad'; feedback.textContent = 'Too early. Wait until the question has finished.'; }
-      else if (q.ok) { feedback.className = 'ear-feedback good'; feedback.textContent = 'Correct · ' + q.secs.toFixed(2) + ' s'; }
-      else {
-        const right = q.options.find((o) => o.id === q.answer);
-        feedback.className = 'ear-feedback bad';
-        feedback.textContent = (q.picked == null ? 'Skipped. ' : 'Not quite. ') + 'It was ' + (right ? right.label : '') + '.';
-      }
+      // The last result stays up until the next answer replaces it.
+      const fb = q.answered ? feedbackFor(q) : E.lastFb;
+      feedback.className = 'ear-feedback' + (fb ? ' ' + fb.cls : '');
+      feedback.textContent = fb ? fb.text : '';
     }
+  }
+
+  function feedbackFor(q) {
+    if (q.jumped) return { cls: 'bad', text: 'Too early. Wait until the question has finished.' };
+    if (q.ok) return { cls: 'good', text: 'Correct · ' + q.secs.toFixed(2) + ' s' };
+    const right = q.options.find((o) => o.id === q.answer);
+    return { cls: 'bad', text: (q.picked == null ? 'Skipped. ' : 'Not quite. ') + 'It was ' + (right ? right.label : '') + '.' };
   }
 
   // Changing the category or mode ends the run like Stop does. A speedrun stopped early is not ranked.
@@ -731,7 +747,7 @@
         const raw = b.dataset.id;
         E.listen = { cat: E.cat, id: E.cat === 'intervals' || E.cat === 'pitch' ? +raw : raw };
       }
-      // An answer or a skip redraws and flashes the buttons itself. A redraw here would wipe the flash, so it is skipped.
+      // An answer or a skip redraws the buttons itself, so a second redraw is not needed.
       if (act !== 'answer' && act !== 'skip') AT.refresh();
     });
     el.addEventListener('change', (e) => {
@@ -846,7 +862,17 @@
       };
     },
     // True while a practice run is on (a challenge can't start over it).
-    practising() { return !!E.run && !E.run.match; }
+    practising() { return !!E.run && !E.run.match; },
+    // Everything the challenge form offers, with the same names as the training settings.
+    choices() {
+      const items = {
+        intervals: BASE_INTS.concat(EXT_INTS).map((e) => ({ id: e.semi, label: e.short, title: e.name, ext: e.semi > 12 })),
+        chords: T.CHORDS.map((c) => ({ id: c.id, label: c.name })),
+        scales: T.SCALES.map((x) => ({ id: x.id, label: x.name })),
+        pitch: [2, 3, 4, 5, 6].map((o) => ({ id: o, label: 'Octave ' + o }))
+      };
+      return { cats: CATS.map(([id, label]) => [id, label]), lengths: LENGTHS.slice(), gaps: GAPS.slice(), nexts: NEXTS.slice(), items, baseInts: BASE_INTS.map((e) => e.semi) };
+    }
   };
 
   AT.define({

@@ -588,13 +588,15 @@
       : '';
     const noStats = who.note && !stats ? `<p class="muted cl-note">${esc(who.note)}</p>` : '';
     // Levels start at 2, so a level 1 card shows no level.
-    const lvl = who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
+    // Friend cards show the level where the join date was; other cards keep the level line (from level 2) and the date.
+    const lvl = who.friend ? '' : who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
+    const meta = who.friend ? ' · Level ' + (who.level || 1) : who.joined ? ' · ' + esc(who.joined) : '';
     const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
     return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(p.theme || currentTheme())}">
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
-        <div class="cl-id"><b>${esc(who.name)}</b>${lvl}<small>@${esc(who.user)}${who.joined ? ' · ' + esc(who.joined) : ''}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+        <div class="cl-id"><b>${esc(who.name)}</b>${lvl}<small>@${esc(who.user)}${meta}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
         ${who.actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${who.actions}</div>` : ''}
       </div>
       ${midi}
@@ -744,17 +746,6 @@
 
   /* ---------- Social rooms: public profile, friends and guilds ---------- */
 
-  // The games you can challenge a friend to. Single-note games have no interval, so no just intonation option.
-  const GAMES = [
-    { id: 'interval', name: 'Ear training: interval speedrun', just: true },
-    { id: 'chord', name: 'Ear training: chord speedrun', just: true },
-    { id: 'scale', name: 'Ear training: scale speedrun', just: true },
-    { id: 'pitch', name: 'Ear training: perfect pitch', just: false },
-    { id: 'aud', name: 'Auditation', just: false }
-  ];
-  const LENGTHS = [['30', '30 seconds'], ['60', '60 seconds'], ['120', '2 minutes']];
-  // Meow is not offered in challenges (the server plays Wave for it), so only Piano and Wave are listed.
-  const soundOptions = () => [['piano', 'Piano'], ['wave', 'Wave']];
 
   function startDraft() { draft = pub(); }
   const placedAt = (kind, id) => draft[kind].indexOf(id);
@@ -1029,7 +1020,7 @@
     const theme = cardData.theme || f.theme || '';
     const card = cardHTML(Object.assign({}, cardData, { theme }), {
       name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card,
-      values: f.values || {}, joined: f.joined || '', note: f.card ? '' : 'No published stats yet.',
+      values: f.values || {}, friend: true, note: f.card ? '' : 'No published stats yet.',
       actions: challengeBtn + removeBtn,
     });
     const record = `<p class="fr-sent">1v1 record: ${f.wins || 0} won, ${f.losses || 0} lost</p>`;
@@ -1103,79 +1094,144 @@
 
   // Challenge: pick the game, mode, length and sound. The settings come from your own Ear training or Auditation settings,
   // and the server checks them (see functions/api/challenge.js). Your friend sees nothing until the match runs.
+  // The challenge form: every setting of the run, starting from your own training settings.
+  // Meow is not offered (the server plays Wave for it), so the sounds are Piano and Wave.
+  const AUD_REFS = [['note', 'Note first'], ['tonic', 'C, then the note'], ['none', 'No reference']];
+  const AUD_COUNTS = [[3, '3 s'], [2, '2 s'], [1, '1 s']];
   function openChallenge(user) {
     const f = P.friends.find((x) => x.user === user);
     if (!f) return;
+    const C = AT.earMatch.choices();
+    const own = (cat) => AT.earMatch.setup(cat);
+    const base = own('intervals');
+    const aud0 = AT.audMatch.setup();
+    const st = {
+      game: 'intervals', len: 30, instr: 'piano', mode: 'live',
+      just: !!base.just, melodic: base.melodic !== false, arp: !!base.arp, gap: base.gap, next: base.next,
+      pools: {
+        intervals: new Set(own('intervals').pool || []),
+        chords: new Set(own('chords').pool || []),
+        scales: new Set(own('scales').pool || [])
+      },
+      octaves: new Set(own('pitch').octaves || [4]),
+      ref: aud0.ref, count: aud0.count
+    };
+    const seg = (key, items, cur) => `<div class="seg ch-seg">${items.map(([v, l]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
+    const row = (label, inner, hint) => `<div class="ch-row"><span class="ch-label">${label}</span>${inner}${hint ? `<small class="muted">${hint}</small>` : ''}</div>`;
+    const cfgNow = () => {
+      if (st.game === 'aud') return { game: 'aud', ref: st.ref, count: st.count, instr: st.instr };
+      const cat = st.game;
+      const c = { game: 'ear', cat, mode: 'speed', len: st.len, instr: st.instr, just: cat !== 'pitch' && st.just, melodic: st.melodic, arp: st.arp, gap: st.gap, next: st.next, seed: 0 };
+      if (cat === 'pitch') c.octaves = AT.sonu.canonPool('pitch', Array.from(st.octaves)) || [];
+      else c.pool = AT.sonu.canonPool(cat, Array.from(st.pools[cat])) || [];
+      return c;
+    };
+    const problem = (c) => {
+      if (c.game === 'aud') return '';
+      if (c.cat === 'pitch') return c.octaves.length ? '' : 'Pick at least one octave.';
+      return c.pool.length >= 2 ? '' : 'Pick at least two.';
+    };
     const back = document.createElement('div');
     back.className = 'ch-backdrop';
     back.innerHTML = `<form class="ch-box" role="dialog" aria-modal="true" aria-labelledby="chTitle">
       <h3 id="chTitle">Challenge ${esc(f.name)}</h3>
-      <label class="field">Game<select class="sel" name="game">${GAMES.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
-      <label class="field" data-role="lenRow">Length<select class="sel" name="len">${LENGTHS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
-      <label class="field">Sound<select class="sel" name="sound">${soundOptions().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
-      <fieldset class="ch-mode"><legend>Mode</legend>
-        <label class="pf-check"><input type="radio" name="mode" value="live" checked> Live: you both start together after a 10-second countdown</label>
-        <label class="pf-check"><input type="radio" name="mode" value="turn"> Turn by turn: you go first, then they play. Each turn has 24 hours</label>
-      </fieldset>
-      <label class="pf-check" data-role="justRow"><input type="checkbox" name="just"> Just intonation</label>
-      <p class="muted" data-role="setup"></p>
+      <div class="ch-body" data-role="body"></div>
       <p class="fr-sent" data-role="err" hidden></p>
       <div class="ch-btns"><button class="btn" type="button" data-ch="cancel">Cancel</button><button class="btn go" type="submit">Send challenge</button></div>
     </form>`;
     document.body.appendChild(back);
     const form = back.querySelector('form');
-    const game = form.elements.game;
-    const just = form.elements.just;
-    const justRow = form.querySelector('[data-role="justRow"]');
-    const lenRow = form.querySelector('[data-role="lenRow"]');
-    const setupLine = form.querySelector('[data-role="setup"]');
+    const body = form.querySelector('[data-role="body"]');
     const err = form.querySelector('[data-role="err"]');
-    const KIND = { interval: 'intervals', chord: 'chords', scale: 'scales', pitch: 'pitch' };
-    const syncGame = () => {
-      const g = GAMES.find((x) => x.id === game.value);
-      const aud = game.value === 'aud';
-      const cat = KIND[game.value];
-      just.disabled = aud || cat === 'pitch';
-      justRow.classList.toggle('off', just.disabled);
-      // Just tuning starts as it is in your own Ear training settings, and can be changed here.
-      just.checked = !just.disabled && !!AT.earMatch.setup(cat).just;
-      lenRow.hidden = aud;
-      setupLine.textContent = aud
-        ? 'Auditation: 10 rounds, with the reference and countdown from your Auditation settings.'
-        : `${g.name.replace('Ear training: ', '')}: the pool and timing from your Ear training settings.`;
+    const sendBtn = form.querySelector('[type="submit"]');
+    const draw = () => {
+      const g = st.game, aud = g === 'aud';
+      const games = C.cats.concat([['aud', 'Auditation']]);
+      let html = row('Game', seg('game', games, g));
+      if (aud) {
+        html += row('Reference', seg('ref', AUD_REFS, st.ref));
+        html += row('Countdown', seg('count', AUD_COUNTS, st.count), '10 rounds. Sing or play the note when the countdown ends.');
+      } else {
+        html += row('Length', seg('len', C.lengths.map((v) => [v, v + ' s']), st.len));
+        const items = C.items[g];
+        const on = g === 'pitch' ? st.octaves : st.pools[g];
+        const chips = items.map((it) => `<button type="button" class="chip${on.has(it.id) ? ' on' : ''}${it.ext ? ' ext' : ''}" data-k="pool" data-v="${esc(String(it.id))}"${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`).join('');
+        const quick = g === 'pitch' ? '' : `<div class="ch-quick"><button type="button" class="chip" data-k="all">All</button>${g === 'intervals' ? '<button type="button" class="chip" data-k="basic">Up to the octave</button>' : ''}<button type="button" class="chip" data-k="none">None</button></div>`;
+        html += row(g === 'pitch' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
+        if (g === 'intervals') html += row('Notes', seg('melodic', [[1, 'One after another'], [0, 'Together']], st.melodic ? 1 : 0));
+        if (g === 'chords') html += row('Chords', seg('arp', [[0, 'Together'], [1, 'Arpeggiated']], st.arp ? 1 : 0));
+        if ((g === 'intervals' && st.melodic) || (g === 'chords' && st.arp) || g === 'scales') html += row('Gap between notes', seg('gap', C.gaps, st.gap));
+        if (g !== 'pitch') html += row('Tuning', seg('just', [[0, 'Equal'], [1, 'Just']], st.just ? 1 : 0));
+        html += row('Next question', seg('next', C.nexts, st.next));
+      }
+      html += row('Sound', seg('instr', [['piano', 'Piano'], ['wave', 'Wave']], st.instr));
+      html += row('Mode', seg('mode', [['live', 'Live'], ['turn', 'Turn by turn']], st.mode),
+        st.mode === 'live' ? 'You both start together after a 10-second countdown.' : 'You go first, then they play. Each turn has 24 hours.');
+      const c = cfgNow();
+      const bad = problem(c);
+      let summary = '';
+      if (!aud && !bad) {
+        const d = AT.sonu.difficultyOf(c);
+        summary = `${AT.sonu.optionCount(c)} options · difficulty ${d.value.toFixed(2)}× (${d.on} of ${d.of} hard settings)`;
+      }
+      html += `<p class="ch-summary${bad ? ' bad' : ''}">${esc(bad || summary)}</p>`;
+      body.innerHTML = html;
+      sendBtn.disabled = !!bad;
     };
-    game.addEventListener('change', syncGame);
-    syncGame();
+    body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]');
+      if (!b) return;
+      const k = b.dataset.k, v = b.dataset.v, g = st.game;
+      const pool = g === 'pitch' ? st.octaves : st.pools[g];
+      const idOf = (x) => (g === 'intervals' || g === 'pitch' ? Number(x) : x);
+      if (k === 'game') st.game = v;
+      else if (k === 'len') st.len = Number(v);
+      else if (k === 'ref') st.ref = v;
+      else if (k === 'count') st.count = Number(v);
+      else if (k === 'instr') st.instr = v;
+      else if (k === 'mode') st.mode = v;
+      else if (k === 'melodic') st.melodic = v === '1';
+      else if (k === 'arp') st.arp = v === '1';
+      else if (k === 'just') st.just = v === '1';
+      else if (k === 'gap') st.gap = Number(v);
+      else if (k === 'next') st.next = Number(v);
+      else if (k === 'pool') { const id = idOf(v); if (pool.has(id)) pool.delete(id); else pool.add(id); }
+      else if (k === 'all') C.items[g].forEach((it) => pool.add(it.id));
+      else if (k === 'basic') { pool.clear(); C.baseInts.forEach((x) => pool.add(x)); }
+      else if (k === 'none') pool.clear();
+      err.hidden = true;
+      draw();
+    });
+    draw();
     const close = () => back.remove();
     back.addEventListener('click', (e) => { if (e.target === back) close(); });
     back.querySelector('[data-ch="cancel"]').addEventListener('click', close);
     back.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const aud = game.value === 'aud';
-      const sound = form.elements.sound.value === 'piano' ? 'piano' : 'wave';
-      let config;
-      if (aud) {
-        config = Object.assign({ instr: sound }, AT.audMatch.setup());
-      } else {
-        const cat = KIND[game.value];
-        config = Object.assign(AT.earMatch.setup(cat), { cat, len: Number(form.elements.len.value), instr: sound, just: !!just.checked && cat !== 'pitch' });
-      }
-      const mode = form.elements.mode.value === 'turn' ? 'turn' : 'live';
+      const c = cfgNow();
+      if (problem(c)) return;
+      const aud = c.game === 'aud';
+      const config = aud ? { ref: c.ref, count: c.count, instr: c.instr }
+        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves };
       err.hidden = true;
-      const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode, config });
+      sendBtn.disabled = true;
+      const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode: st.mode, config });
+      sendBtn.disabled = false;
       if (!r.ok) { err.hidden = false; err.textContent = r.data.error || 'That did not send. Try again.'; return; }
       close();
       AT.toast(r.data.message || 'Challenge sent');
       AT.challenge.refresh();   // the friend's row shows it straight away
     });
-    form.elements.game.focus();
+    const first = body.querySelector('button');
+    if (first) first.focus();
   }
 
   // Hooks for the challenge code (sec-match.js) and the rest of the page.
   AT.refreshSocial = () => socUpdate();
   AT.refreshFriends = () => refreshServerFriends();
-  AT.profileIdentity = () => ({ display: P.display, username: P.username, pfp: P.avatarUrl || null, level: level() });
+  // theme: the published card's theme (what friends see), else the theme in use.
+  AT.profileIdentity = () => ({ display: P.display, username: P.username, pfp: P.avatarUrl || null, level: level(), theme: (P.published && pub().theme) || currentTheme() });
 
   function bindSocialEvents(el) {
     el.addEventListener('pointerdown', (e) => {

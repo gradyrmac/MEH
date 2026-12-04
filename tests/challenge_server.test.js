@@ -460,3 +460,37 @@ test('the payloads the browser really sends are accepted: an Ear speedrun (begun
   r = await act(w2, 'bob', { action: 'respond', id: r.body.id, accept: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 });
+
+test('the full challenge form: chords, scales and perfect pitch with their own pools and settings are accepted and replayed', async () => {
+  const cases = [
+    // Exactly what the phone check sent: four chords, arpeggiated, quick gap, just tuning, 60 s.
+    { cat: 'chords', len: 60, instr: 'piano', just: true, melodic: true, arp: true, gap: 0.15, next: 0, pool: ['maj', 'min', 'dim', 'aug'] },
+    { cat: 'scales', len: 30, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.4, next: 600, pool: ['major', 'minor', 'dorian'] },
+    { cat: 'pitch', len: 120, instr: 'piano', just: false, melodic: true, arp: false, gap: 0.4, next: 1200, octaves: [3, 4] }
+  ];
+  for (const config of cases) {
+    const w = await world();
+    let r = await act(w, 'alice', { action: 'create', to: 'bob', game: 'ear', mode: 'turn', config });
+    assert.equal(r.status, 200, config.cat + ': ' + JSON.stringify(r.body));
+    const id = r.body.id;
+    r = await act(w, 'bob', { action: 'respond', id, accept: true });
+    assert.equal(r.status, 200);
+    const b = await act(w, 'alice', { action: 'begin', id });
+    assert.equal(b.status, 200, JSON.stringify(b.body));
+    assert.equal(b.body.config.cat, config.cat);
+    if (config.pool) assert.deepEqual(b.body.config.pool.slice().sort(), config.pool.slice().sort());
+    else assert.deepEqual(b.body.config.octaves, config.octaves);
+    assert.equal(b.body.config.arp, config.arp);
+    assert.equal(b.body.config.gap, config.gap);
+    // A run on those settings is replayed and scored by the shared rules.
+    const log = makeLog(b.body.config, b.body.seed, config.len * 1000, { msEach: 1500 });
+    now += config.len * 1000 + 30 * SEC;   // the run takes its length plus playback in real time
+    const s = await act(w, 'alice', { action: 'submit', id, log });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.ok(s.body.match.me.score > 0);
+  }
+  // A chord pool of one is refused (nothing to tell apart).
+  const w = await world();
+  const r = await act(w, 'alice', { action: 'create', to: 'bob', game: 'ear', mode: 'turn', config: { ...cases[0], pool: ['maj'] } });
+  assert.equal(r.status, 400);
+});
