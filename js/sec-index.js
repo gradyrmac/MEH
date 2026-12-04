@@ -9,6 +9,27 @@
   const PARTS = [['badges', 'Badges'], ['themes', 'Themes'], ['rings', 'Rings'], ['sounds', 'Sounds']];
   let part = 'badges';
 
+  // Sorting in two steps: first owned or not, then by name. Both are kept on this device.
+  const OWN_SORTS = [['mix', 'Any order'], ['own', 'Owned first'], ['todo', 'Not owned first']];
+  const NAME_SORTS = [['none', 'Default'], ['az', 'A to Z'], ['za', 'Z to A']];
+  const readPref = (k, list) => { try { const v = localStorage.getItem(k); return list.some(([id]) => id === v) ? v : list[0][0]; } catch (e) { return list[0][0]; } };
+  let ownSort = readPref('meh.ixOwn', OWN_SORTS);
+  let nameSort = readPref('meh.ixName', NAME_SORTS);
+  // items: [{ name, ok, ... }]. The default order is kept wherever a step is left off.
+  function arrange(items) {
+    const out = items.map((it, i) => ({ it, i }));
+    out.sort((a, b) => {
+      if (ownSort !== 'mix' && a.it.ok !== b.it.ok) return (a.it.ok ? -1 : 1) * (ownSort === 'own' ? 1 : -1);
+      if (nameSort !== 'none') {
+        const c = String(a.it.name).localeCompare(String(b.it.name), undefined, { sensitivity: 'base', numeric: true });
+        if (c) return nameSort === 'az' ? c : -c;
+      }
+      return a.i - b.i;
+    });
+    return out.map((x) => x.it);
+  }
+  const sorting = () => ownSort !== 'mix' || nameSort !== 'none';
+
   // One block: a name, an optional note, and what it takes. Owned blocks are normal; the rest are dark grey.
   const tile = (name, own, how, note = '') => `<div class="ix-tile ${own ? 'own' : 'todo'}">
       <b>${esc(name)}</b>${note ? `<span class="ix-note">${esc(note)}</span>` : ''}
@@ -19,7 +40,7 @@
     const list = AT.indexBadges();
     const got = list.filter((b) => b.ok).length;
     return `<p class="muted ix-count">${got} of ${list.length} badges earned.</p>
-      <div class="ix-grid">${list.map((b) => tile(b.name, b.ok, b.how,
+      <div class="ix-grid">${arrange(list).map((b) => tile(b.name, b.ok, b.how,
         b.status ? 'Level badge' : `${b.brots} Brots once`)).join('')}</div>`;
   }
 
@@ -27,27 +48,34 @@
     const groups = AT.indexSkins();
     const all = groups.reduce((n, g) => n + g.items.length, 0);
     const got = groups.reduce((n, g) => n + g.items.filter((i) => i.ok).length, 0);
-    return `<p class="muted ix-count">${got} of ${all} themes owned. Buy themes in the Shop. The rest are earned, as the notes say.</p>` +
-      groups.map((g) => `<h4 class="ix-group">${esc(g.name)}</h4><div class="ix-grid">${g.items.map((i) => tile(i.name, i.ok, i.how)).join('')}</div>`).join('');
+    const head = `<p class="muted ix-count">${got} of ${all} themes owned. Buy themes in the Shop. The rest are earned, as the notes say.</p>`;
+    // Sorted: one list across the groups, each block noting its group. Unsorted: the groups as they are.
+    if (sorting()) {
+      const flat = arrange(groups.reduce((acc, g) => acc.concat(g.items.map((i) => Object.assign({ group: g.name }, i))), []));
+      return head + `<div class="ix-grid">${flat.map((i) => tile(i.name, i.ok, i.how, i.group)).join('')}</div>`;
+    }
+    return head + groups.map((g) => `<h4 class="ix-group">${esc(g.name)}</h4><div class="ix-grid">${g.items.map((i) => tile(i.name, i.ok, i.how)).join('')}</div>`).join('');
   }
 
   function ringsHTML() {
     const list = AT.indexRings();
     return `<p class="muted ix-count">Rings sit around your picture on your card.</p>
-      <div class="ix-grid">${list.map((r) => tile(r.name, r.ok, r.how)).join('')}</div>`;
+      <div class="ix-grid">${arrange(list).map((r) => tile(r.name, r.ok, r.how)).join('')}</div>`;
   }
 
   function soundsHTML() {
     const list = AT.indexSounds();
     return `<p class="muted ix-count">Pick a sound with the Wave, Piano and Meow switch in each section, or as the default in Settings.</p>
-      <div class="ix-grid">${list.map((s) => tile(s.name, s.ok, s.how)).join('')}</div>`;
+      <div class="ix-grid">${arrange(list).map((s) => tile(s.name, s.ok, s.how)).join('')}</div>`;
   }
 
   const BODY = { badges: badgesHTML, themes: themesHTML, rings: ringsHTML, sounds: soundsHTML };
   function html() {
     const tabs = `<div class="chips ix-tabs" role="tablist">${PARTS.map(([id, label]) =>
       `<button class="chip${part === id ? ' on' : ''}" role="tab" aria-selected="${part === id}" data-act="ixPart" data-id="${id}">${label}</button>`).join('')}</div>`;
-    return tabs + `<div class="ix-body">${BODY[part]()}</div>`;
+    const seg = (key, list, cur) => `<div class="seg ix-seg">${list.map(([id, label]) => `<button class="${id === cur ? 'on' : ''}" data-act="${key}" data-id="${id}" aria-pressed="${id === cur}">${label}</button>`).join('')}</div>`;
+    const sorts = `<div class="ix-sorts"><span class="muted">Sort</span>${seg('ixOwn', OWN_SORTS, ownSort)}<span class="muted">then</span>${seg('ixName', NAME_SORTS, nameSort)}</div>`;
+    return tabs + sorts + `<div class="ix-body">${BODY[part]()}</div>`;
   }
 
   AT.define({
@@ -56,9 +84,12 @@
     wide: true,
     mount(el) {
       el.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-act="ixPart"]');
+        const b = e.target.closest('[data-act="ixPart"], [data-act="ixOwn"], [data-act="ixName"]');
         if (!b) return;
-        part = b.dataset.id;
+        const act = b.dataset.act;
+        if (act === 'ixPart') part = b.dataset.id;
+        else if (act === 'ixOwn') { ownSort = b.dataset.id; try { localStorage.setItem('meh.ixOwn', ownSort); } catch (err) { /* kept until reload */ } }
+        else { nameSort = b.dataset.id; try { localStorage.setItem('meh.ixName', nameSort); } catch (err) { /* kept until reload */ } }
         el.innerHTML = html();
       });
       el.innerHTML = html();

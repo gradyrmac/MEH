@@ -298,15 +298,31 @@
     if (panel) renderPanel();
   }
 
+  // How the notes are listed. The sort button steps through these; the choice is kept on this device.
+  const SORTS = [['new', 'Newest'], ['old', 'Oldest'], ['type', 'Type'], ['from', 'From A to Z']];
+  let sortBy = (() => { try { return localStorage.getItem('meh.inboxSort') || 'new'; } catch (e) { return 'new'; } })();
+  if (!SORTS.some(([k]) => k === sortBy)) sortBy = 'new';
+  const KIND_ORDER = ['challenge', 'challenge_turn', 'challenge_result', 'challenge_accepted', 'challenge_declined', 'challenge_expired', 'friend_accepted'];
+  function sortNotes(list) {
+    const byNew = (a, b) => b.created - a.created;
+    const out = list.slice();
+    if (sortBy === 'old') out.sort((a, b) => a.created - b.created);
+    else if (sortBy === 'type') out.sort((a, b) => ((KIND_ORDER.indexOf(a.kind) + 99) % 99) - ((KIND_ORDER.indexOf(b.kind) + 99) % 99) || byNew(a, b));
+    else if (sortBy === 'from') out.sort((a, b) => String(a.from || '').localeCompare(String(b.from || ''), undefined, { sensitivity: 'base' }) || byNew(a, b));
+    else out.sort(byNew);
+    return out;
+  }
+
   function panelHTML() {
-    const head = '<div class="inbox-head"><b>Inbox</b><button class="btn sm" data-act="closeInbox">Close</button></div>';
+    const sortLabel = (SORTS.find(([k]) => k === sortBy) || SORTS[0])[1];
+    const head = `<div class="inbox-head"><b>Inbox</b><span class="inbox-tools">${state.user ? `<button class="btn sm" data-act="inboxSort" title="Change the order of the notes">Sort: ${sortLabel}</button>` : ''}<button class="btn sm" data-act="closeInbox">Close</button></span></div>`;
     if (!state.user) return head + '<p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p>';
     const d = inbox.data;
     if (!d) return head + '<p class="muted">Loading...</p>';
     const requests = d.requests.length
       ? d.requests.map((r) => `<div class="inbox-row"><span><b>${esc(r.display)}</b><small>@${esc(r.username)} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
       : '<p class="muted">No friend requests waiting.</p>';
-    const notes = d.notes.filter((n) => n.kind !== 'friend_request');
+    const notes = sortNotes(d.notes.filter((n) => n.kind !== 'friend_request'));
     const text = (n) => {
       const who = '@' + esc(n.from || 'someone');
       if (n.kind === 'friend_accepted') return `${who} accepted your friend request.`;
@@ -362,6 +378,13 @@
       openInbox(); return;
     }
     if (act === 'closeInbox') { closeInbox(); return; }
+    if (act === 'inboxSort') {
+      const i = SORTS.findIndex(([k]) => k === sortBy);
+      sortBy = SORTS[(i + 1) % SORTS.length][0];
+      try { localStorage.setItem('meh.inboxSort', sortBy); } catch (err) { /* private mode: the order lasts until reload */ }
+      renderPanel();
+      return;
+    }
     if (act !== 'inboxAccept' && act !== 'inboxDecline') return;
     if (!panel || !panel.contains(b)) return;
     const r = await AT.friends.act(act === 'inboxAccept' ? 'accept' : 'remove', b.dataset.user);

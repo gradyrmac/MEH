@@ -1036,7 +1036,7 @@
         <input data-role="addUser" placeholder="@username" aria-label="Friend's @username" maxlength="21">
         <button class="btn sm go" type="submit">Send request</button>
       </form>
-      <p class="muted">Tap a name to see their card. Challenge picks the game, length and sound, then sends the request.</p>
+      <p class="muted">Tap a name to see their card. Challenge lets you pick the game, the pool and every setting, then sends the request and waits for their answer.</p>
       <div class="pf-friends" data-role="friends"></div>
     </div>`;
   }
@@ -1220,8 +1220,7 @@
       sendBtn.disabled = false;
       if (!r.ok) { err.hidden = false; err.textContent = r.data.error || 'That did not send. Try again.'; return; }
       close();
-      AT.toast(r.data.message || 'Challenge sent');
-      AT.challenge.refresh();   // the friend's row shows it straight away
+      AT.challenge.wait(r.data.id, f.user);   // the waiting screen: the turning logo and the time left to answer
     });
     const first = body.querySelector('button');
     if (first) first.focus();

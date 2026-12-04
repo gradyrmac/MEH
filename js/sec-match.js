@@ -93,6 +93,7 @@
   function delay() {
     if (document.hidden) return HIDDEN_MS;
     const d = M.data;
+    if (M.waiting) return 1000;   // the sender is watching the waiting screen, so the answer shows within a second
     const busy = !!(M.run || M.overlay || M.queue.length || (d && (d.incoming.length || d.outgoing.length || d.active.length)));
     return busy ? BUSY_MS : IDLE_MS;
   }
@@ -182,6 +183,7 @@
   /* ---------- the overlay: one at a time ---------- */
 
   function put(key, html) {
+    if (key.indexOf('waiting:') !== 0) M.waiting = null;   // anything else on screen (the countdown) means the wait is over
     if (AT.popStepAside) AT.popStepAside();   // a level-up or badge pop-up waits until the match screen is gone
     if (!M.overlay) {
       M.overlay = document.createElement('div');
@@ -219,6 +221,8 @@
       setRing(left / INVITE_MS, Math.ceil(left / 1000));
     } else if (parts[0] === 'countdown') {
       countdownTick(id);
+    } else if (parts[0] === 'waiting') {
+      waitingTick(id);
     }
   }
 
@@ -235,6 +239,7 @@
     if (e.target === M.overlay) {
       if (key.indexOf('invite:') === 0) dismissInvite();
       else if (key.indexOf('result:') === 0) closeResult();
+      else if (key.indexOf('waiting:') === 0) cancelWaiting();   // leaving the waiting screen takes the challenge back
       return;
     }
     const b = e.target.closest('[data-m]');
@@ -246,6 +251,8 @@
       case 'ok': closeResult(); break;
       case 'stop': AT.haltAll(); break;            // stops the practice run that is in the way; the countdown then goes on
       case 'close': closeOverlay(); showNext(); break;
+      case 'cancelWait': cancelWaiting(); break;
+      case 'playNow': closeOverlay(); playTurn(id); break;
     }
   }
 
@@ -253,7 +260,79 @@
     if (e.key !== 'Escape' || !M.overlay) return;
     if (M.overlayKey.indexOf('invite:') === 0) dismissInvite();
     else if (M.overlayKey.indexOf('result:') === 0) closeResult();
+    else if (M.overlayKey.indexOf('waiting:') === 0) cancelWaiting();
   });
+
+  /* ---------- waiting for an answer (the sender's side) ---------- */
+
+  // After sending a challenge the sender waits here: the MEH logo turns, and the time left to answer counts down.
+  // Leaving (Cancel, Escape, a tap outside, or closing the page) takes the challenge back.
+  function wait(id, username) {
+    M.waiting = { id, user: username, expires: now() + INVITE_MS, seen: false, since: now() };
+    if (AT.ensureAudio) AT.ensureAudio();   // the send tap lets the match's sound play later
+    put('waiting:' + id, `<div class="cl-card cl-wait" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clWaitTitle">
+        <p class="cl-kicker">1v1 challenge sent</p>
+        <img class="cl-spin" src="img/meh-logo.png" alt="" aria-hidden="true">
+        <h2 id="clWaitTitle">Waiting for @${esc(username)}</h2>
+        <p class="cl-sub" data-role="waitLabel"></p>
+        <p class="cl-expire">Expires in <b data-role="waitSecs">60</b> s</p>
+        <p class="cl-note">Leaving this screen cancels the challenge.</p>
+        <div class="cl-btns"><button class="btn" type="button" data-m="cancelWait">Cancel challenge</button></div>
+      </div>`);
+    schedule(0);
+  }
+
+  function waitingTick(id) {
+    const w = M.waiting;
+    if (!w || w.id !== id) { closeOverlay(); return; }
+    const d = M.data;
+    const out = d && d.outgoing.find((x) => x.id === id);
+    const live = d && d.active.find((x) => x.id === id);
+    if (out) {
+      w.seen = true;
+      w.expires = out.expires;
+      const lab = M.overlay && M.overlay.querySelector('[data-role="waitLabel"]');
+      if (lab && !lab.textContent) lab.textContent = out.label;
+    }
+    if (live) {
+      // Accepted. A live match goes to its countdown (react shows it); in a turn match the sender plays first.
+      M.waiting = null;
+      if (live.mode === 'live') { closeOverlay(); react(); return; }
+      put('accepted:' + id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clAccTitle">
+          <p class="cl-kicker">Challenge accepted</p>
+          <h2 id="clAccTitle">@${esc(w.user)} accepted</h2>
+          <p class="cl-sub">${esc(live.label)}</p>
+          <p class="cl-note">You go first. Then they play, and the higher Sonuscore wins. Your turn has 24 hours.</p>
+          <div class="cl-btns"><button class="btn" type="button" data-m="close">Later</button><button class="btn go" type="button" data-m="playNow">Play now</button></div>
+        </div>`);
+      updateBar();
+      return;
+    }
+    const left = w.expires - now();
+    const gone = (w.seen && !out) || (!w.seen && now() - w.since > 8000) || left <= -3000;
+    if (gone) {
+      // Declined, or no answer in time (which counts as a decline).
+      M.waiting = null;
+      closeOverlay();
+      AT.toast(left <= 500 ? `@${w.user} did not answer in time.` : `@${w.user} declined.`);
+      if (AT.refreshSocial) AT.refreshSocial();
+      showNext();
+      return;
+    }
+    const secs = M.overlay && M.overlay.querySelector('[data-role="waitSecs"]');
+    if (secs) secs.textContent = String(Math.max(0, Math.ceil(left / 1000)));
+  }
+
+  async function cancelWaiting() {
+    const w = M.waiting;
+    M.waiting = null;
+    closeOverlay();
+    if (!w) return;
+    const r = await act({ action: 'cancel', id: w.id });
+    AT.toast(r.ok ? 'Challenge cancelled.' : 'That challenge was already answered.');
+    await refresh();
+    showNext();
+  }
 
   /* ---------- invites ---------- */
 
@@ -507,8 +586,19 @@
       const n = (rgb.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((x) => { const c = Number(x) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
       return 0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2];
     };
-    // Dark text when white would read worse (contrast ratio against white vs against near-black).
-    const ink = (rgb) => { const L = lum(rgb); return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.06) ? '#ffffff' : '#0b0d14'; };
+    // White text when it reads well enough (at least 3:1, the floor for large text). Otherwise a deep shade of the
+    // panel's own colour, darkened until it reaches 7:1, so light panels get dark text that still matches them.
+    const ratio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const ink = (rgb) => {
+      const L = lum(rgb);
+      if (ratio(1, L) >= 3) return '#ffffff';
+      const ch = (rgb.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+      for (let k = 0.4; k >= 0; k -= 0.05) {
+        const dark = 'rgb(' + ch.map((c) => Math.round(c * k)).join(', ') + ')';
+        if (ratio(L, lum(dark)) >= 7) return dark;
+      }
+      return '#000000';
+    };
     out.onPrimary = ink(out.primary);
     out.onSecondary = ink(out.secondary);
     return out;
@@ -531,9 +621,8 @@
     });
   }
 
-  // The result graphic, made to be screenshotted. The winner stands on the right, bigger, in their theme's primary colour,
-  // with a turning shine, rising sparks and rays. The loser is on the left in their theme's secondary colour, cracked,
-  // with shards breaking off. The match settings sit at the bottom. A draw shows both sides the same, in their primaries.
+  // The result graphic, made to be screenshotted. The winner stands on the right, bigger, in their theme's primary colour.
+  // The loser is on the left in their theme's secondary colour, cracked, with shards breaking off. The match settings sit at the bottom. A draw shows both sides the same, in their primaries.
   function resultHTML(m, me, opp) {
     const tie = m.winner === 'draw';
     const iWon = m.winner === 'me';
@@ -547,12 +636,12 @@
       const pic = s.who.pfp ? `<img src="${esc(s.who.pfp)}" alt="">` : esc(String(s.who.display || s.who.username || '?').charAt(0).toUpperCase());
       const score = s.score == null ? null : Number(s.score);
       const lines = s.forfeited || !s.stats ? ['No run'] : statLines(m.game, s.stats);
-      const extra = role === 'winner'
-        ? `<span class="mr-crown" aria-hidden="true">WINNER</span><span class="mr-sparks" aria-hidden="true">${Array.from({ length: 14 }, () => `<i style="--x:${rnd(4, 96).toFixed(0)}%;--s:${rnd(3, 7).toFixed(1)}px;--d:${rnd(0, 2.4).toFixed(2)}s;--t:${rnd(1.8, 3.2).toFixed(2)}s"></i>`).join('')}</span>`
-        : role === 'loser'
+      const extra = role === 'loser'
           ? `<svg class="mr-cracks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 0 L22 18 L16 31 L30 47 L24 60"/><path d="M22 18 L40 22 L52 15"/><path d="M100 38 L82 44 L76 58 L86 71 L80 100"/><path d="M76 58 L60 62"/><path d="M30 47 L44 52"/></svg>`
           : '';
-      return `<div class="mr-side ${role}" style="--side:${bg};--ink:${fg};--glow:${c.primary};--edge:${c.secondary}">
+      // White text on a mid-bright panel gets a faint shadow so the small stat lines stay crisp.
+      const shade = fg === '#ffffff' ? '0 1px 2px rgba(0, 0, 0, .35)' : 'none';
+      return `<div class="mr-side ${role}" style="--side:${bg};--ink:${fg};--glow:${c.primary};--edge:${c.secondary};text-shadow:${shade}">
           ${extra}
           <div class="mr-pfp">${pic}</div>
           <b class="mr-name">${esc(s.who.display || s.who.username)}</b>
@@ -565,20 +654,19 @@
     };
     let stage, fx = '', winC = null, loseC = null;
     if (tie) {
-      stage = side(mine, 'tie') + `<span class="mr-vs" aria-hidden="true">=</span>` + side(theirs, 'tie');
+      stage = side(mine, 'tie') + side(theirs, 'tie');
     } else {
       const loser = iWon ? theirs : mine;
       const winner = iWon ? mine : theirs;
       winC = themeColors(winner.who.theme);
       loseC = themeColors(loser.who.theme);
-      stage = side(loser, 'loser') + `<span class="mr-vs" aria-hidden="true">VS</span>` + side(winner, 'winner');
+      stage = side(loser, 'loser') + side(winner, 'winner');
       // Shards break off the loser's side and fly left, in the loser's colour.
       const shards = Array.from({ length: 22 }, () => {
         const pts = [0, 1, 2].map(() => `${Math.round(Math.random() * 100)}% ${Math.round(Math.random() * 100)}%`).join(', ');
         return `<i class="mr-shard" style="--sx:${rnd(2, 36).toFixed(1)}%;--sy:${rnd(12, 82).toFixed(1)}%;--x:${(-rnd(60, 220)).toFixed(0)}px;--y:${rnd(-140, 140).toFixed(0)}px;--r:${rnd(-360, 360).toFixed(0)}deg;--d:${Math.round(rnd(0, 260))}ms;--z:${rnd(8, 20).toFixed(0)}px;clip-path:polygon(${pts})"></i>`;
       }).join('');
-      const rays = Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20}deg;--d:${(i % 4) * 70}ms"></i>`).join('');
-      fx = shards + `<span class="mr-burst" aria-hidden="true">${rays}</span>`;
+      fx = shards;
     }
     const title = tie ? 'Draw' : iWon ? 'Victory' : 'Defeat';
     const diff = !tie && m.me.score != null && m.them.score != null ? Math.abs(m.me.score - m.them.score).toFixed(1) : null;
@@ -590,7 +678,6 @@
     const meC = themeColors(me.theme);
     const vars = (winC ? `--win:${winC.primary};--lose:${loseC.secondary}` : `--win:${meC.primary};--lose:${themeColors(opp.theme).primary}`) + `;--me:${meC.primary}`;
     return `<div class="mr-card ${tie ? 'is-tie' : iWon ? 'is-win' : 'is-lose'}" style="${vars}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mrTitle">
-      <span class="mr-aura" aria-hidden="true"></span>
       <h2 class="mr-title" id="mrTitle" data-text="${title}">${title}</h2>
       <p class="mr-sub">${sub}</p>
       <div class="mr-stage">${stage}${fx}</div>
@@ -642,6 +729,11 @@
 
   // Leaving the page during a run forfeits it, so the other player is not kept waiting. keepalive lets the request finish.
   window.addEventListener('pagehide', () => {
+    if (M.waiting) {   // closing the page while waiting takes the challenge back
+      try {
+        fetch('/api/challenge', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'cancel', id: M.waiting.id }) });
+      } catch (e) { /* the page is closing */ }
+    }
     const r = M.run;
     if (!r || !r.begun || r.submitted) return;
     try {
@@ -658,7 +750,7 @@
   AT.matchRoom = () => (M.run && M.run.phase === 'running' ? M.run.game : M.roomGame || null);
   AT.matchBusy = () => !!(M.overlay || M.run);            // an invite, countdown or result is up, or a run is going: pop-ups wait
   AT.challengeFor = challengeFor;
-  AT.challenge = { act, refresh, state: () => M.data };
+  AT.challenge = { act, refresh, wait, state: () => M.data };
   AT.challengeOpen = (id) => {
     if (training()) { AT.toast(PRACTICE_MSG); return; }
     const v = M.data && M.data.incoming.find((x) => x.id === id);

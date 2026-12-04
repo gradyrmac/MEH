@@ -221,17 +221,23 @@ test('a challenge nobody answers in a minute counts as a decline', async () => {
   assert.equal(row.status, 'expired');
   const late = await act(w, 'bob', { action: 'respond', id: r.body.id, accept: true });
   assert.equal(late.status, 409);
-  const note = w.db.prepare("SELECT kind FROM notifications WHERE user_id = ? AND kind = 'challenge_expired'").get(w.users.alice.id);
-  assert.ok(note, 'alice is told it expired');
+  const notes = w.db.prepare('SELECT kind FROM notifications WHERE user_id = ?').all(w.users.alice.id);
+  assert.equal(notes.length, 0, 'the sender gets no inbox notes (the waiting screen shows the answer)');
 });
 
-test('declining is a plain answer, and the challenger hears about it', async () => {
-  const w = await world();
-  const r = await act(w, 'alice', { action: 'create', to: 'bob', game: 'ear', mode: 'live', config: intervals() });
-  const d = await act(w, 'bob', { action: 'respond', id: r.body.id, accept: false });
-  assert.equal(d.body.match.status, 'declined');
-  const note = w.db.prepare("SELECT kind FROM notifications WHERE user_id = ? AND kind = 'challenge_declined'").get(w.users.alice.id);
-  assert.ok(note);
+test('one inbox note per challenge: the request, to the one challenged; answering it marks it read', async () => {
+  for (const accept of [false, true]) {
+    const w = await world();
+    const r = await act(w, 'alice', { action: 'create', to: 'bob', game: 'ear', mode: 'live', config: intervals() });
+    let bobNotes = w.db.prepare('SELECT kind, read FROM notifications WHERE user_id = ?').all(w.users.bob.id);
+    assert.deepEqual(bobNotes.map((n) => [n.kind, n.read]), [['challenge', 0]]);
+    const d = await act(w, 'bob', { action: 'respond', id: r.body.id, accept });
+    assert.equal(d.body.match.status, accept ? 'active' : 'declined');
+    bobNotes = w.db.prepare('SELECT kind, read FROM notifications WHERE user_id = ?').all(w.users.bob.id);
+    assert.deepEqual(bobNotes.map((n) => [n.kind, n.read]), [['challenge', 1]], 'answering marks the request read');
+    const aliceNotes = w.db.prepare('SELECT kind FROM notifications WHERE user_id = ?').all(w.users.alice.id);
+    assert.equal(aliceNotes.length, 0, 'the sender gets nothing');
+  }
 });
 
 test('a player who misses the live start forfeits, and the other player wins with a result', async () => {

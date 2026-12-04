@@ -125,11 +125,13 @@ async function respond(env, me, row, body, t) {
     if (row.mode === 'live') fields.start_at = t + COUNTDOWN_MS;
     else { fields.turn_user = row.challenger_id; fields.turn_expires = t + TURN_MS; }
     await save(env, row.id, fields);
-    await notify(env, row.challenger_id, 'challenge_accepted', me.id);
   } else {
     await save(env, row.id, { status: 'declined', responded: t });
-    await notify(env, row.challenger_id, 'challenge_declined', me.id);
   }
+  // The inbox has one note per challenge: the request, to the one challenged. Answering it marks it read.
+  // The sender gets no notes: they are on the waiting screen and see the answer there.
+  await env.DB.prepare("UPDATE notifications SET read = 1 WHERE user_id = ? AND from_id = ? AND kind = 'challenge' AND read = 0")
+    .bind(me.id, row.challenger_id).run();
   return reply(env, me.id, row.id, t);
 }
 
@@ -223,7 +225,6 @@ async function resolve(env, row, t) {
     if (t < row.expires) return row;
     await save(env, row.id, { status: 'expired', responded: row.expires });
     row.status = 'expired';
-    await notify(env, row.challenger_id, 'challenge_expired', row.challenged_id);
     return row;
   }
   if (row.status !== 'active') return row;
@@ -275,9 +276,7 @@ async function finish(env, row, t, forfeit) {
   row.winner_id = winnerId;
   row.finished = t;
   await save(env, row.id, { status, winner_id: winnerId, finished: t, forfeit: row.forfeit || null });
-  await notify(env, row.challenger_id, 'challenge_result', row.challenged_id);
-  await notify(env, row.challenged_id, 'challenge_result', row.challenger_id);
-  return row;
+  return row;   // no inbox note: the result shows as the result card
 }
 
 /* ---------- helpers ---------- */
