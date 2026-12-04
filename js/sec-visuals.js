@@ -132,8 +132,9 @@
     const { g, w, h } = AT.fitCanvas(cv);
     const p = AT.pal();
     const rate = AT.ctx ? AT.ctx.sampleRate : 44100;
-    const td = live ? timeData : idleTime(512, t);
-    const fd = live ? freqData : idleFreq(128, t);
+    // The live buffers are made by the draw loop once sound is on; until they exist, the idle preview is drawn.
+    const td = live && timeData ? timeData : idleTime(512, t);
+    const fd = live && freqData ? freqData : idleFreq(128, t);
     if (V.kind === 'scope') drawScope(g, w, h, td, p);
     else if (V.kind === 'bars') drawBars(g, w, h, fd, p, rate);
     else if (V.kind === 'spectro') drawSpectro(cv, w, h, fd, rate, p);

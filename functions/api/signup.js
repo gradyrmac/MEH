@@ -1,16 +1,24 @@
-import { json, readJson, hashPassword, startSession } from './_lib.js';
+import NAMES from '../../js/names.js';
+import { json, readJson, hashPassword, startSession, LIMITS, clientIp, tooMany, noteAttempt } from './_lib.js';
 
 export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
   if (!body) return json({ error: 'Something went wrong. Try again.' }, 400);
   const username = String(body.username || '').trim().toLowerCase();
-  const display = (String(body.display || '').trim().slice(0, 24)) || username;
+  // Display names follow js/names.js (shared with the browser). An empty one becomes the username.
+  const shown = NAMES.checkDisplay(body.display || username);
+  if (!shown.ok) return json({ error: shown.error }, 400);
+  const display = shown.name;
   const password = String(body.password || '');
   const email = body.email ? String(body.email).trim().toLowerCase().slice(0, 254) : null;
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) return json({ error: 'Username: 3 to 20 letters, numbers or _.' }, 400);
+  if (!NAMES.checkUsername(username)) return json({ error: 'Username: 3 to 20 letters, numbers or _.' }, 400);
+  if (NAMES.reserved(username)) return json({ error: 'That username is taken.' }, 409);
   if (password.length < 8 || password.length > 200) return json({ error: 'Password needs 8 or more characters.' }, 400);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'That email does not look right.' }, 400);
 
+  // At most a few new accounts an hour from one address, so nobody can script thousands of them.
+  const ipKey = 'signup:' + (await clientIp(request));
+  if (await tooMany(env, [[ipKey, LIMITS.SIGNUP_IP]])) return json({ error: 'Too many new accounts from here. Try again in an hour.' }, 429);
   const { salt, hash } = await hashPassword(password);
   let id;
   try {
@@ -23,6 +31,7 @@ export async function onRequestPost({ request, env }) {
     if (email && /email/i.test(msg)) return json({ error: 'That email already has an account. Sign in instead.' }, 409);
     return json({ error: 'That username is taken.' }, 409);
   }
+  await noteAttempt(env, [ipKey]);
   const cookie = await startSession(env, id);
   return json({ ok: true, user: { username, display } }, 200, { 'set-cookie': cookie });
 }

@@ -213,7 +213,7 @@
             <p>AI was used to help code this idea into a working site, and to draft some of the copy, placeholder badges and themes. A person is replacing those creative drafts over time. I know that slightly contributes to the dystopian hellscape we're rapidly heading towards, but hey, at least you can learn a little about music on the way down!</p>
             <p>I made this as a middle finger to paywalls that keep people from learning about music. It's free, and it will stay free. We may take voluntary donations later to cover hosting, of course with some sort of cosmetic reward coming with that.</p>
             <p><b>What's new:</b> profile cards, Brots, shop themes, MIDI on your card, the Social room and referrals are in preview. Accounts, friends and guilds come next. Guilds unlock at level 25 for a fee, and a school email makes them free.</p>
-            <p>Your sound stays in your browser. We aren't selling your data to vampires or anything. Recordings and answers aren't stored on a server. Once accounts open, the privacy policy will say exactly what we collect, and you can opt out of the statistics.</p>
+            <p>Your sound stays in your browser. We aren't selling your data to vampires or anything. Recordings aren't stored on a server. The privacy policy says exactly what we collect, and you can opt out of the anonymous statistics.</p>
             <p>Check anything important against a teacher or a trusted book before you rely on it for a grade or a performance. It can have mistakes, including in the theory, the maths and the audio.</p>
             <div class="about-sub">
               <b>Credits</b>
@@ -243,12 +243,15 @@
           <details class="about">
             <summary>Privacy</summary>
             <p><a href="privacy.html">Read the full privacy policy</a></p>
-            <p><b>On your device only:</b> your streak, points, shop unlocks, profile name, keybinds and settings. They are saved in your browser and never sent to us.</p>
-            <p><b>Sent out:</b> only the feedback form, and only when you press Send. It goes to Web3Forms, which emails it to us. If you add an email, we get that too.</p>
+            <p><b>Without an account:</b> your streak, points, shop unlocks, profile, keybinds and settings stay in your browser.</p>
+            <p><b>With an account:</b> they are saved with your account so they follow you to other devices. Friends you accept see your picture, level and published card. Challenges and their results are kept so the winner can be decided.</p>
+            <p><b>Feedback:</b> the feedback form is sent only when you press Send. It goes to Web3Forms, which emails it to us. If you add an email, we get that too.</p>
             <p><b>Your sound:</b> everything is made in your browser. Files you drop in, such as MIDI or wavetables, are read in your browser and not uploaded.</p>
             <p><b>Hosting:</b> Cloudflare hosts the site. To keep it running, Cloudflare may keep basic request logs, such as IP addresses. We don't use those logs to track you.</p>
+            <p><b>Security:</b> after a failed sign-in or a new account, we keep a scrambled, one-way form of your network address for up to a day, to stop password guessing and spam accounts.</p>
             <p><b>Discord:</b> joining is your choice, and Discord has its own privacy policy.</p>
-            <p>We don't sell data, show ads or track you across sites. When accounts open, we will only share aggregated, anonymous research with universities, and you can opt out.</p>
+            <p><b>AI:</b> we don't believe AI should replace art or the people who make it. We see it as a tool, and MEH is a tool too: it helps you train, it doesn't make music for you. We never give your data to train AI.</p>
+            <p>We don't sell data, show ads or track you across sites. We will only share aggregated, anonymous research with universities, and you can opt out.</p>
             <p><b>Anonymous records:</b> once a day, a visit record (where you came from), and one record for each finished run: its settings, score and accuracy. They are linked to a random ID on your device, and to your account if you sign in. We keep them as long as MEH runs, so trends can be compared over time.</p>
             <label class="chk"><input type="checkbox" id="statsOptChk"> Do not record my anonymous play on this device</label>
           </details>
@@ -258,6 +261,7 @@
 <script src="js/balance.js"></script>
 <script src="js/core.js"></script>
 <script src="js/sonuscore.js"></script>
+<script src="js/names.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/theory.js"></script>
 <script src="js/sec-tone.js"></script>

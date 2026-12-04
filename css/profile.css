@@ -196,7 +196,7 @@ details.howto > p { margin: 0; padding: 12px 16px 14px; line-height: 1.55; color
 /* ---------- Social: bubbles that open and shut like the other sections ---------- */
 details.bubble { background: var(--card); border: 1px solid var(--panel-edge); border-radius: var(--radius); box-shadow: var(--panel-shadow); overflow: hidden; }
 details.bubble > summary {
-  display: block; cursor: pointer; list-style: none; padding: 12px 16px; font-family: var(--font-head); font-size: 18px; color: var(--text);
+  display: block; cursor: pointer; list-style: none; padding: 12px 16px; font-family: var(--font-head); font-size: 18px; color: var(--bar-text);
   background: var(--bar); border-bottom: 1px solid var(--bar-edge);
 }
 details.bubble > summary::-webkit-details-marker { display: none; }
@@ -475,14 +475,17 @@ input.hp { display: none !important; }
 .room-tile { position: relative; }
 .inbox-badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-family: var(--font-head); font-size: 12px; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px var(--panel-solid, var(--panel)); }
 .inbox-badge[hidden] { display: none; }
-.inbox-box { max-width: 480px; width: 100%; max-height: 80vh; overflow: auto; }
+/* The inbox is a window, not a page: a fixed header, and the list scrolls inside it. */
+.ch-box.inbox-box { max-width: 440px; width: 100%; max-height: min(520px, 62vh); overflow: visible; display: flex; flex-direction: column; }
+.inbox-box:focus { outline: none; }
+.inbox-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .inbox-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .inbox-tools { display: flex; gap: 6px; align-items: center; }
 .inbox-box h4 { margin: 14px 0 6px; font-family: var(--font-head); color: var(--text); }
-.inbox-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--panel-edge); }
+.inbox-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--panel-edge); }
 .inbox-row small { display: block; color: var(--text-dim); }
 .inbox-acts { display: flex; gap: 6px; }
-.inbox-note { padding: 8px 0; border-bottom: 1px solid var(--panel-edge); font-size: 13px; color: var(--text); }
+.inbox-note { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--panel-edge); font-size: 13px; color: var(--text); }
 .inbox-note.new { font-weight: 700; }
 .inbox-note small { color: var(--text-dim); font-weight: 400; margin-left: 6px; }
 
@@ -865,3 +868,34 @@ body.signed-in .pf-signed-only { display: contents; }
 .crop-zoom { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 13px; color: var(--text); }
 .crop-zoom input { flex: 1; }
 .crop-box .ch-btns { width: 100%; }
+
+/* Inbox notes: the social or challenge icon to the left of each one. */
+.inbox-ico { flex: 0 0 auto; width: 22px; height: 22px; background-color: var(--accent); }
+.inbox-text { flex: 1 1 auto; min-width: 0; }
+.inbox-row .inbox-acts { margin-left: auto; }
+.inbox-box h4:first-child { margin-top: 4px; }
+
+/* The filter button (the funnel) and its little window of sort and filter options. Used by the Index and the inbox. */
+.ico-filter { -webkit-mask-image: url("../img/icon-filter.png"); mask-image: url("../img/icon-filter.png"); }
+.filter-wrap { position: relative; display: inline-flex; }
+.filter-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid var(--btn-edge, var(--panel-edge)); background: var(--btn, var(--card)); cursor: pointer; }
+.filter-btn .ico { width: 18px; height: 18px; background-color: var(--btn-text, var(--text)); }
+.filter-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.filter-btn.active .ico { background-color: var(--accent); }
+.filter-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(320px, 86vw); padding: 10px 12px 12px; border-radius: 12px;
+  background: var(--panel-solid, #fff); border: 1px solid var(--panel-edge); box-shadow: 0 14px 34px rgba(0, 0, 0, .3); color: var(--text); }
+.filter-h { margin: 6px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+.filter-h:first-child { margin-top: 0; }
+.filter-pop .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.filter-pop .seg button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+/* In the inbox the options window lines up with the header, so it never runs off a phone screen. */
+.inbox-head { position: relative; }
+.inbox-head .filter-wrap { position: static; }
+.inbox-head .filter-pop { right: 0; left: auto; max-width: 100%; }
+/* Options as an even grid of separate buttons (no joined segment that wraps unevenly). */
+.filter-pop { width: min(300px, calc(100vw - 40px)); }
+.filter-pop .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; border: 0; background: none; box-shadow: none; padding: 0; }
+.filter-pop .seg button { width: 100%; margin: 0; border-radius: 8px; border: 1px solid var(--panel-edge); white-space: nowrap; }
+.filter-pop .seg button.on { border-color: var(--accent); }
+/* Friend card buttons: the Challenge and Remove icons are always white, whatever the card or button theme's text colour. */
+.fr-ico .ico, .cl-actions .fr-ico .ico { background-color: #ffffff !important; }

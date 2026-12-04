@@ -29,6 +29,8 @@
     return out.map((x) => x.it);
   }
   const sorting = () => ownSort !== 'mix' || nameSort !== 'none';
+  let filterOpen = false;
+  let rootEl = null, docBound = false;
 
   // One block: a name, an optional note, and what it takes. Owned blocks are normal; the rest are dark grey.
   const tile = (name, own, how, note = '') => `<div class="ix-tile ${own ? 'own' : 'todo'}">
@@ -73,9 +75,16 @@
   function html() {
     const tabs = `<div class="chips ix-tabs" role="tablist">${PARTS.map(([id, label]) =>
       `<button class="chip${part === id ? ' on' : ''}" role="tab" aria-selected="${part === id}" data-act="ixPart" data-id="${id}">${label}</button>`).join('')}</div>`;
+    // The sort options sit inside the filter button, in two steps: owned or not, then by name.
     const seg = (key, list, cur) => `<div class="seg ix-seg">${list.map(([id, label]) => `<button class="${id === cur ? 'on' : ''}" data-act="${key}" data-id="${id}" aria-pressed="${id === cur}">${label}</button>`).join('')}</div>`;
-    const sorts = `<div class="ix-sorts"><span class="muted">Sort</span>${seg('ixOwn', OWN_SORTS, ownSort)}<span class="muted">then</span>${seg('ixName', NAME_SORTS, nameSort)}</div>`;
-    return tabs + sorts + `<div class="ix-body">${BODY[part]()}</div>`;
+    const filter = `<div class="filter-wrap">
+        <button class="filter-btn${sorting() ? ' active' : ''}" type="button" data-act="ixFilter" aria-expanded="${filterOpen}" aria-label="Sort" title="Sort"><span class="ico ico-filter" aria-hidden="true"></span></button>
+        ${filterOpen ? `<div class="filter-pop" role="dialog" aria-label="Sort">
+          <p class="filter-h">First</p>${seg('ixOwn', OWN_SORTS, ownSort)}
+          <p class="filter-h">Then</p>${seg('ixName', NAME_SORTS, nameSort)}
+        </div>` : ''}
+      </div>`;
+    return `<div class="ix-top">${tabs}${filter}</div><div class="ix-body">${BODY[part]()}</div>`;
   }
 
   AT.define({
@@ -84,15 +93,32 @@
     wide: true,
     mount(el) {
       el.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-act="ixPart"], [data-act="ixOwn"], [data-act="ixName"]');
+        const b = e.target.closest('[data-act="ixPart"], [data-act="ixOwn"], [data-act="ixName"], [data-act="ixFilter"]');
         if (!b) return;
         const act = b.dataset.act;
-        if (act === 'ixPart') part = b.dataset.id;
+        if (act === 'ixFilter') filterOpen = !filterOpen;
+        else if (act === 'ixPart') { part = b.dataset.id; filterOpen = false; }
         else if (act === 'ixOwn') { ownSort = b.dataset.id; try { localStorage.setItem('meh.ixOwn', ownSort); } catch (err) { /* kept until reload */ } }
         else { nameSort = b.dataset.id; try { localStorage.setItem('meh.ixName', nameSort); } catch (err) { /* kept until reload */ } }
         el.innerHTML = html();
       });
       el.innerHTML = html();
+      rootEl = el;
+      filterOpen = false;
+      if (!docBound) {
+        docBound = true;
+        // A tap anywhere else, or Escape, closes the sort options. Attached once, for whichever Index is on screen.
+        document.addEventListener('click', (e) => {
+          // A tap on something the Index just redrew (its own buttons) is not a tap outside.
+          if (!filterOpen || !rootEl || !rootEl.isConnected || !e.target.isConnected || rootEl.contains(e.target)) return;
+          filterOpen = false; rootEl.innerHTML = html();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape' || !filterOpen || !rootEl || !rootEl.isConnected) return;
+          filterOpen = false; rootEl.innerHTML = html();
+          const fb = rootEl.querySelector('[data-act="ixFilter"]'); if (fb) fb.focus();
+        });
+      }
     },
     update(el) { if (el) el.innerHTML = html(); },
     serialize() { return {}; },

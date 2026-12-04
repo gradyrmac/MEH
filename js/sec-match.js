@@ -17,6 +17,8 @@
   const CHALLENGE_NOTES = ['challenge', 'challenge_accepted', 'challenge_declined', 'challenge_expired', 'challenge_turn', 'challenge_result'];
   const PRACTICE_MSG = 'Finish your practice run first. Then play your challenge.';
 
+  // Names as shown: masked by the profanity filter when it is on (see AT.showName in sec-profile.js).
+  const show = (t) => (AT.showName ? AT.showName(t) : String(t == null ? '' : t));
   const M = {
     data: null,            // the last state from the server
     offset: 0,             // server clock minus this browser's clock, in ms
@@ -273,7 +275,7 @@
     put('waiting:' + id, `<div class="cl-card cl-wait" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clWaitTitle">
         <p class="cl-kicker">1v1 challenge sent</p>
         <img class="cl-spin" src="img/meh-logo.png" alt="" aria-hidden="true">
-        <h2 id="clWaitTitle">Waiting for @${esc(username)}</h2>
+        <h2 id="clWaitTitle">Waiting for @${esc(show(username))}</h2>
         <p class="cl-sub" data-role="waitLabel"></p>
         <p class="cl-expire">Expires in <b data-role="waitSecs">60</b> s</p>
         <p class="cl-note">Leaving this screen cancels the challenge.</p>
@@ -300,7 +302,7 @@
       if (live.mode === 'live') { closeOverlay(); react(); return; }
       put('accepted:' + id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clAccTitle">
           <p class="cl-kicker">Challenge accepted</p>
-          <h2 id="clAccTitle">@${esc(w.user)} accepted</h2>
+          <h2 id="clAccTitle">@${esc(show(w.user))} accepted</h2>
           <p class="cl-sub">${esc(live.label)}</p>
           <p class="cl-note">You go first. Then they play, and the higher Sonuscore wins. Your turn has 24 hours.</p>
           <div class="cl-btns"><button class="btn" type="button" data-m="close">Later</button><button class="btn go" type="button" data-m="playNow">Play now</button></div>
@@ -314,7 +316,7 @@
       // Declined, or no answer in time (which counts as a decline).
       M.waiting = null;
       closeOverlay();
-      AT.toast(left <= 500 ? `@${w.user} did not answer in time.` : `@${w.user} declined.`);
+      AT.toast(left <= 500 ? `@${show(w.user)} did not answer in time.` : `@${show(w.user)} declined.`);
       if (AT.refreshSocial) AT.refreshSocial();
       showNext();
       return;
@@ -343,7 +345,7 @@
     put('invite:' + v.id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clTitle">
         <p class="cl-kicker">1v1 challenge</p>
         <div class="cl-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="cl-track" cx="40" cy="40" r="34"></circle><circle class="cl-arc" data-role="arc" cx="40" cy="40" r="34" pathLength="100"></circle></svg><b data-role="secs">60</b></div>
-        <h2 id="clTitle">@${esc(v.opponent.username)} challenges you</h2>
+        <h2 id="clTitle">@${esc(show(v.opponent.username))} challenges you</h2>
         <p class="cl-sub">${esc(v.label)}</p>
         <p class="cl-note">${esc(how)}</p>
         <div class="cl-btns"><button class="btn" type="button" data-m="decline">Decline</button><button class="btn go" type="button" data-m="accept">Accept</button></div>
@@ -375,7 +377,7 @@
     put('countdown:' + id, `<div class="cl-card" tabindex="-1" role="dialog" aria-modal="true" aria-label="Live match">
         <p class="cl-kicker">Live match</p>
         <h2 class="cl-big" data-role="big">…</h2>
-        <p class="cl-sub">vs @${esc(who)} · ${esc(label)}</p>
+        <p class="cl-sub">vs @${esc(show(who))} · ${esc(label)}</p>
         <p class="cl-note" data-role="note">Your run begins the moment the countdown ends.</p>
         <div class="cl-btns"><button class="btn" type="button" data-m="stop" hidden>Stop practice run</button><button class="btn" type="button" data-m="close" hidden>Close</button></div>
       </div>`);
@@ -414,7 +416,7 @@
     if (M.run) return;
     const r = {
       id: v.id, game: v.game, mode: v.mode, label: v.label, opp: v.opponent.username,
-      banner: 'Challenge vs @' + v.opponent.username + ' · ' + v.label,
+      banner: 'Challenge vs @' + show(v.opponent.username) + ' · ' + v.label,
       begun: false, phase: 'arming', submitted: false, startedAt: 0, seed: 0, cfg: null
     };
     M.run = r;
@@ -490,7 +492,7 @@
       if (!seenSet().has(m.id) && !M.queue.some((q) => q.id === m.id)) M.queue.push(m);
       if (AT.refreshFriends) AT.refreshFriends();
     } else {
-      AT.toast('Your run is in. Waiting for @' + m.opponent.username + '.');
+      AT.toast('Your run is in. Waiting for @' + show(m.opponent.username) + '.');
     }
     await refresh();
     showNext();
@@ -526,9 +528,9 @@
       const waiting = d.active.find((v) => v.me.score != null);
       if (turn) {
         const beat = turn.them.score != null ? ' · beat ' + Number(turn.them.score).toFixed(1) : '';
-        html = `<span>Your turn vs @${esc(turn.opponent.username)}${beat}</span><button class="btn sm go" type="button" data-m="play" data-id="${turn.id}">Play</button>`;
+        html = `<span>Your turn vs @${esc(show(turn.opponent.username))}${beat}</span><button class="btn sm go" type="button" data-m="play" data-id="${turn.id}">Play</button>`;
       } else if (waiting) {
-        html = `<span>Waiting for @${esc(waiting.opponent.username)} ${waiting.mode === 'turn' ? 'to play their turn' : 'to finish'}</span>`;
+        html = `<span>Waiting for @${esc(show(waiting.opponent.username))} ${waiting.mode === 'turn' ? 'to play their turn' : 'to finish'}</span>`;
       }
     }
     bar.innerHTML = html;
@@ -560,7 +562,8 @@
     try {
       const r = await AT.friends.list();
       const f = r && r.ok && r.data && Array.isArray(r.data.friends) ? r.data.friends.find((x) => x.username === username) : null;
-      return f ? { pfp: f.pfp || null, level: f.level || 1, theme: (f.card && f.card.theme) || f.theme || '' } : {};
+      // The friend's card theme (from level 10, once picked). With none, their side uses the viewer's own theme.
+      return f ? { pfp: f.pfp || null, level: f.level || 1, theme: (AT.cardThemeOf && AT.cardThemeOf(f.card, f.level)) || '' } : {};
     } catch (e) { return {}; }
   }
 
@@ -572,7 +575,7 @@
   // secondary, so each side carries that player's own look. Text on each colour is picked for contrast.
   function themeColors(theme) {
     const probe = document.createElement('div');
-    probe.setAttribute('data-theme', theme || 'modern');
+    probe.setAttribute('data-theme', theme || document.body.getAttribute('data-theme') || 'modern');
     probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
     document.body.appendChild(probe);
     const read = (v, fb) => {
@@ -633,7 +636,7 @@
       const c = themeColors(s.who.theme);
       const bg = role === 'loser' ? c.secondary : c.primary;
       const fg = role === 'loser' ? c.onSecondary : c.onPrimary;
-      const pic = s.who.pfp ? `<img src="${esc(s.who.pfp)}" alt="">` : esc(String(s.who.display || s.who.username || '?').charAt(0).toUpperCase());
+      const pic = s.who.pfp ? `<img src="${esc(s.who.pfp)}" alt="">` : esc((Array.from(show(s.who.display || s.who.username || '?'))[0] || '?').toUpperCase());
       const score = s.score == null ? null : Number(s.score);
       const lines = s.forfeited || !s.stats ? ['No run'] : statLines(m.game, s.stats);
       const extra = role === 'loser'
@@ -644,8 +647,8 @@
       return `<div class="mr-side ${role}" style="--side:${bg};--ink:${fg};--glow:${c.primary};--edge:${c.secondary};text-shadow:${shade}">
           ${extra}
           <div class="mr-pfp">${pic}</div>
-          <b class="mr-name">${esc(s.who.display || s.who.username)}</b>
-          <small class="mr-handle">@${esc(s.who.username)} · Level ${Number(s.who.level) || 1}</small>
+          <b class="mr-name">${esc(show(s.who.display || s.who.username))}</b>
+          <small class="mr-handle">@${esc(show(s.who.username))} · Level ${Number(s.who.level) || 1}</small>
           <span class="mr-label">Sonuscore</span>
           <div class="mr-score"${score == null ? '' : ` data-count="${score}"`}>${score == null ? '—' : score.toFixed(1)}</div>
           <ul class="mr-stats">${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -671,8 +674,8 @@
     const title = tie ? 'Draw' : iWon ? 'Victory' : 'Defeat';
     const diff = !tie && m.me.score != null && m.them.score != null ? Math.abs(m.me.score - m.them.score).toFixed(1) : null;
     const sub = tie ? 'The same Sonuscore. Nobody takes the win.'
-      : iWon ? (theirs.forfeited ? `@${esc(opp.username)} forfeited.` : `You beat @${esc(opp.username)}${diff ? ` by ${diff}` : ''}.`)
-      : (mine.forfeited ? 'You forfeited.' : `@${esc(opp.username)} beat you${diff ? ` by ${diff}` : ''}.`);
+      : iWon ? (theirs.forfeited ? `@${esc(show(opp.username))} forfeited.` : `You beat @${esc(show(opp.username))}${diff ? ` by ${diff}` : ''}.`)
+      : (mine.forfeited ? 'You forfeited.' : `@${esc(show(opp.username))} beat you${diff ? ` by ${diff}` : ''}.`);
     const when = new Date(m.finished || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
     // --me: your own theme's primary, for the Victory / Defeat / Draw title.
     const meC = themeColors(me.theme);

@@ -8,9 +8,9 @@ export async function onRequestGet({ request, env }) {
   const requests = await env.DB.prepare(
     `SELECT u.username, u.display FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
-      WHERE ? IN (f.user_lo, f.user_hi) AND f.status = 'pending' AND f.requested_by != ?
+      WHERE (f.user_lo = ? OR f.user_hi = ?) AND f.status = 'pending' AND f.requested_by != ?
       ORDER BY f.created DESC`
-  ).bind(me.id, me.id, me.id).all();
+  ).bind(me.id, me.id, me.id, me.id).all();
   const notes = await env.DB.prepare(
     `SELECT n.id, n.kind, n.created, n.read, u.username AS from_user, u.display AS from_display
        FROM notifications n LEFT JOIN users u ON u.id = n.from_id

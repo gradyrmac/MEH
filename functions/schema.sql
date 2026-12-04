@@ -88,6 +88,15 @@ CREATE INDEX IF NOT EXISTS challenges_challenger ON challenges (challenger_id, s
 CREATE INDEX IF NOT EXISTS challenges_challenged ON challenges (challenged_id, status);
 CREATE INDEX IF NOT EXISTS challenges_winner ON challenges (status, winner_id);
 
+-- Round eighteen (run once in D1): failed sign-ins and new accounts, for the attempt limits in functions/api/_lib.js.
+-- Safe to run again. Rows older than a day are cleared as new ones come in.
+CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, created);
+-- Referral counts on each sign-in look up users by who referred them. Needs the referred_by column above (run once in D1):
+-- CREATE INDEX IF NOT EXISTS users_referred ON users (referred_by);
+-- When the @username last changed (once every 14 days, see functions/api/name.js). Run once in D1:
+-- ALTER TABLE users ADD COLUMN name_changed INTEGER;
+
 -- Handy questions for the data (paste into the D1 console or ask Claude):
 -- Top referrers: SELECT r.username, COUNT(*) AS referred FROM users u JOIN users r ON r.id = u.referred_by GROUP BY r.id ORDER BY referred DESC LIMIT 20;
 -- Where visitors come from: SELECT src, COUNT(*) AS visits FROM events WHERE kind = 'visit' GROUP BY src ORDER BY visits DESC;

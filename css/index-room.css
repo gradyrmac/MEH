@@ -5,9 +5,8 @@
 
 /* ---------- Index room: each item is a block. Owned items are normal; the rest are dark grey. ---------- */
 .ix-tabs { margin-bottom: 10px; flex-wrap: wrap; }
-.ix-sorts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; font-size: 13px; }
-.ix-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.ix-seg button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+.ix-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.ix-top .ix-tabs { margin-bottom: 0; }
 .ix-count { margin: 4px 0 10px; }
 .ix-group { margin: 18px 0 8px; font-family: var(--font-head); color: var(--text); }
 .ix-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

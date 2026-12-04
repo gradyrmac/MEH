@@ -154,7 +154,7 @@
       // Signed in and referred: the box goes, and the profile card is the top of the page.
       if ((state.referral || {}).referredBy) { root.hidden = true; root.innerHTML = ''; return; }
       root.innerHTML = `
-        <b>Signed in as @${esc(state.user.username)}</b>
+        <b>Signed in as @${esc(show(state.user.username))}</b>
         <span>Sign in on a new device to load your saved progress.</span>
         ${referralHTML()}
         ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}`;
@@ -184,7 +184,7 @@
       </div>
       <form class="pf-auth" data-role="authForm" autocomplete="on">
         <label class="field">@username <input name="username" maxlength="20" required autocomplete="username" placeholder="letters, numbers or _"></label>
-        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="24" placeholder="How your name shows"></label>' : '<span></span>'}
+        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="64" placeholder="How your name shows (up to 20 characters)"></label>' : '<span></span>'}
         <label class="field">Password <input name="password" type="password" minlength="8" maxlength="200" required autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 8 characters' : ''}"></label>
         ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : '<span></span>'}
         <button class="btn go pf-submit" type="submit" ${state.busy ? 'disabled' : ''}>${isSignup ? 'Create account' : 'Sign in'}</button>
@@ -278,6 +278,8 @@
   /* ---------- inbox ---------- */
   const PREVIEW_KEY = 'meh.admin';   // '1' only for the admin account: turns on the preview unlocks
   const inbox = { data: null, unread: 0 };
+  // Names as shown: masked by the profanity filter when it is on (see AT.showName in sec-profile.js).
+  const show = (t) => (AT.showName ? AT.showName(t) : String(t == null ? '' : t));
   let panel = null;
 
   function setBadge(n) {
@@ -302,6 +304,12 @@
   const SORTS = [['new', 'Newest'], ['old', 'Oldest'], ['type', 'Type'], ['from', 'From A to Z']];
   let sortBy = (() => { try { return localStorage.getItem('meh.inboxSort') || 'new'; } catch (e) { return 'new'; } })();
   if (!SORTS.some(([k]) => k === sortBy)) sortBy = 'new';
+  // Which notes to show. Also inside the filter button, and kept on this device.
+  const SHOWS = [['all', 'All'], ['challenge', 'Challenges'], ['friend', 'Friends']];
+  let showOnly = (() => { try { return localStorage.getItem('meh.inboxShow') || 'all'; } catch (e) { return 'all'; } })();
+  if (!SHOWS.some(([k]) => k === showOnly)) showOnly = 'all';
+  let filterOpen = false;
+  const isChallenge = (kind) => String(kind).indexOf('challenge') === 0;
   const KIND_ORDER = ['challenge', 'challenge_turn', 'challenge_result', 'challenge_accepted', 'challenge_declined', 'challenge_expired', 'friend_accepted'];
   function sortNotes(list) {
     const byNew = (a, b) => b.created - a.created;
@@ -314,17 +322,24 @@
   }
 
   function panelHTML() {
-    const sortLabel = (SORTS.find(([k]) => k === sortBy) || SORTS[0])[1];
-    const head = `<div class="inbox-head"><b>Inbox</b><span class="inbox-tools">${state.user ? `<button class="btn sm" data-act="inboxSort" title="Change the order of the notes">Sort: ${sortLabel}</button>` : ''}<button class="btn sm" data-act="closeInbox">Close</button></span></div>`;
-    if (!state.user) return head + '<p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p>';
+    const filtering = sortBy !== 'new' || showOnly !== 'all';
+    const opt = (key, list, cur) => `<div class="seg filter-seg">${list.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-act="${key}" data-v="${k}" aria-pressed="${k === cur}">${esc(l)}</button>`).join('')}</div>`;
+    const filter = state.user ? `<div class="filter-wrap">
+        <button class="filter-btn${filtering ? ' active' : ''}" type="button" data-act="inboxFilter" aria-expanded="${filterOpen}" aria-label="Sort and filter" title="Sort and filter"><span class="ico ico-filter" aria-hidden="true"></span></button>
+        ${filterOpen ? `<div class="filter-pop" role="dialog" aria-label="Sort and filter"><p class="filter-h">Sort</p>${opt('inboxSort', SORTS, sortBy)}<p class="filter-h">Show</p>${opt('inboxShow', SHOWS, showOnly)}</div>` : ''}
+      </div>` : '';
+    const head = `<div class="inbox-head"><b>Inbox</b><span class="inbox-tools">${filter}<button class="btn sm" data-act="closeInbox">Close</button></span></div>`;
+    if (!state.user) return head + '<div class="inbox-scroll"><p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p></div>';
     const d = inbox.data;
-    if (!d) return head + '<p class="muted">Loading...</p>';
+    if (!d) return head + '<div class="inbox-scroll"><p class="muted">Loading...</p></div>';
+    const icon = (kind) => `<span class="ico ${isChallenge(kind) ? 'ico-challenge' : 'ico-social'} inbox-ico" aria-hidden="true"></span>`;
     const requests = d.requests.length
-      ? d.requests.map((r) => `<div class="inbox-row"><span><b>${esc(r.display)}</b><small>@${esc(r.username)} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
+      ? d.requests.map((r) => `<div class="inbox-row">${icon('friend_request')}<span class="inbox-text"><b>${esc(show(r.display))}</b><small>@${esc(show(r.username))} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
       : '<p class="muted">No friend requests waiting.</p>';
-    const notes = sortNotes(d.notes.filter((n) => n.kind !== 'friend_request'));
+    const notes = sortNotes(d.notes.filter((n) => n.kind !== 'friend_request'
+      && (showOnly === 'all' || (showOnly === 'challenge') === isChallenge(n.kind))));
     const text = (n) => {
-      const who = '@' + esc(n.from || 'someone');
+      const who = '@' + esc(show(n.from || 'someone'));
       if (n.kind === 'friend_accepted') return `${who} accepted your friend request.`;
       if (n.kind === 'challenge') return `${who} challenged you to a 1v1.`;
       if (n.kind === 'challenge_accepted') return `${who} accepted your 1v1 challenge.`;
@@ -335,9 +350,10 @@
       return 'New message.';
     };
     const noteList = notes.length
-      ? notes.map((n) => `<div class="inbox-note${n.read ? '' : ' new'}">${text(n)} <small>${new Date(n.created).toLocaleDateString()}</small></div>`).join('')
-      : '<p class="muted">Nothing else yet. Challenges and messages will show up here.</p>';
-    return `${head}<h4>Friend requests</h4>${requests}<h4>Notes</h4>${noteList}`;
+      ? notes.map((n) => `<div class="inbox-note${n.read ? '' : ' new'}">${icon(n.kind)}<span class="inbox-text">${text(n)} <small>${new Date(n.created).toLocaleDateString()}</small></span></div>`).join('')
+      : `<p class="muted">${showOnly === 'all' ? 'Nothing else yet. Challenges and messages will show up here.' : 'Nothing here with this filter.'}</p>`;
+    const reqBlock = showOnly === 'challenge' ? '' : `<h4>Friend requests</h4>${requests}`;
+    return `${head}<div class="inbox-scroll">${reqBlock}<h4>Notes</h4>${noteList}</div>`;
   }
 
   function renderPanel() {
@@ -350,14 +366,24 @@
     panel = document.createElement('div');
     panel.className = 'ch-backdrop';
     panel.innerHTML = '<div class="ch-box inbox-box" role="dialog" aria-label="Inbox" data-role="inboxBody"></div>';
-    panel.addEventListener('click', (e) => { if (e.target === panel) closeInbox(); });
+    panel.addEventListener('click', (e) => {
+      if (e.target === panel) { closeInbox(); return; }
+      if (filterOpen && !e.target.closest('.filter-wrap')) { filterOpen = false; renderPanel(); }
+    });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (filterOpen) { filterOpen = false; renderPanel(); const fb = panel.querySelector('[data-act="inboxFilter"]'); if (fb) fb.focus(); }
+      else closeInbox();
+    });
     document.body.appendChild(panel);
     renderPanel();
+    const box = panel.querySelector('.inbox-box'); if (box) { box.tabIndex = -1; box.focus(); }   // so Escape reaches it
     if (state.user) {
       refreshInbox().then(() => api('inbox', 'POST', { action: 'readAll' })).then(() => refreshInbox());
     }
   }
   function closeInbox() {
+    filterOpen = false;
     if (panel) panel.remove();
     panel = null;
   }
@@ -378,10 +404,10 @@
       openInbox(); return;
     }
     if (act === 'closeInbox') { closeInbox(); return; }
-    if (act === 'inboxSort') {
-      const i = SORTS.findIndex(([k]) => k === sortBy);
-      sortBy = SORTS[(i + 1) % SORTS.length][0];
-      try { localStorage.setItem('meh.inboxSort', sortBy); } catch (err) { /* private mode: the order lasts until reload */ }
+    if (act === 'inboxFilter') { filterOpen = !filterOpen; renderPanel(); return; }
+    if (act === 'inboxSort' || act === 'inboxShow') {
+      if (act === 'inboxSort') sortBy = b.dataset.v; else showOnly = b.dataset.v;
+      try { localStorage.setItem('meh.inboxSort', sortBy); localStorage.setItem('meh.inboxShow', showOnly); } catch (err) { /* private mode: kept until reload */ }
       renderPanel();
       return;
     }
@@ -392,6 +418,20 @@
     await refreshInbox();
     if (AT.refreshFriends) AT.refreshFriends();
   });
+
+  // Saves a new display name and, if given, a new @username to the account. Resolves { ok, user } or { ok: false, error }.
+  const accountApi = {
+    async saveName(display, username) {
+      const body = { display };
+      if (username) body.username = username;
+      const r = await api('name', 'POST', body);
+      if (!r.ok) return { ok: false, error: (r.data && r.data.error) || 'That did not save. Try again.' };
+      state.user = Object.assign({}, state.user, r.data.user);
+      setLocalName(r.data.user.username, r.data.user.display);
+      render();
+      return { ok: true, user: r.data.user };
+    }
+  };
 
   // Called by the profile room after it draws itself.
   AT.renderAccount = (root) => {
@@ -442,7 +482,7 @@
       AT.toast('Signed in. Your saved progress is loaded.');
     }
   });
-  AT.account = { state, push };
+  AT.account = { state, push, saveName: accountApi.saveName };
   AT.inboxBadgeSync = () => setBadge(inbox.unread);
   AT.refreshInbox = refreshInbox;
   AT.friends = {

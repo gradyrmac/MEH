@@ -392,10 +392,14 @@ function view(row, meId, people, t) {
 
 async function recordOf(env, meId) {
   const row = await env.DB.prepare(
+    // Two lookups, one per side, so each uses its player index instead of reading every finished match on the site.
+    // A draw (no winner) counts for neither.
     `SELECT COALESCE(SUM(CASE WHEN winner_id = ? THEN 1 ELSE 0 END), 0) AS wins,
-            COALESCE(SUM(CASE WHEN winner_id <> ? THEN 1 ELSE 0 END), 0) AS losses
-       FROM challenges WHERE status = 'finished' AND winner_id IS NOT NULL AND ? IN (challenger_id, challenged_id)`
-  ).bind(meId, meId, meId).first();
+            COALESCE(SUM(CASE WHEN winner_id IS NOT NULL AND winner_id <> ? THEN 1 ELSE 0 END), 0) AS losses
+       FROM (SELECT winner_id FROM challenges WHERE challenger_id = ? AND status = 'finished'
+             UNION ALL
+             SELECT winner_id FROM challenges WHERE challenged_id = ? AND status = 'finished')`
+  ).bind(meId, meId, meId, meId).first();
   return { wins: row ? row.wins : 0, losses: row ? row.losses : 0 };
 }
 

@@ -1,4 +1,4 @@
-import { json, currentUser } from './_lib.js';
+import { json, currentUser, LIMITS, clientIp, tooMany, noteAttempt } from './_lib.js';
 
 // Anonymous visit and run records, described in the privacy policy. Stores no name, email or IP address.
 // A signed-in player is linked by account id only. Players who opted out never send these (see sec-faq.js).
@@ -23,6 +23,10 @@ export async function onRequestPost({ request, env }) {
       else if (typeof v === 'boolean') data[k] = v;
     }
   }
+  // A script can't flood the records: at most a few hundred an hour from one address. Extra ones are dropped quietly.
+  const key = 'event:' + (await clientIp(request));
+  if (await tooMany(env, [[key, LIMITS.EVENT_IP]])) return json({ ok: true, kept: false });
+  await noteAttempt(env, [key]);
   const me = await currentUser(request, env);
   await env.DB.prepare('INSERT INTO events (created, kind, user_id, visitor, src, data) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(Date.now(), kind, me ? me.id : null, visitor, src, JSON.stringify(data)).run();

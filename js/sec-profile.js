@@ -289,6 +289,10 @@
   AT.setFilter = (on) => { try { localStorage.setItem(FILTER_KEY, on ? '1' : '0'); } catch (e) { /* not saved */ } };
   // Profanity filter is on by default. Once, after this update, it is switched back on for everyone.
   try { if (localStorage.getItem('meh.filterV') !== '2') { localStorage.setItem(FILTER_KEY, '1'); localStorage.setItem('meh.filterV', '2'); } } catch (e) { /* not saved */ }
+  // Names (display names and @usernames) are never changed when saved. With the filter on, bad words in them show as
+  // asterisks on this screen only. The rules are in js/names.js.
+  AT.showName = (text) => (filterOn() && AT.names ? AT.names.maskName(text) : String(text == null ? '' : text));
+  const showName = (t) => AT.showName(t);
   AT.cleanText = (text) => (filterOn() ? String(text).replace(BAD_RE, (m) => '*'.repeat(m.length)) : String(text));
 
   const dayStr = (d) => d.toISOString().slice(0, 10);
@@ -308,6 +312,10 @@
   const accepted = () => P.friends.filter((f) => !f.pending);
   const monthYear = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const currentTheme = () => document.body.getAttribute('data-theme') || 'modern';
+  // The theme a card shows. A card theme only counts from level 10 (when profile themes unlock) and once one is picked.
+  // Before that, or with None picked, the card follows the theme of whoever is looking at it.
+  const cardThemeOf = (p, lvl) => (p && p.theme && p.theme !== 'none' && (Number(lvl) || 1) >= THEME_LEVEL ? p.theme : '');
+  AT.cardThemeOf = cardThemeOf;
 
   /* ---------- XP: streak days, badges and ear runs ---------- */
   // Each day you open the site earns 10 XP, plus 1 more for every full week of streak. No cap: progress is steady, it just takes time.
@@ -401,11 +409,11 @@
     { id: 'og', name: 'OG', desc: 'Joined before 2027', ok: () => isOG() },
     { id: 'week', name: 'Week Warrior', desc: `${G.weekStreak}-day streak`, ok: () => streak() >= G.weekStreak },
     { id: 'hundred', name: 'Hundred Club', desc: `${G.hundredStreak}-day streak`, ok: () => streak() >= G.hundredStreak },
-    { id: 'magnet', name: 'L’aimant', desc: `${G.friendsMagnet} friends`, ok: () => accepted().length >= G.friendsMagnet },
+    { id: 'magnet', name: 'L’Aimant', desc: `${G.friendsMagnet} friends`, ok: () => accepted().length >= G.friendsMagnet },
     { id: 'hertz', name: 'Whoops', desc: 'Miss one question', ok: () => realStats().misses >= 1 },
     { id: 'pitch', name: 'Test Taker', desc: '100% on a quiz', ok: () => (realStats().perfect || 0) >= 1 },
     { id: 'sound', name: 'Mic Check', desc: 'Finish a run', ok: () => realStats().runs >= 1 },
-    { id: 'discord', name: 'Discord linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
+    { id: 'discord', name: 'Discord Linked', desc: 'Link Discord', ok: () => !!P.discordLinked },
     { id: 'nerd', name: 'Nerd', desc: 'Verify school email', ok: () => !!P.schoolVerified },
     { id: 'locked', name: 'Locked In', desc: '100% on the maximum question count', ok: () => (realStats().maxClean || 0) >= 1 },
     { id: 'bread', name: 'Bread', desc: `Earn ${G.bread.toLocaleString()} Brots`, ok: () => brotsEarned() >= G.bread },
@@ -413,12 +421,12 @@
     { id: 'better', name: 'I’m Better', desc: `Reach level ${MAX_LEVEL}`, ok: () => level() >= MAX_LEVEL },
     { id: 'wheels', name: 'Training Wheels', desc: 'Finish a training run on the easiest settings', ok: () => (realStats().easyRuns || 0) >= 1 },
     { id: 'master', name: 'Master', desc: `Sonuscore above ${G.masterScore}`, ok: () => realStats().bestScore > G.masterScore },
-    { id: 'jumped', name: 'Jumped the gun', desc: 'Answer before the second note', ok: () => (realStats().jumps || 0) >= 1 },
+    { id: 'jumped', name: 'Jumped the Gun', desc: 'Answer before the question finishes', ok: () => (realStats().jumps || 0) >= 1 },
     { id: 'yikes', name: 'Yikes', desc: 'Score 0 on a quiz', ok: () => (realStats().zeros || 0) >= 1 },
-    { id: 'human', name: 'Verified Human', desc: 'Passed the bot check', ok: () => !!realStats().verified },
+    { id: 'human', name: 'Verified Human', desc: 'Pass the bot check', ok: () => !!realStats().verified },
     { id: 'leader', name: 'Leader', desc: `Get ${G.referralsLeader} referrals`, ok: () => (AT.refCount || 0) >= G.referralsLeader },
-    { id: 'nightowl', name: 'Night owl', desc: `Finish a run between midnight and ${G.nightOwlUntil}am`, ok: () => !!realStats().nightOwl },
-    { id: 'earlybird', name: 'Early bird', desc: `Finish a run between ${G.earlyBirdFrom}am and ${G.earlyBirdUntil}am`, ok: () => !!realStats().earlyBird },
+    { id: 'nightowl', name: 'Night Owl', desc: `Finish a run between midnight and ${G.nightOwlUntil}am`, ok: () => !!realStats().nightOwl },
+    { id: 'earlybird', name: 'Early Bird', desc: `Finish a run between ${G.earlyBirdFrom}am and ${G.earlyBirdUntil}am`, ok: () => !!realStats().earlyBird },
     { id: 'collector', name: 'Collector', desc: 'Own every priced theme in the Shop', ok: () => SHOP.filter((i) => i.price > 0 && !i.pack).every((i) => shopIsOwned(i)) },
     { id: 'tester', name: 'Tester', desc: 'Helped test MEH', ok: () => isTester() }
   ];
@@ -522,7 +530,7 @@
     if (!b) return;
     b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span>`;
     const n = document.querySelector('#profileChip .chip-name');
-    if (n) n.textContent = P.display || '';
+    if (n) n.textContent = showName(P.display || '');
   }
   AT.renderChip = renderChip;
 
@@ -559,13 +567,13 @@
     (d.requests || []).forEach((r) => {
       const k = 'req:' + r.username;
       keys.push(k);
-      if (seen && !seen.includes(k)) fresh.push({ kind: 'invite', user: r.username, name: r.display || r.username });
+      if (seen && !seen.includes(k)) fresh.push({ kind: 'invite', user: r.username, name: showName(r.display || r.username) });
     });
     (d.notes || []).forEach((n) => {
       if (n.kind !== 'friend_accepted') return;
       const k = 'note:' + n.id;
       keys.push(k);
-      if (seen && !seen.includes(k)) fresh.push({ kind: 'accepted', user: n.from || '', name: n.display || n.from || 'Someone' });
+      if (seen && !seen.includes(k)) fresh.push({ kind: 'accepted', user: n.from || '', name: showName(n.display || n.from || 'Someone') });
     });
     fresh.forEach((f) => AT.celebrate(f));
     writeJSON(INV_KEY, (seen || []).concat(keys).slice(-300));
@@ -724,11 +732,11 @@
     const lvl = who.friend ? '' : who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
     const meta = who.friend ? ' · Level ' + (who.level || 1) : who.joined ? ' · ' + esc(who.joined) : '';
     const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
-    return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(p.theme || currentTheme())}">
+    return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(cardThemeOf(p, who.level) || currentTheme())}">
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
-        <div class="cl-id"><b>${esc(who.name)}</b>${lvl}<small>@${esc(who.user)}${meta}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+        <div class="cl-id"><b>${esc(showName(who.name))}</b>${lvl}<small>@${esc(showName(who.user))}${meta}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
         ${who.actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${who.actions}</div>` : ''}
       </div>
       ${midi}
@@ -909,7 +917,7 @@
         </div>
       </div>
       <div class="pe-top"><div class="pe-name">
-        <label class="field">Nickname <input data-role="inDisplay" maxlength="24"></label>
+        <label class="field">Nickname <input data-role="inDisplay" maxlength="64" placeholder="Up to 20 characters"></label>
         <label class="field">@username <input data-role="inUser" maxlength="20" placeholder="letters, numbers or _"></label>
         <button class="btn sm" data-act="saveProfile">Save name</button>
         <p class="muted" data-role="userHint"></p>
@@ -977,7 +985,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg>
           </button>
         </div>
-        <div class="pe-stage-id"><b>${esc(P.display)}</b><small>@${esc(P.username)} · Level ${level()}</small></div>
+        <div class="pe-stage-id"><b>${esc(showName(P.display))}</b><small>@${esc(showName(P.username))} · Level ${level()}</small></div>
       </div>
       <p class="pe-label">Stats</p>
       <div class="pe-slots">${Array.from({ length: slotN() }, (_, i) => slot('stats', i)).join('')}</div>
@@ -1004,10 +1012,13 @@
     const sel = sq('[data-role="draftTheme"]');
     sel.innerHTML = themeOptionsHTML();
     sel.value = draft.theme;
-    sel.disabled = !rewardOpen('theme');
-    sq('[data-role="themeHint"]').textContent = !rewardOpen('theme')
-      ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '.'
-      : 'Any theme you own can sit on your card.';
+    // Profile themes are picked from level 10. Until then the card shows None: each viewer sees it in their own theme.
+    const themeOpen = previewOn() || level() >= THEME_LEVEL;
+    sel.disabled = !themeOpen;
+    if (!themeOpen) { sel.value = ''; draft.theme = ''; }
+    sq('[data-role="themeHint"]').textContent = !themeOpen
+      ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '. Until then your card shows None: everyone sees it in their own theme.'
+      : 'Any theme you own can sit on your card. None means everyone sees it in their own theme.';
     const bannerOk = rewardOpen('banner');
     const bb = sq('[data-role="bannerBox"]');
     if (bb) {
@@ -1023,7 +1034,7 @@
     bsel.value = draft.btnTheme || '';
     bsel.disabled = !bannerOk;
     sq('[data-role="btnHint"]').textContent = bannerOk
-      ? 'The theme for the buttons on your card. Use my current theme follows your app theme.'
+      ? 'The theme for the buttons on your card. None means they follow the theme of whoever is looking.'
       : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '.';
     const frameOk = rewardOpen('frame');
     const dfr = sq('[data-role="draftFrame"]');
@@ -1049,9 +1060,9 @@
     }
   }
 
-  function themeOptionsHTML() {
+  function themeOptionsHTML(noneLabel = 'None') {
     const own = Array.from(document.querySelectorAll('#themeSel option'));
-    return '<option value="">Use my current theme</option>' +
+    return `<option value="">${esc(noneLabel)}</option>` +
       own.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('');
   }
 
@@ -1128,15 +1139,16 @@
 
   function friendRowHTML(f) {
     const status = f.incoming ? 'Wants to be friends' : f.pending ? 'Request pending' : '';
-    const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(f.name.charAt(0).toUpperCase());
-    const nm = esc(f.name);
-    const u = esc(f.user);
+    const avatar = f.pfp ? `<img src="${esc(f.pfp)}" alt="">` : esc(Array.from(showName(f.name))[0] || '?').toUpperCase();
+    const nm = esc(showName(f.name));      // as shown (masked by the filter when it is on)
+    const u = esc(f.user);                 // the real @username, for the buttons
+    const uShown = esc(showName(f.user));
     const removeBtn = `<button class="fr-ico fr-remove" type="button" data-act="unfriend" data-user="${u}" data-name="${nm}" aria-label="Remove ${nm} as a friend" title="Remove friend"><span class="ico ico-remove" aria-hidden="true"></span></button>`;
     if (f.pending) {
       // Requests that are not accepted show no profile. Incoming requests can be accepted here.
       const accept = f.incoming ? `<button class="btn sm go" data-act="accept" data-user="${u}">Accept</button>` : '';
       return `<div class="pf-friend-wrap"><div class="pf-friend">
-        <div class="fr-id"><i>${avatar}</i><span class="fr-name"><b>${nm}</b><small>@${u}${status ? ' · ' + status : ''}</small></span></div>
+        <div class="fr-id"><i>${avatar}</i><span class="fr-name"><b>${nm}</b><small>@${uShown}${status ? ' · ' + status : ''}</small></span></div>
         <div class="fr-actions">${accept}${removeBtn}</div>
       </div></div>`;
     }
@@ -1149,8 +1161,8 @@
       : st.kind === 'sent' ? `<span class="fr-sent">${esc(st.text)}</span><button class="btn sm" type="button" data-act="cancelChallenge" data-id="${st.id}">Cancel</button>`
       : `<span class="fr-sent">${esc(st.text)}</span>`;
     const cardData = normalizePub(f.card || null);
-    const theme = cardData.theme || f.theme || '';
-    const card = cardHTML(Object.assign({}, cardData, { theme }), {
+    // The friend's card theme, from level 10 and once picked; otherwise the viewer's own theme (never the friend's app theme).
+    const card = cardHTML(cardData, {
       name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card,
       values: f.values || {}, friend: true, note: f.card ? '' : 'No published stats yet.',
       actions: challengeBtn + removeBtn,
@@ -1266,7 +1278,7 @@
     const back = document.createElement('div');
     back.className = 'ch-backdrop';
     back.innerHTML = `<form class="ch-box" role="dialog" aria-modal="true" aria-labelledby="chTitle">
-      <h3 id="chTitle">Challenge ${esc(f.name)}</h3>
+      <h3 id="chTitle">Challenge ${esc(showName(f.name))}</h3>
       <div class="ch-body" data-role="body"></div>
       <p class="fr-sent" data-role="err" hidden></p>
       <div class="ch-btns"><button class="btn" type="button" data-ch="cancel">Cancel</button><button class="btn go" type="submit">Send challenge</button></div>
@@ -1362,7 +1374,7 @@
   AT.refreshSocial = () => socUpdate();
   AT.refreshFriends = () => refreshServerFriends();
   // theme: the published card's theme (what friends see), else the theme in use.
-  AT.profileIdentity = () => ({ display: P.display, username: P.username, pfp: P.avatarUrl || null, level: level(), theme: (P.published && pub().theme) || currentTheme() });
+  AT.profileIdentity = () => ({ display: P.display, username: P.username, pfp: P.avatarUrl || null, level: level(), theme: (P.published && cardThemeOf(pub(), level())) || currentTheme() });
 
   function bindSocialEvents(el) {
     el.addEventListener('pointerdown', (e) => {
@@ -1420,19 +1432,36 @@
       } else if (act === 'stopMidi') {
         stopMidi();
       } else if (act === 'saveProfile') {
-        const d = AT.cleanText(sq('[data-role="inDisplay"]').value.trim());
+        // Names are saved as typed (the profanity filter only masks them on screen). The rules are in js/names.js.
+        const rawD = sq('[data-role="inDisplay"]').value;
         const u = sq('[data-role="inUser"]').value.trim().replace(/^@/, '').toLowerCase();
+        const shown = rawD.trim() ? AT.names.checkDisplay(rawD) : { ok: true, name: P.display };
+        if (!shown.ok) { AT.toast(shown.error); return; }
         if (u && !USER_RE.test(u)) { AT.toast('Usernames use 3 to 20 letters, numbers or _'); return; }
-        if (u && u !== P.username) {
+        const newUser = u && u !== P.username ? u : null;
+        if (AT.friends && AT.friends.signedIn() && AT.account) {
+          // Signed in: the account holds the names, so friends, challenges and the inbox see the change.
+          b.disabled = true;
+          AT.account.saveName(shown.name, newUser).then((r) => {
+            b.disabled = false;
+            if (!r.ok) { AT.toast(r.error); return; }
+            P.display = r.user.display;
+            if (r.user.username !== P.username) { P.username = r.user.username; P.userSet = true; P.userChanged = Date.now(); }
+            save(); socUpdate();
+            AT.toast('Saved');
+          });
+          return;
+        }
+        if (newUser) {
           if (P.userSet && Date.now() - P.userChanged < 14 * DAY) {
             AT.toast('You can change your username again on ' + new Date(P.userChanged + 14 * DAY).toLocaleDateString() + '.');
             return;
           }
-          P.username = u;
+          P.username = newUser;
           P.userSet = true;
           P.userChanged = Date.now();
         }
-        if (d) P.display = d.slice(0, 24);
+        P.display = shown.name;
         save();
         socUpdate();
         AT.toast('Saved on this device');
@@ -1613,7 +1642,7 @@
           if (has && item.pack) act = '<span class="muted">Unlocked. Pick a Frutiger theme in Settings.</span>';
           else if (has) act = `<button class="btn sm" data-pick="${item.id}">Use this theme</button>`;
           else if (item.needs) act = `<button class="btn sm" disabled>${esc(item.needs)}</button>`;
-          else act = `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price}</button>`;
+          else act = `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price.toLocaleString('en-US')}</button>`;
           const cls = `shop-item${has ? ' owned' : ''}${item.pack ? ' pack' : ''}`;
           const theme = item.pack ? '' : ` data-theme="${item.id}"`;
           return `<div class="${cls}"${theme}><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${item.pack ? packChips() : ''}<div class="shop-act">${act}</div></div>`;
@@ -1662,7 +1691,7 @@
     if (BAL.LEVEL_THEMES[id] != null) return 'Reach level ' + BAL.LEVEL_THEMES[id] + '.';
     if (BAL.BADGE_THEMES[id] != null) return 'Earn the ' + badgeById(BAL.BADGE_THEMES[id]).name + ' badge.';
     const item = SHOP.find((i) => i.id === id);
-    return item && item.price ? 'Buy for ' + item.price + ' Brots in the Shop.' : '';
+    return item && item.price ? 'Buy for ' + item.price.toLocaleString('en-US') + ' Brots in the Shop.' : '';
   }
   AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS }));
   AT.indexSkins = () => [
@@ -1673,7 +1702,7 @@
     { name: 'Special', ids: ['xmas'] }
   ].map((g) => ({ name: g.name, items: g.ids.map((id) => ({ id, name: SKIN_NAME[id], ok: AT.isUnlocked(id), how: skinHow(id) })) }))
     .concat([{ name: 'Card frame', items: [{ id: 'frame', name: 'Card frame', ok: rewardOpen('frame'), how: 'Reach level ' + BAL.UNLOCK.FRAME + '. Turn it on in your profile editor.' }] }]);
-  AT.indexRings = () => RINGS.map((r) => ({ id: r.id, name: r.name, ok: ringOk(r.id), how: r.need || 'Free.' }));
+  AT.indexRings = () => RINGS.map((r) => ({ id: r.id, name: r.name, ok: ringOk(r.id), how: r.need ? r.need.replace(/\.?$/, '.') : 'Free.' }));
   AT.indexSounds = () => [
     { id: 'wave', name: 'Wave', ok: true, how: 'Free.' },
     { id: 'piano', name: 'Piano', ok: true, how: 'Free.' },

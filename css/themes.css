@@ -894,44 +894,53 @@
   --shape-fill: rgba(53,194,216,.18);
 }
 
-/* Gameboy (20000 Brots): the four greens of the screen, pixel buttons and LCD text boxes. */
+/* Gameboy (20000 Brots): the grey console with green screens. The shell is the original grey plastic, the screens
+   (cards, displays and text boxes) are the four LCD greens inside a dark bezel, the main buttons are the maroon of
+   A and B, and the second colour is the navy of the lettering. Pixel buttons and square corners. */
 [data-theme="gameboy"] {
-  --bg-image: #9bbc0f;
-  --panel: #8bac0f; --panel-solid: #8bac0f; --panel-edge: #306230; --panel-shadow: none;
-  --card: #9bbc0f; --text: #0f380f; --text-dim: #306230;
-  --accent: #306230; --accent2: #0f380f; --accent-soft: rgba(48,98,48,.25); --on-accent: #9bbc0f;
-  --ok: #306230; --bad: #0f380f; --warn: #306230;
-  --bar: #306230; --bar-text: #9bbc0f; --bar-edge: #0f380f;
-  --btn: #9bbc0f; --btn-text: #0f380f; --btn-edge: #0f380f; --btn-shine: 0;
-  --go: #306230; --go-edge: #0f380f; --go-text: #9bbc0f;
-  --warnb: #8bac0f; --warnb-edge: #0f380f; --warnb-text: #0f380f;
-  --danger: #0f380f; --danger-edge: #000000; --danger-text: #9bbc0f;
-  --note: #9bbc0f; --note-text: #0f380f; --note-edge: #0f380f;
-  --field: #9bbc0f; --field-edge: #0f380f; --field-text: #0f380f;
-  --track: #8bac0f; --fill: #306230; --thumb: #0f380f; --thumb-edge: #0f380f;
-  --display: #9bbc0f; --display-edge: #0f380f; --line: #0f380f; --line2: #306230;
+  --bg-image: #b9b8b1;
+  --panel: #cbcac3; --panel-solid: #cbcac3; --panel-edge: #8e8d88; --panel-shadow: 0 2px 0 #8e8d88;
+  --card: #9bbc0f; --text: #23232b; --text-dim: #4e4d57;
+  --accent: #8b1f52; --accent2: #2e3a87; --accent-soft: rgba(139,31,82,.16); --on-accent: #ffffff;
+  --ok: #306230; --bad: #8b1f52; --warn: #2e3a87;
+  --bar: #2e3a87; --bar-text: #ffffff; --bar-edge: #1d2660;
+  --btn: #d9d8d2; --btn-text: #23232b; --btn-edge: #55545e; --btn-shine: 0;
+  --go: #8b1f52; --go-edge: #5a1033; --go-text: #ffffff;
+  --warnb: #2e3a87; --warnb-edge: #1d2660; --warnb-text: #ffffff;
+  --danger: #23232b; --danger-edge: #000000; --danger-text: #ffffff;
+  --note: #9bbc0f; --note-text: #0f380f; --note-edge: #55545e;
+  --field: #9bbc0f; --field-edge: #55545e; --field-text: #0f380f;
+  --track: #8e8d88; --fill: #8b1f52; --thumb: #23232b; --thumb-edge: #23232b;
+  --display: #9bbc0f; --display-edge: #55545e; --line: #0f380f; --line2: #306230;
   --radius: 0px; --radius-sm: 0px; --radius-xs: 0px;
   --font-head: "Press Start 2P", monospace; --font-body: "Space Mono", monospace; --font-mono: "Space Mono", monospace;
   --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0h10L5 6z' fill='%230f380f'/></svg>");
-  --scroll-thumb: #306230; --scroll-track: #8bac0f;
-  --tag-on: #306230; --tag-off: #8bac0f; --tag-edge-on: #0f380f; --tag-edge-off: #306230;
-  --math-bg: #8bac0f; --math-edge: #0f380f;
-  --c-root: #0f380f; --c-ratio: #306230; --c-hz: #306230; --c-beat: #0f380f;
-  --glow: rgba(15,56,15,.4);
+  --scroll-thumb: #55545e; --scroll-track: #cbcac3;
+  --tag-on: #8b1f52; --tag-off: #cbcac3; --tag-edge-on: #5a1033; --tag-edge-off: #8e8d88;
+  --math-bg: #9bbc0f; --math-edge: #55545e;
+  --c-root: #0f380f; --c-ratio: #306230; --c-hz: #306230; --c-beat: #8b1f52;
+  --glow: rgba(15,56,15,.35);
   --shape-fill: rgba(48,98,48,.3);
   image-rendering: pixelated;
 }
-/* Pixel buttons: square corners and a hard drop shadow that goes in when pressed. */
+/* Pixel buttons: grey plastic, square corners and a hard drop shadow that goes in when pressed. */
 [data-theme="gameboy"] .btn {
   border: 4px solid var(--btn-edge); border-radius: 0; box-shadow: 4px 4px 0 var(--btn-edge);
   font-family: var(--font-head); font-size: 10px; letter-spacing: 0; text-transform: uppercase; line-height: 1.6;
 }
+[data-theme="gameboy"] .btn.go { border-color: var(--go-edge); box-shadow: 4px 4px 0 var(--go-edge); }
 [data-theme="gameboy"] .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--btn-edge); }
-/* Text boxes read like the grey-green screen: a sunken edge and a flat fill. */
+/* Text boxes read like the green screen: a dark bezel, a sunken edge and a flat fill. */
 [data-theme="gameboy"] input, [data-theme="gameboy"] textarea, [data-theme="gameboy"] select, [data-theme="gameboy"] .field, [data-theme="gameboy"] .sel {
-  background: #9bbc0f; color: #0f380f; border: 4px solid #306230; border-radius: 0;
+  background: #9bbc0f; color: #0f380f; border: 4px solid #55545e; border-radius: 0;
   box-shadow: inset 3px 3px 0 #8bac0f, inset -3px -3px 0 #306230; font-family: var(--font-mono);
 }
+/* Labels sit on the grey shell, so they keep the dark text, not the screen green. */
+[data-theme="gameboy"] .field { background: none; border: 0; box-shadow: none; color: var(--text); }
+/* Screens: the green panels sit inside a dark grey bezel, with dark green text. */
+[data-theme="gameboy"] .ear-stage, [data-theme="gameboy"] .card-live, [data-theme="gameboy"] .ix-tile.own, [data-theme="gameboy"] .pf-stat,
+[data-theme="gameboy"] .aud, [data-theme="gameboy"] canvas { border: 4px solid #55545e !important; }
+[data-theme="gameboy"] .ear-stage, [data-theme="gameboy"] .ear-stage .ear-prompt, [data-theme="gameboy"] .ear-stage .ear-feedback { color: #0f380f; }
 
 /* Terminal (Verified Human badge): code scrolls behind the page. */
 [data-theme="terminal"] {

@@ -74,3 +74,37 @@ export async function notify(env, userId, kind, fromId) {
   await env.DB.prepare('INSERT INTO notifications (user_id, kind, from_id, created, read) VALUES (?, ?, ?, ?, 0)')
     .bind(userId, kind, fromId, Date.now()).run();
 }
+
+/* ---------- attempt limits (sign-in and sign-up) ---------- */
+// Failed sign-ins and new accounts are counted per key (a username, or the visitor's network address) in a short window.
+// Every check is best effort: if the attempts table is missing or D1 errors, nothing is blocked, so sign-in never breaks.
+export const LIMITS = {
+  LOGIN_USER: { max: 5, windowMs: 15 * 60 * 1000 },     // wrong passwords for one username: 5 tries, then a 15-minute wait
+  LOGIN_IP: { max: 30, windowMs: 15 * 60 * 1000 },      // wrong passwords from one address, across usernames
+  SIGNUP_IP: { max: 5, windowMs: 60 * 60 * 1000 },      // new accounts from one address
+  EVENT_IP: { max: 300, windowMs: 60 * 60 * 1000 }      // anonymous analytics records from one address
+};
+const rawIp = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for') || 'unknown';
+// The address is never stored as it is: only a one-way scramble that changes every day, kept at most a day.
+export const clientIp = async (request) => (await sha256('meh-limits|' + new Date(Date.now()).toISOString().slice(0, 10) + '|' + rawIp(request))).slice(0, 24);
+
+// True when any [key, limit] has reached its limit within its window.
+export async function tooMany(env, checks) {
+  try {
+    const t = Date.now();
+    for (const [key, lim] of checks) {
+      const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND created > ?').bind(key, t - lim.windowMs).first();
+      if (row && row.n >= lim.max) return true;
+    }
+  } catch (e) { /* no attempts table yet: allow */ }
+  return false;
+}
+
+// Records one attempt for each key, and clears rows older than a day now and then.
+export async function noteAttempt(env, keys) {
+  try {
+    const t = Date.now();
+    for (const key of keys) await env.DB.prepare('INSERT INTO attempts (key, created) VALUES (?, ?)').bind(key, t).run();
+    if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM attempts WHERE created < ?').bind(t - 24 * 60 * 60 * 1000).run();
+  } catch (e) { /* no attempts table yet */ }
+}

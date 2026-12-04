@@ -10,9 +10,9 @@ export async function onRequestGet({ request, env }) {
     `SELECT u.id AS uid, u.username, u.display, u.last_seen, u.public_json, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
-      WHERE ? IN (f.user_lo, f.user_hi)
+      WHERE (f.user_lo = ? OR f.user_hi = ?)   -- two index lookups (the key and friendships_hi), not a scan
       ORDER BY u.username`
-  ).bind(me.id, me.id).all();
+  ).bind(me.id, me.id, me.id).all();
   const records = await recordsWith(env, me.id);
   const friends = (rows.results || []).map((r) => {
     const accepted = r.status === 'accepted';
@@ -45,11 +45,14 @@ function publicOf(text) {
 // Wins and losses against each opponent, keyed by user id.
 async function recordsWith(env, meId) {
   const rows = await env.DB.prepare(
-    `SELECT challenger_id, challenged_id, winner_id FROM challenges
-      WHERE status = 'finished' AND winner_id IS NOT NULL AND ? IN (challenger_id, challenged_id)`
-  ).bind(meId).all();
+    // One lookup per side, so each uses its player index (not a read of every finished match on the site).
+    `SELECT challenger_id, challenged_id, winner_id FROM challenges WHERE challenger_id = ? AND status = 'finished'
+     UNION ALL
+     SELECT challenger_id, challenged_id, winner_id FROM challenges WHERE challenged_id = ? AND status = 'finished'`
+  ).bind(meId, meId).all();
   const out = new Map();
   for (const c of rows.results || []) {
+    if (c.winner_id == null) continue;   // a draw counts for neither
     const other = c.challenger_id === meId ? c.challenged_id : c.challenger_id;
     const rec = out.get(other) || { wins: 0, losses: 0 };
     if (c.winner_id === meId) rec.wins += 1; else rec.losses += 1;
