@@ -131,7 +131,7 @@
     state.busy = false;
     if (r.ok) {
       const refs = (state.referral && state.referral.referrals) || 0;
-      state.referral = { referredBy: r.data.referredBy, referrals: refs };
+      state.referral = Object.assign({}, state.referral, { referredBy: r.data.referredBy, referrals: refs });
       state.referOpen = false;
       AT.refXp = B.REFERRAL_XP + refs * B.REFERRAL_XP;
       AT.refBrots = B.REFERRAL_BROTS + refs * B.REFERRAL_BROTS;
@@ -261,6 +261,8 @@
     AT.refBrots = state.user ? (ref.referredBy ? B.REFERRAL_BROTS : 0) + (Number(ref.referrals) || 0) * B.REFERRAL_BROTS : 0;
     // How many people you referred. The Leader badge and the Referrals stat read this.
     AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
+    // Referrals made before the launch event ended. The Prelude badge reads this.
+    AT.preludeCount = state.user ? (Number(ref.prelude) || 0) : 0;
     // Tester is a role the server gives. The Tester badge reads this flag.
     try { if (state.user && state.user.tester) localStorage.setItem('meh.tester', '1'); else localStorage.removeItem('meh.tester'); } catch (e) { /* storage blocked */ }
     if (AT.renderChip) AT.renderChip();

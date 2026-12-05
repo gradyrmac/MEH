@@ -428,7 +428,16 @@
     { id: 'nightowl', name: 'Night Owl', desc: `Finish a run between midnight and ${G.nightOwlUntil}am`, ok: () => !!realStats().nightOwl },
     { id: 'earlybird', name: 'Early Bird', desc: `Finish a run between ${G.earlyBirdFrom}am and ${G.earlyBirdUntil}am`, ok: () => !!realStats().earlyBird },
     { id: 'collector', name: 'Collector', desc: 'Own every priced theme in the Shop', ok: () => SHOP.filter((i) => i.price > 0 && !i.pack).every((i) => shopIsOwned(i)) },
-    { id: 'tester', name: 'Tester', desc: 'Helped test MEH', ok: () => isTester() }
+    { id: 'tester', name: 'Tester', desc: 'Helped test MEH', ok: () => isTester() },
+    // Launch event: 5 referrals made before the end of Friday, December 11, 2026 (Central). Kept for good once earned.
+    { id: 'prelude', name: 'Prelude',
+      get desc() {
+        const n = G.preludeReferrals;
+        return Date.now() < BAL.PRELUDE_ENDS
+          ? `Launch event: refer ${n} friends by the end of December 11, 2026`
+          : `Launch event: ${n} referrals by December 11, 2026. The event has ended`;
+      },
+      ok: () => (AT.preludeCount || 0) >= G.preludeReferrals }
   ];
   // Badges for reaching a level. Their list text says the level, and they pay nothing extra.
   BAL.LEVEL_BADGES.forEach((lb) => BADGES.push({ id: lb.id, name: lb.name, desc: 'Reach level ' + lb.level, ok: () => topLevel() >= lb.level }));
@@ -442,13 +451,6 @@
   // The Frutiger themes come with one pack, which only a verified school email can unlock. No Brots.
   const FRUTIGER = BAL.FRUTIGER_THEMES;
   const FRUT_NAMES = { aero: 'Frutiger Aero', dark: 'Dark Aero', technozen: 'Technozen', xp: 'Windows XP' };
-  // Fixed colours for the pack chips, so each one shows its own theme whatever is equipped.
-  const FRUT_LOOK = {
-    aero: 'linear-gradient(#bfe6ff, #4ea6f0 55%, #58b93b)',
-    dark: 'linear-gradient(#0c3a1e, #03100a)',
-    technozen: 'linear-gradient(#0a1418, #0f6b5a)',
-    xp: 'linear-gradient(#3c8a1f, #1f5fc2)'
-  };
   const SHOP = [
     { id: 'frutiger', name: 'Frutiger pack', price: 0, pack: true, needs: 'Link school email', blurb: `Four Frutiger themes. A verified school email unlocks the pack and gives ${BAL.FRUTIGER_PACK_BROTS} Brots.` },
     { id: 'galaxy', name: 'Galaxy', price: BAL.PRICE.galaxy, blurb: 'Deep space, stars and violet light.' },
@@ -460,7 +462,7 @@
     { id: 'mono', name: 'The Void', price: BAL.PRICE.mono, blurb: 'Black and white, inverted.' },
     { id: 'synth', name: 'Synthwave', price: BAL.PRICE.synth, blurb: 'Neon grid and a pink sun.' },
     { id: 'forest', name: 'Forest', price: BAL.PRICE.forest, blurb: 'Pines, moss and a serif heading.' },
-    { id: 'gameboy', name: 'Gameboy', price: BAL.PRICE.gameboy, blurb: 'Four greens, pixel buttons and text boxes that look like a screen.' }
+    { id: 'gameboy', name: 'Gameboy', price: BAL.PRICE.gameboy, blurb: 'A grey console with green screens and pixel buttons.' }
   ];
   // Every theme's name. The Index and the Settings picker both use these.
   const SKIN_NAME = {
@@ -540,8 +542,16 @@
   const INV_KEY = 'meh.invSeen';    // invites and acceptances already queued
   const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
-  const popQueue = readJSON(POP_KEY, []);
-  AT.celebrate = (item) => { popQueue.push(item); if (popQueue.length > 50) popQueue.splice(0, popQueue.length - 50); writeJSON(POP_KEY, popQueue); };
+  const popKey = (it) => it.kind === 'badge' ? 'badge:' + it.id : it.kind === 'level' ? 'level:' + it.level : it.kind + ':' + (it.user || '');
+  // Queued pop-ups, with any repeats from older versions removed (one pop-up per badge, level or friend).
+  const popQueue = readJSON(POP_KEY, []).filter((it, i, all) => all.findIndex((x) => popKey(x) === popKey(it)) === i);
+  writeJSON(POP_KEY, popQueue);
+  AT.celebrate = (item) => {
+    if (popQueue.some((x) => popKey(x) === popKey(item))) return;   // already waiting to be shown
+    popQueue.push(item);
+    if (popQueue.length > 50) popQueue.splice(0, popQueue.length - 50);
+    writeJSON(POP_KEY, popQueue);
+  };
   AT.popQueue = () => popQueue;
   AT.popDone = () => { popQueue.shift(); writeJSON(POP_KEY, popQueue); };
   // Looks for a new level or badge since the last look, and queues a pop-up for each. The first look only records where you are,
@@ -554,7 +564,9 @@
     else {
       if (top > s.top) { AT.celebrate({ kind: 'level', from: s.top, level: top }); s.top = top; }
       held.filter((id) => !s.badges.includes(id)).forEach((id) => AT.celebrate({ kind: 'badge', id }));
-      s.badges = held;
+      // A badge celebrated once is never celebrated again, even if it drops off for a moment (Bread and Bakery
+      // read your current Brots, which count low while the page is still loading your account).
+      s.badges = Array.from(new Set(s.badges.concat(held)));
     }
     writeJSON(SEEN_KEY, s);
   };
@@ -1258,6 +1270,9 @@
         scales: new Set(own('scales').pool || [])
       },
       octaves: new Set(own('pitch').octaves || [4]),
+      tuneOctaves: new Set(own('tuning').octaves || [3, 4, 5]),
+      cents: own('tuning').cents || 20,
+      root: own('intervals').root != null ? own('intervals').root : null,   // lock root: null is random
       ref: aud0.ref, count: aud0.count
     };
     const seg = (key, items, cur) => `<div class="seg ch-seg">${items.map(([v, l]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
@@ -1267,12 +1282,14 @@
       const cat = st.game;
       const c = { game: 'ear', cat, mode: 'speed', len: st.len, instr: st.instr, just: cat !== 'pitch' && st.just, melodic: st.melodic, arp: st.arp, gap: st.gap, next: st.next, seed: 0 };
       if (cat === 'pitch') c.octaves = AT.sonu.canonPool('pitch', Array.from(st.octaves)) || [];
+      else if (cat === 'tuning') { c.octaves = AT.sonu.canonPool('tuning', Array.from(st.tuneOctaves)) || []; c.cents = st.cents; c.just = false; }
       else c.pool = AT.sonu.canonPool(cat, Array.from(st.pools[cat])) || [];
+      if (st.root != null && cat !== 'pitch') c.root = st.root;   // lock root
       return c;
     };
     const problem = (c) => {
       if (c.game === 'aud') return '';
-      if (c.cat === 'pitch') return c.octaves.length ? '' : 'Pick at least one octave.';
+      if (c.cat === 'pitch' || c.cat === 'tuning') return c.octaves.length ? '' : 'Pick at least one octave.';
       return c.pool.length >= 2 ? '' : 'Pick at least two.';
     };
     const back = document.createElement('div');
@@ -1298,15 +1315,21 @@
       } else {
         html += row('Length', seg('len', C.lengths.map((v) => [v, v + ' s']), st.len));
         const items = C.items[g];
-        const on = g === 'pitch' ? st.octaves : st.pools[g];
+        const on = g === 'pitch' ? st.octaves : g === 'tuning' ? st.tuneOctaves : st.pools[g];
+        if (g === 'tuning') html += row('Cents', seg('cents', C.cents, st.cents), 'How far off a flat or sharp note is. Fewer is harder.');
         const chips = items.map((it) => `<button type="button" class="chip${on.has(it.id) ? ' on' : ''}${it.ext ? ' ext' : ''}" data-k="pool" data-v="${esc(String(it.id))}"${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`).join('');
-        const quick = g === 'pitch' ? '' : `<div class="ch-quick"><button type="button" class="chip" data-k="all">All</button>${g === 'intervals' ? '<button type="button" class="chip" data-k="basic">Up to the octave</button>' : ''}<button type="button" class="chip" data-k="none">None</button></div>`;
-        html += row(g === 'pitch' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
+        const quick = g === 'pitch' || g === 'tuning' ? '' : `<div class="ch-quick"><button type="button" class="chip" data-k="all">All</button>${g === 'intervals' ? '<button type="button" class="chip" data-k="basic">Up to the octave</button>' : ''}<button type="button" class="chip" data-k="none">None</button></div>`;
+        html += row(g === 'pitch' || g === 'tuning' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
         if (g === 'intervals') html += row('Notes', seg('melodic', [[1, 'One after another'], [0, 'Together']], st.melodic ? 1 : 0));
         if (g === 'chords') html += row('Chords', seg('arp', [[0, 'Together'], [1, 'Arpeggiated']], st.arp ? 1 : 0));
-        if ((g === 'intervals' && st.melodic) || (g === 'chords' && st.arp) || g === 'scales') html += row('Gap between notes', seg('gap', C.gaps, st.gap));
-        if (g !== 'pitch') html += row('Tuning', seg('just', [[0, 'Equal'], [1, 'Just']], st.just ? 1 : 0));
+        if ((g === 'intervals' && st.melodic) || (g === 'chords' && st.arp) || g === 'scales' || g === 'tuning') html += row('Gap between notes', seg('gap', C.gaps, st.gap));
+        if (g !== 'pitch' && g !== 'tuning') html += row('Tuning', seg('just', [[0, 'Equal'], [1, 'Just']], st.just ? 1 : 0));
         html += row('Next question', seg('next', C.nexts, st.next));
+        if (g !== 'pitch') {
+          html += row('Root', seg('rootMode', [['random', 'Random'], ['locked', 'Locked']], st.root == null ? 'random' : 'locked'),
+            st.root == null ? '' : 'Every question uses the same root. This halves the difficulty.');
+          if (st.root != null) html += `<div class="ch-row">${seg('root', C.notes.map((n, i) => [i, n]), st.root)}</div>`;
+        }
       }
       html += row('Sound', seg('instr', [['piano', 'Piano'], ['wave', 'Wave']], st.instr));
       html += row('Mode', seg('mode', [['live', 'Live'], ['turn', 'Turn by turn']], st.mode),
@@ -1326,8 +1349,8 @@
       const b = e.target.closest('[data-k]');
       if (!b) return;
       const k = b.dataset.k, v = b.dataset.v, g = st.game;
-      const pool = g === 'pitch' ? st.octaves : st.pools[g];
-      const idOf = (x) => (g === 'intervals' || g === 'pitch' ? Number(x) : x);
+      const pool = g === 'pitch' ? st.octaves : g === 'tuning' ? st.tuneOctaves : st.pools[g];
+      const idOf = (x) => (g === 'intervals' || g === 'pitch' || g === 'tuning' ? Number(x) : x);
       if (k === 'game') st.game = v;
       else if (k === 'len') st.len = Number(v);
       else if (k === 'ref') st.ref = v;
@@ -1339,6 +1362,9 @@
       else if (k === 'just') st.just = v === '1';
       else if (k === 'gap') st.gap = Number(v);
       else if (k === 'next') st.next = Number(v);
+      else if (k === 'cents') st.cents = Number(v);
+      else if (k === 'rootMode') st.root = v === 'locked' ? (st.root == null ? 0 : st.root) : null;
+      else if (k === 'root') st.root = Number(v);
       else if (k === 'pool') { const id = idOf(v); if (pool.has(id)) pool.delete(id); else pool.add(id); }
       else if (k === 'all') C.items[g].forEach((it) => pool.add(it.id));
       else if (k === 'basic') { pool.clear(); C.baseInts.forEach((x) => pool.add(x)); }
@@ -1357,7 +1383,7 @@
       if (problem(c)) return;
       const aud = c.game === 'aud';
       const config = aud ? { ref: c.ref, count: c.count, instr: c.instr }
-        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves };
+        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves, cents: c.cents, root: c.root };
       err.hidden = true;
       sendBtn.disabled = true;
       const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode: st.mode, config });
@@ -1625,7 +1651,7 @@
     return unlocks().includes(item.id);
   }
   function packChips() {
-    return '<div class="pack-themes">' + FRUTIGER.map((id) => `<span class="pack-chip" style="background:${FRUT_LOOK[id]}">${FRUT_NAMES[id]}</span>`).join('') + '</div>';
+    return '<div class="pack-themes">' + FRUTIGER.map((id) => `<span class="pack-chip" data-theme="${id}">${FRUT_NAMES[id]}<span class="pack-btn" aria-hidden="true"></span></span>`).join('') + '</div>';
   }
   function renderShop() {
     if (!shopRoot) return;
@@ -1642,10 +1668,13 @@
           if (has && item.pack) act = '<span class="muted">Unlocked. Pick a Frutiger theme in Settings.</span>';
           else if (has) act = `<button class="btn sm" data-pick="${item.id}">Use this theme</button>`;
           else if (item.needs) act = `<button class="btn sm" disabled>${esc(item.needs)}</button>`;
-          else act = `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price.toLocaleString('en-US')}</button>`;
+          else act = `<button class="btn sm${can ? ' go' : ''}" data-buy="${item.id}"${can ? '' : ' disabled'}>Buy for ${item.price.toLocaleString('en-US')}</button>`
+;
           const cls = `shop-item${has ? ' owned' : ''}${item.pack ? ' pack' : ''}`;
           const theme = item.pack ? '' : ` data-theme="${item.id}"`;
-          return `<div class="${cls}"${theme}><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${item.pack ? packChips() : ''}<div class="shop-act">${act}</div></div>`;
+          // How many Brots are still needed, under the description (away from the coloured corner).
+          const need = !has && !item.needs && !can ? `<small class="shop-need">${(item.price - Math.max(0, bal)).toLocaleString('en-US')} more Brots to go</small>` : '';
+          return `<div class="${cls}"${theme}><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${need}${item.pack ? packChips() : ''}<div class="shop-act">${act}</div></div>`;
         }).join('')}</div>
       </div>`;
   }

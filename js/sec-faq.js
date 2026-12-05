@@ -105,7 +105,7 @@
         <ul>
           <li><b>Bits per answer:</b> how much one answer tells you. More options in the pool is worth more. Misses lower it, and guessing at chance is worth nothing.</li>
           <li><b>Answers per minute:</b> only the time you spend answering counts. Playback and the gap between questions do not.</li>
-          <li><b>Difficulty:</b> from 1× to 2.5×, set by the harder settings below.</li>
+          <li><b>Difficulty:</b> from 1× to 2.5×, set by the harder settings below. In Tuning, fewer cents multiply it further.</li>
         </ul>
         <p>Skips, timeouts and answers given before the question has finished count as misses. The card says "Too early" for those.</p>
       </details>
@@ -132,6 +132,33 @@
           <li>Instant next question.</li>
         </ol>
         <p>A bigger pool raises the bits per answer, and answering right and fast raises the rest. The default setup scores about 500 with every answer right in 2 seconds. With all four settings, all 20 intervals and every answer right in 1 second, a run scores about 950. Master is above ${R.BADGE_GOALS.masterScore}, which on that setup takes every answer right in about 1.25 seconds or less.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How is Tuning scored?</summary>
+        <p>Two notes play, and you say whether the second is flat, tuned (the same) or sharp. With only three answers, each one carries little information, so Tuning also counts how hard the notes are to tell apart.</p>
+        <ul>
+          <li><b>Cents:</b> how far off a flat or sharp note is. The difficulty is multiplied by 1× at 40 cents, 1.39× at 20, 1.94× at 10 and 2.71× at 5.</li>
+          <li><b>Hard settings:</b> octave 2 in the pool (pitch differences are harder to hear that low), notes 0.8 seconds or more apart (the first note fades from memory) and instant next question.</li>
+        </ul>
+        <p>The hardest Tuning setup scores the same as the hardest interval setup for the same perfect pace, so Master is just as hard to reach in either.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What does locking the root do?</summary>
+        <p>Locked, every question starts on the same note, the one you pick (Settings, Root). It's great for practice. But with the same reference every time, you match one changing note against a note you've memorised instead of hearing a fresh relationship, which is much easier. So a locked root halves the difficulty. On the default interval setup, two-second perfect answers drop from about 500 to about 290.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>When does the clock start?</summary>
+        <p>When the question can first be answered. You can't answer before then, so that time never counts against you.</p>
+        <ul>
+          <li><b>Intervals:</b> when the second note plays (or both, played together).</li>
+          <li><b>Scales and arpeggiated chords:</b> at the first note that tells the answer apart from everything else in your pool. Major and minor differ at the 3rd note, but dorian and natural minor only at the 6th, so a bigger pool can mean a later start.</li>
+          <li><b>Block chords and perfect pitch:</b> when the sound starts.</li>
+          <li><b>Tuning:</b> when the second note starts.</li>
+        </ul>
+        <p>Answering before the clock starts counts as "Too early", a miss.</p>
       </details>
 
       <details class="faq-item">

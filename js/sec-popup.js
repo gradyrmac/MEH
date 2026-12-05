@@ -20,6 +20,8 @@
     const gate = document.getElementById('gate');
     if (gate && !gate.hidden) return true;
     if (AT.matchBusy && AT.matchBusy()) return true;
+    // An open dialog (the challenge form, the picture cropper, the inbox, Settings) is never covered.
+    if (document.querySelector('.ch-backdrop, .crop-backdrop, .inbox-panel, .menu:not([hidden])')) return true;
     return !!(AT.isTraining && AT.isTraining());
   }
 

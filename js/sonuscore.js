@@ -30,6 +30,14 @@
   const CHORDS = ['maj', 'min', 'dim', 'aug', 'sus2', 'sus4', 'maj7', 'dom7', 'min7', 'dim7', 'hdim7'];
   const SCALES = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'minor', 'locrian', 'harmonic', 'melodic', 'blues', 'majpent', 'minpent', 'whole', 'chromatic'];
   const OCTAVES = [2, 3, 4, 5, 6];
+  // Tuning: the second note is flat, tuned (the same) or sharp by this many cents (a hundredth of a semitone).
+  const TUNE_SHAPES = ['flat', 'tuned', 'sharp'];
+  const CENTS = [40, 20, 10, 5];
+  const FIRST_NOTE_S = 0.7;      // tuning: how long the first note plays before the gap
+  // Lock root: every question uses the same root note (a pitch class, 0 = C). With a fixed reference you match one note
+  // against a note you have memorised instead of hearing a fresh relationship each time, which is far easier, so the
+  // difficulty is halved. Perfect pitch has no root to lock.
+  const LOCKED_ROOT = 0.5;
   const LENGTHS = [30, 60, 120];
   const GAPS = [0.15, 0.4, 0.8, 1.2];
   const NEXTS = [0, 600, 1200];
@@ -64,7 +72,9 @@
   }
   const pick = (r, n) => Math.floor(r() * n);
 
-  const listOf = (cat) => (cat === 'intervals' ? SEMIS : cat === 'chords' ? CHORDS : cat === 'scales' ? SCALES : cat === 'pitch' ? OCTAVES : null);
+  const listOf = (cat) => (cat === 'intervals' ? SEMIS : cat === 'chords' ? CHORDS : cat === 'scales' ? SCALES : cat === 'pitch' || cat === 'tuning' ? OCTAVES : null);
+  const octavePool = (cat) => cat === 'pitch' || cat === 'tuning';
+  const lockedRoot = (cfg) => cfg.root != null;
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // The pool in its shared order, with duplicates removed. Returns null if any id is unknown.
@@ -78,22 +88,31 @@
   // Draws one question. Each question takes exactly two numbers, in this order, on both sides.
   //   intervals, chords, scales: item from the pool, then the root (60 to 71).
   //   pitch: octave from the chosen octaves, then the pitch class (0 = C).
+  //   tuning: the answer (flat, tuned or sharp), then the octave, then the pitch class of the first note.
   function draw(cfg, r) {
+    if (cfg.cat === 'tuning') {
+      const answer = TUNE_SHAPES[pick(r, 3)];
+      // A locked root plays the same first note every time: the locked note in the lowest octave of the pool.
+      const octave = lockedRoot(cfg) ? cfg.octaves[0] : cfg.octaves[pick(r, cfg.octaves.length)];
+      const pc = lockedRoot(cfg) ? cfg.root : pick(r, 12);
+      return { answer, midi: (octave + 1) * 12 + pc, cents: answer === 'tuned' ? 0 : answer === 'sharp' ? cfg.cents : -cfg.cents };
+    }
     if (cfg.cat === 'pitch') {
       const octave = cfg.octaves[pick(r, cfg.octaves.length)];
       const pc = pick(r, 12);
       return { answer: pc, midi: (octave + 1) * 12 + pc };
     }
     const item = cfg.pool[pick(r, cfg.pool.length)];
-    return { answer: item, root: 60 + pick(r, 12) };
+    return { answer: item, root: 60 + (lockedRoot(cfg) ? cfg.root : pick(r, 12)) };
   }
 
   // Auditation draws one target note per round.
   function audTarget(r) { return AUD_LOW + pick(r, AUD_HIGH - AUD_LOW + 1); }
 
-  function optionCount(cfg) { return cfg.cat === 'pitch' ? 12 : Array.isArray(cfg.pool) ? cfg.pool.length : 0; }
+  function optionCount(cfg) { return cfg.cat === 'pitch' ? 12 : cfg.cat === 'tuning' ? 3 : Array.isArray(cfg.pool) ? cfg.pool.length : 0; }
   function optionOk(cfg, ch) {
     if (cfg.cat === 'pitch') return Number.isInteger(ch) && ch >= 0 && ch < 12;
+    if (cfg.cat === 'tuning') return TUNE_SHAPES.includes(ch);
     return Array.isArray(cfg.pool) && cfg.pool.includes(ch);
   }
 
@@ -119,16 +138,33 @@
       ['Instant next question', cfg.next === 0]
     ];
     const octs = Array.isArray(cfg.octaves) ? cfg.octaves : [];
+    if (cfg.cat === 'tuning') return [
+      // Pitch differences are measurably harder to hear low down (octave 2 is about 65 to 123 Hz).
+      ['Octave 2 in the pool', octs.includes(2)],
+      // The longer the silence, the more the first note fades from memory before the second one plays.
+      ['Notes 0.8 s or more apart', cfg.gap >= 0.8],
+      ['Instant next question', cfg.next === 0]
+    ];
     return [
       ['Octave 2 or 6 in the pool', octs.includes(2) || octs.includes(6)],
       ['Instant next question', cfg.next === 0]
     ];
   }
 
+  // Tuning: a smaller gap between the notes is far harder to hear. Each halving of the cents multiplies the difficulty
+  // by 2^0.48 (about 1.39): 40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×. Three answers carry little
+  // information each, so without this a perfect 5-cent run would score like an easy one. The exponent is set so the
+  // hardest tuning setup and the hardest interval setup give the same Sonuscore for the same perfect pace
+  // (900 at 1.28 s an answer; tests/sonuscore.test.js checks it).
+  const FINE_EXP = 0.48;
+  const fineness = (cfg) => (cfg.cat === 'tuning' ? Math.pow(40 / cfg.cents, FINE_EXP) : 1);
+
   function difficultyOf(cfg) {
     const list = hardSettings(cfg);
     const on = list.filter(([, v]) => v).length;
-    return { value: 1 + (1.5 * on) / list.length, on, of: list.length, list };
+    const fine = fineness(cfg);
+    const lock = lockedRoot(cfg) ? LOCKED_ROOT : 1;
+    return { value: (1 + (1.5 * on) / list.length) * fine * lock, on, of: list.length, list, fine, lock };
   }
 
   // Information in one answer (bits). Zero at or below chance.
@@ -161,10 +197,12 @@
     if (typeof cfg.melodic !== 'boolean' || typeof cfg.arp !== 'boolean' || typeof cfg.just !== 'boolean') return 'bad flags';
     if (!GAPS.includes(cfg.gap) || !NEXTS.includes(cfg.next)) return 'bad timing';
     if (!Number.isInteger(cfg.seed) || cfg.seed < 0 || cfg.seed > 0xffffffff) return 'bad seed';
-    if (cfg.cat === 'pitch') {
-      if (cfg.just) return 'pitch has no just tuning';
-      const octs = canonPool('pitch', cfg.octaves);
+    if (cfg.root != null && (cfg.cat === 'pitch' || !Number.isInteger(cfg.root) || cfg.root < 0 || cfg.root > 11)) return 'bad root';
+    if (octavePool(cfg.cat)) {
+      if (cfg.just) return cfg.cat + ' has no just tuning';
+      const octs = canonPool(cfg.cat, cfg.octaves);
       if (!octs || !octs.length || !same(octs, cfg.octaves)) return 'bad octaves';
+      if (cfg.cat === 'tuning' && !CENTS.includes(cfg.cents)) return 'bad cents';
       return null;
     }
     const pool = canonPool(cfg.cat, cfg.pool);
@@ -299,8 +337,8 @@
     rng, pick, canonPool, checkConfig, checkEar, scoreTimed, draw, audTarget, optionCount, optionOk,
     hardSettings, difficultyOf, bitsPerAnswer, scoreSpeed,
     audHardness, audCeiling, roundScore, scoreAud,
-    lists: { SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
-    limits: { MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
+    lists: { TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
+    limits: { LOCKED_ROOT, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SONU;

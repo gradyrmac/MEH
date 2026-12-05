@@ -85,9 +85,9 @@ check('every priced theme, level theme, badge theme and Frutiger theme has its c
   }
 });
 
-check('the shop prices are positive whole numbers, and galaxy is 25,000', () => {
+check('the shop prices are positive whole numbers, and galaxy is 20,000', () => {
   for (const [id, price] of Object.entries(B.PRICE)) assert(Number.isInteger(price) && price > 0, 'bad price for ' + id);
-  assert.strictEqual(B.PRICE.galaxy, 25000);
+  assert.strictEqual(B.PRICE.galaxy, 20000);
 });
 
 check('Brots are one share of the XP from play, and runs use the same divisors', () => {
@@ -109,6 +109,14 @@ check('the Shop, profile, account and FAQ read numbers from balance, not typed i
   assert(!/refBonus/.test(profile + account), 'refBonus is back');
   assert(!/one fifth|10 XP more|Sonuscore ÷ 10\./.test(faq), 'the FAQ has typed-in balance numbers');
   assert(!/(THEME|MIDI|GUILD)_LEVEL\s*=\s*\d/.test(profile), 'an unlock level is typed in');
+});
+
+check('the Prelude event ends at the same moment on the site and the server (end of Dec 11, 2026, Central)', () => {
+  const me = fs.readFileSync(path.join(__dirname, '../functions/api/me.js'), 'utf8');
+  assert(me.includes('Date.UTC(2026, 11, 12, 6, 0, 0)'), 'me.js has a different deadline');
+  assert.strictEqual(B.PRELUDE_ENDS, Date.UTC(2026, 11, 12, 6, 0, 0));
+  assert.strictEqual(new Date(B.PRELUDE_ENDS).toLocaleString('en-US', { timeZone: 'America/Chicago' }), '12/12/2026, 12:00:00 AM');
+  assert.strictEqual(B.BADGE_GOALS.preludeReferrals, 5);
 });
 
 console.log(`\n${passed} checks passed`);

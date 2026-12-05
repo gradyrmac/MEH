@@ -465,13 +465,14 @@ canvas.roll { border-radius: var(--radius-xs); }
 .ear-keys .chip kbd { font-family: var(--font-mono); font-size: 11px; padding: 0 5px; margin-right: 4px; border-radius: 3px; border: 1px solid var(--panel-edge); background: var(--field); color: var(--field-text); }
 
 /* ---------- Dark themes: text always reads against its own background ---------- */
-body[data-theme="dark"] select option,
-body[data-theme="technozen"] select option { background: var(--field); color: var(--field-text); }
-body[data-theme="technozen"] .btn.go,
-body[data-theme="technozen"] .opt.right,
-body[data-theme="technozen"] .menu .btn.go { color: #eafffb; }
-body[data-theme="dark"] .tab:not(.on),
-body[data-theme="technozen"] .tab:not(.on) { color: var(--btn-text); }
+/* Scoped to the theme, not only the page, so a Shop card or a friend's card in that theme looks the same. */
+[data-theme="dark"] select option,
+[data-theme="technozen"] select option { background: var(--field); color: var(--field-text); }
+[data-theme="technozen"] .btn.go,
+[data-theme="technozen"] .opt.right,
+[data-theme="technozen"] .menu .btn.go { color: #eafffb; }
+[data-theme="dark"] .tab:not(.on),
+[data-theme="technozen"] .tab:not(.on) { color: var(--btn-text); }
 
 /* ---------- Panels slide in when they open ---------- */
 @keyframes panelIn { from { opacity: 0; transform: translateY(-10px) scaleY(.94); } to { opacity: 1; transform: none; } }

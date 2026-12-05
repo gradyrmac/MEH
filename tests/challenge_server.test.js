@@ -79,6 +79,7 @@ const state = (w, who) => call(challenge.onRequestGet, w.env, w.users[who]);
 // A run that ends partway through a question gets a final timeout entry, as the browser sends it.
 function wrongOf(cfg, answer) {
   if (cfg.cat === 'pitch') return (answer + 1) % 12;
+  if (cfg.cat === 'tuning') return SONU.lists.TUNE_SHAPES.find((x) => x !== answer);
   return cfg.pool.find((x) => x !== answer);
 }
 function makeLog(cfg, seed, budgetMs, { msEach = 2000, wrongEvery = 0 } = {}) {
@@ -472,7 +473,9 @@ test('the full challenge form: chords, scales and perfect pitch with their own p
     // Exactly what the phone check sent: four chords, arpeggiated, quick gap, just tuning, 60 s.
     { cat: 'chords', len: 60, instr: 'piano', just: true, melodic: true, arp: true, gap: 0.15, next: 0, pool: ['maj', 'min', 'dim', 'aug'] },
     { cat: 'scales', len: 30, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.4, next: 600, pool: ['major', 'minor', 'dorian'] },
-    { cat: 'pitch', len: 120, instr: 'piano', just: false, melodic: true, arp: false, gap: 0.4, next: 1200, octaves: [3, 4] }
+    { cat: 'pitch', len: 120, instr: 'piano', just: false, melodic: true, arp: false, gap: 0.4, next: 1200, octaves: [3, 4] },
+    { cat: 'tuning', len: 30, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.8, next: 0, octaves: [2, 4], cents: 10 },
+    { cat: 'scales', len: 30, instr: 'piano', just: false, melodic: true, arp: false, gap: 0.4, next: 0, pool: ['major', 'minor'], root: 9 }
   ];
   for (const config of cases) {
     const w = await world();
@@ -486,6 +489,8 @@ test('the full challenge form: chords, scales and perfect pitch with their own p
     assert.equal(b.body.config.cat, config.cat);
     if (config.pool) assert.deepEqual(b.body.config.pool.slice().sort(), config.pool.slice().sort());
     else assert.deepEqual(b.body.config.octaves, config.octaves);
+    if (config.cents) assert.equal(b.body.config.cents, config.cents);
+    if (config.root != null) assert.equal(b.body.config.root, config.root);
     assert.equal(b.body.config.arp, config.arp);
     assert.equal(b.body.config.gap, config.gap);
     // A run on those settings is replayed and scored by the shared rules.

@@ -7,6 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import * as login from '../functions/api/login.js';
 import * as signup from '../functions/api/signup.js';
 import * as nameApi from '../functions/api/name.js';
+import * as referApi from '../functions/api/refer.js';
+import * as meApi from '../functions/api/me.js';
 import { hashPassword, sha256 } from '../functions/api/_lib.js';
 
 const MIN = 60 * 1000;
@@ -140,4 +142,39 @@ test('names: without the name_changed column (before the migration), renaming st
   const r = await rename(w, c, { username: 'alice_new', display: 'Al' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(w.db.prepare('SELECT username, display FROM users WHERE username = ?').get('alice_new').display, 'Al');
+});
+
+/* ---------- the Prelude launch event ---------- */
+test('Prelude: referrals made before the end of Dec 11 count; later ones do not; older undated ones count', async () => {
+  const w = await world();
+  w.db.exec('ALTER TABLE users ADD COLUMN referred_by INTEGER; ALTER TABLE users ADD COLUMN referred_at INTEGER; ALTER TABLE users ADD COLUMN role TEXT');
+  const { salt, hash } = await hashPassword('x');
+  const mk = (u) => w.db.prepare('INSERT INTO users (username, display, pass_salt, pass_hash, created) VALUES (?, ?, ?, ?, ?)').run(u, u, salt, hash, 0);
+  ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].forEach(mk);
+  // f1 was referred before referred_at existed (no date).
+  w.db.prepare("UPDATE users SET referred_by = (SELECT id FROM users WHERE username = 'alice') WHERE username = 'f1'").run();
+  const refer = async (u) => { const c = await signedIn(w, u); const r = await referApi.onRequestPost({ request: new Request('https://x/api/refer', { method: 'POST', headers: { 'content-type': 'application/json', cookie: c }, body: JSON.stringify({ username: 'alice' }) }), env: w.env }); assert.equal(r.status, 200); };
+  now = meApi.PRELUDE_ENDS - 3 * 864e5;
+  await refer('f2'); await refer('f3'); await refer('f4');
+  now = meApi.PRELUDE_ENDS - 1000;            // 11:59:59 PM on Dec 11, Central
+  await refer('f5');
+  now = meApi.PRELUDE_ENDS + 1000;            // just after midnight
+  await refer('f6');
+  const c = await signedIn(w, 'alice');
+  const me = await (await meApi.onRequestGet({ request: new Request('https://x/api/me', { headers: { cookie: c } }), env: w.env })).json();
+  assert.equal(me.referral.referrals, 6);
+  assert.equal(me.referral.prelude, 5, 'f1 (undated) and f2 to f5 count; f6 came after the deadline');
+});
+
+test('Prelude: before the referred_at column exists, every referral counts and referring still works', async () => {
+  const w = await world();
+  w.db.exec('ALTER TABLE users ADD COLUMN referred_by INTEGER; ALTER TABLE users ADD COLUMN role TEXT');
+  const { salt, hash } = await hashPassword('x');
+  w.db.prepare('INSERT INTO users (username, display, pass_salt, pass_hash, created) VALUES (?, ?, ?, ?, ?)').run('g1', 'g1', salt, hash, 0);
+  const cg = await signedIn(w, 'g1');
+  const r = await referApi.onRequestPost({ request: new Request('https://x/api/refer', { method: 'POST', headers: { 'content-type': 'application/json', cookie: cg }, body: JSON.stringify({ username: 'alice' }) }), env: w.env });
+  assert.equal(r.status, 200);
+  const c = await signedIn(w, 'alice');
+  const me = await (await meApi.onRequestGet({ request: new Request('https://x/api/me', { headers: { cookie: c } }), env: w.env })).json();
+  assert.equal(me.referral.prelude, 1);
 });

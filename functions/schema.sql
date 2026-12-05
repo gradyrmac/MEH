@@ -96,6 +96,8 @@ CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, created);
 -- CREATE INDEX IF NOT EXISTS users_referred ON users (referred_by);
 -- When the @username last changed (once every 14 days, see functions/api/name.js). Run once in D1:
 -- ALTER TABLE users ADD COLUMN name_changed INTEGER;
+-- When the player said who referred them (the Prelude launch event counts referrals before a deadline). Run once in D1:
+-- ALTER TABLE users ADD COLUMN referred_at INTEGER;
 
 -- Handy questions for the data (paste into the D1 console or ask Claude):
 -- Top referrers: SELECT r.username, COUNT(*) AS referred FROM users u JOIN users r ON r.id = u.referred_by GROUP BY r.id ORDER BY referred DESC LIMIT 20;

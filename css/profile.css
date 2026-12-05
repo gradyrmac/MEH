@@ -299,13 +299,23 @@ details.bubble > summary:focus-visible { outline: 2px solid var(--accent); outli
 .shop-item::after { width: 24%; height: 34%; background: var(--accent2); }
 .shop-item .btn { background: var(--btn); color: var(--btn-text); }
 .shop-item .btn.go { background: var(--go); color: var(--go-text); }
-.shop-item .btn[disabled] { opacity: .6; cursor: not-allowed; }
-.shop-act .btn[disabled] { opacity: .5; cursor: not-allowed; }
+/* Each card is a small copy of its theme: its background, panel edge and shadow, corners, fonts and real buttons.
+   A button you can't afford yet keeps the theme's full look (not faded); the note under it says how many Brots are left. */
+.shop-item { box-shadow: var(--panel-shadow); }
+.shop-item .btn[disabled], .shop-act .btn[disabled] { opacity: 1; cursor: not-allowed; filter: none; }
+.shop-item .shop-need { display: block; margin: 0; font-size: 12px; font-style: italic; color: var(--text-dim); }
 .pack-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+/* The Frutiger pack's four bubbles: each one is a tiny copy of its theme, with its name in the theme's heading font
+   and a small button in the theme's button style. */
 .pack-chip {
-  display: grid; place-items: center; min-height: 46px; padding: 6px; border-radius: 8px;
-  color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); border: 1px solid rgba(0, 0, 0, .25); font-size: 12px; font-weight: 700; text-align: center;
+  position: relative; display: grid; place-items: center; gap: 6px; min-height: 64px; padding: 8px 6px; overflow: hidden;
+  background: var(--bg-image); color: var(--text); border: 1px solid var(--panel-edge); border-radius: var(--radius-sm);
+  box-shadow: var(--panel-shadow); font-family: var(--font-head); font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;
 }
+.pack-chip .pack-btn {
+  display: block; width: 70%; height: 10px; border-radius: var(--radius-xs); background: var(--go); border: 1px solid var(--go-edge, var(--btn-edge));
+}
+.pack-chip::after { content: ""; position: absolute; right: 0; bottom: 0; width: 34%; height: 40%; background: var(--accent); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 
 /* ---------- Room tiles and the Auditation trainer ---------- */
 .room-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 8px; }
@@ -637,23 +647,6 @@ body.signed-in .pf-signed-only { display: contents; }
   .pf-account:has(.social-row) { grid-template-columns: minmax(0, 1fr); }
   .pf-account .social-row { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; padding-left: 0; border-left: 0; margin: 16px 0 0; }
 }
-
-/* Tone Deaf quiz */
-.tonedeaf { display: grid; gap: 14px; max-width: 620px; margin: 0 auto; }
-.td-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.td-diff-note { font-size: 14px; }
-.td-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.td-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.td-answer { min-height: 64px; font-size: 18px; }
-.td-answer.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.td-feedback { margin: 0; min-height: 1.5em; font-family: var(--font-head); font-size: 18px; }
-.td-feedback.good { color: #15803d; }
-.td-feedback.bad { color: #b91c1c; }
-.td-tally { margin: 0; font-size: 14px; }
-@media (max-width: 720px) { .td-answers { grid-template-columns: 1fr; } .td-answer { min-height: 52px; } }
-
-.td-answer:disabled { opacity: 1; color: var(--text); }
-.td-answer.on:disabled { color: var(--on-accent); }
 
 /* Round twelve: sign-in box hides once you are referred, Edit Public Profile has room, the streak face, and the phone header as one grid. */
 .pf-account[hidden] { display: none; }

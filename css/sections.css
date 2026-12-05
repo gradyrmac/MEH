@@ -207,7 +207,15 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 /* Perfect pitch: the twelve notes sit 4 across and 3 down, on every screen size. */
 .ear-options.pitch { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 .ear-options.pitch .opt { min-height: 56px; }
+/* Tuning: flat, tuned and sharp sit in one row of three big buttons, on every screen. */
+.ear-options.tuning { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.ear-options.tuning .opt { min-height: 72px; font-size: 18px; }
 /* The sharps or flats switch for perfect pitch, just above the notes. */
 .ear-names { display: inline-flex; gap: 4px; margin: 0 0 8px; }
 .ear-names button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
 .room-grid-match .ear-names { display: flex; justify-content: center; }
+/* Lock root: the twelve notes wrap under the Random / Locked switch. */
+.ear-rootrow { flex-wrap: wrap; }
+.ear-rootnotes { flex-wrap: wrap; }
+.ear-rootnotes button { min-width: 40px; }
+.ear-rootrow small { flex-basis: 100%; }

@@ -21,7 +21,7 @@ function logFor(cfg, spec) {
     const q = S.draw(cfg, r);
     const e = { i, o: s.o, ms: s.ms };
     if (s.o === 'ok') e.ch = q.answer;
-    if (s.o === 'wrong') e.ch = cfg.cat === 'pitch' ? (q.answer + 1) % 12 : cfg.pool.find((x) => x !== q.answer);
+    if (s.o === 'wrong') e.ch = cfg.cat === 'pitch' ? (q.answer + 1) % 12 : cfg.cat === 'tuning' ? S.lists.TUNE_SHAPES.find((x) => x !== q.answer) : cfg.pool.find((x) => x !== q.answer);
     return e;
   });
 }
@@ -311,4 +311,81 @@ test('Master: about 1.28 s per answer, all right, on the hardest interval setup 
   const at = (ms) => S.scoreTimed(m, logFor(m, repeat(100, { o: 'ok', ms }))).score;
   assert.ok(at(1250) > 900 && at(1300) < 900);
   assert.ok(Math.abs(at(1000) - 947.5) < 0.2);
+});
+
+/* ---------- Tuning ---------- */
+const tuneCfg = (over = {}) => earCfg(Object.assign({ cat: 'tuning', pool: undefined, octaves: [3, 4, 5], cents: 20 }, over));
+
+test('tuning: draws are seeded, cover flat, tuned and sharp, and carry the right cents', () => {
+  const cfg = tuneCfg({ cents: 10 });
+  const a = S.rng(5), b = S.rng(5);
+  const qa = Array.from({ length: 300 }, () => S.draw(cfg, a));
+  const qb = Array.from({ length: 300 }, () => S.draw(cfg, b));
+  assert.deepEqual(qa, qb);
+  for (const shape of ['flat', 'tuned', 'sharp']) assert.ok(qa.some((q) => q.answer === shape));
+  for (const q of qa) {
+    assert.equal(q.cents, q.answer === 'tuned' ? 0 : q.answer === 'sharp' ? 10 : -10);
+    const oct = Math.floor(q.midi / 12) - 1;
+    assert.ok([3, 4, 5].includes(oct));
+  }
+});
+
+test('tuning: settings are checked (cents, octaves, no just tuning), and only flat, tuned or sharp are answers', () => {
+  assert.equal(S.checkConfig(tuneCfg()), null);
+  assert.equal(S.checkConfig(tuneCfg({ cents: 7 })), 'bad cents');
+  assert.equal(S.checkConfig(tuneCfg({ octaves: [] })), 'bad octaves');
+  assert.equal(S.checkConfig(tuneCfg({ just: true })), 'tuning has no just tuning');
+  assert.equal(S.optionCount(tuneCfg()), 3);
+  const cfg = tuneCfg();
+  const log = logFor(cfg, repeat(15, { o: 'ok', ms: 2000 }));
+  log[3] = { ...log[3], o: 'wrong', ch: 'very sharp' };
+  assert.equal(S.scoreSpeed(cfg, log).ok, false);
+});
+
+test('tuning: fewer cents and each hard setting score higher; guessing scores about nothing', () => {
+  const q = (over) => tuneCfg(Object.assign({ mode: 'quiz', count: 50 }, over));
+  const score = (cfg, ms = 1500) => S.scoreTimed(cfg, logFor(cfg, repeat(cfg.count, { o: 'ok', ms }))).score;
+  const byCents = [40, 20, 10, 5].map((c) => score(q({ cents: c })));
+  assert.ok(byCents.every((x, i) => i === 0 || x > byCents[i - 1]), JSON.stringify(byCents));
+  const base = score(q({ cents: 10 }));
+  assert.ok(score(q({ cents: 10, octaves: [2, 3] })) > base, 'octave 2');
+  assert.ok(score(q({ cents: 10, gap: 0.8 })) > base, 'long gap');
+  assert.ok(score(q({ cents: 10, next: 0 })) > base, 'instant next');
+  // Chance is one in three: a run right a third of the time scores close to nothing, even on the hardest setup.
+  const hard = q({ cents: 5, octaves: [2], gap: 1.2, next: 0, count: 51 });
+  const spec = repeat(51, { o: 'wrong', ms: 500 }).map((x, i) => (i % 3 === 0 ? { o: 'ok', ms: 500 } : x));
+  assert.ok(S.scoreTimed(hard, logFor(hard, spec)).score < 5);
+});
+
+test('tuning: the hardest tuning setup and the hardest interval setup score the same for the same perfect pace', () => {
+  const tune = tuneCfg({ mode: 'quiz', count: 100, cents: 5, octaves: [2, 3, 4], gap: 0.8, next: 0 });
+  const ints = earCfg({ mode: 'quiz', count: 100, melodic: false, just: true, next: 0, pool: S.lists.SEMIS.slice() });
+  for (const ms of [1000, 1280, 2000]) {
+    const t = S.scoreTimed(tune, logFor(tune, repeat(100, { o: 'ok', ms }))).score;
+    const i = S.scoreTimed(ints, logFor(ints, repeat(100, { o: 'ok', ms }))).score;
+    assert.ok(Math.abs(t - i) < 6, `${ms} ms: tuning ${t}, intervals ${i}`);
+  }
+});
+
+/* ---------- lock root ---------- */
+test('lock root: every question uses the locked root; tuning uses the locked note in the lowest octave', () => {
+  const cfg = earCfg({ root: 7 });
+  const r = S.rng(11);
+  assert.ok(Array.from({ length: 40 }, () => S.draw(cfg, r)).every((q) => q.root === 67));
+  const t = tuneCfg({ root: 2, octaves: [3, 5] });
+  const r2 = S.rng(11);
+  assert.ok(Array.from({ length: 40 }, () => S.draw(t, r2)).every((q) => q.midi === 4 * 12 + 2));
+});
+
+test('lock root: halves the difficulty, lowers the score, and is refused for perfect pitch or a bad note', () => {
+  const free = earCfg({ mode: 'quiz', count: 25, next: 0, pool: S.lists.SEMIS.slice(0, 13) });
+  const locked = Object.assign({}, free, { root: 0 });
+  assert.equal(S.difficultyOf(locked).value, S.difficultyOf(free).value * 0.5);
+  const sc = (c) => S.scoreTimed(c, logFor(c, repeat(25, { o: 'ok', ms: 2000 }))).score;
+  assert.ok(Math.abs(sc(free) - 500.3) < 0.2);
+  assert.ok(Math.abs(sc(locked) - 293.1) < 0.2);
+  assert.equal(S.checkConfig(earCfg({ cat: 'pitch', pool: undefined, octaves: [4], root: 0 })), 'bad root');
+  assert.equal(S.checkConfig(earCfg({ root: 12 })), 'bad root');
+  assert.equal(S.checkConfig(earCfg({ root: 1.5 })), 'bad root');
+  assert.equal(S.checkConfig(earCfg({ root: 0 })), null);
 });

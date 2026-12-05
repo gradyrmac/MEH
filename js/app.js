@@ -24,7 +24,7 @@
     {
       id: 'sound', name: 'Sound Lab',
       blurb: 'Make tones and watch the wave.',
-      sections: ['tone', 'beats', 'visuals', 'tonedeaf'],
+      sections: ['tone', 'beats', 'visuals'],
       guide: 'Pick a wave, or drop in your own wavetable (a .json of harmonics, or any audio file). Add a frequency, lock it as the root, then stack justly tuned notes above it. Every window has its own Halt. Halt all stops everything, and Delete all clears the room.'
     },
     {
@@ -96,7 +96,7 @@
   const APP = { room: 'home', theme: readPref('meh.theme', 'modern'), custom: DEFAULT_CUSTOM.slice(), master: readPref('meh.master', 'wave'), mode: null };
 
   // Two halves of the site. Tools and Training each show only their own rooms, so the page is less crowded.
-  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', tonedeaf: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both', index: 'both' };
+  const MODE_OF = { sound: 'tools', theory: 'tools', midi: 'tools', custom: 'tools', practice: 'training', ear: 'training', profile: 'both', shop: 'both', social: 'both', index: 'both' };
   const MODE_NAME = { tools: 'Tools', training: 'Training' };
   const roomMode = (id) => MODE_OF[id] || 'both';
   // Profile, Shop and Social are not in the house tiles: they have their own buttons at the top right.

@@ -90,6 +90,8 @@
   }
   .shop-item b { grid-column: 1; font-size: 22px; line-height: 1.2; }
   .shop-item small { grid-column: 1; font-size: 16px; line-height: 1.4; }
+  .shop-item .shop-act { grid-row: 1 / span 3; }
+  .shop-item .shop-need { grid-column: 1; font-size: 13px; }
   .shop-item .pack-themes { grid-column: 1 / -1; }
   .shop-item .shop-act { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
   .shop-item .shop-act .btn {

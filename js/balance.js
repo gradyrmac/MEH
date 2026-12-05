@@ -49,6 +49,10 @@
   ];
 
   // Goals for badges that have a number in them.
+  // Launch event: the Prelude badge goes to anyone with 5 referrals made before the end of Friday, December 11, 2026,
+  // Central time (midnight CST is 06:00 UTC). functions/api/me.js counts with the same moment; tests/balance.test.js checks it.
+  const PRELUDE_ENDS = Date.UTC(2026, 11, 12, 6, 0, 0);
+
   const BADGE_GOALS = {
     friendsBrovertone: 5,
     friendsMagnet: 10,
@@ -57,6 +61,7 @@
     bread: 1000,        // Brots earned
     bakery: 10000,      // Brots earned
     referralsLeader: 10,
+    preludeReferrals: 5,    // Prelude (launch event): this many referrals made before PRELUDE_ENDS
     masterScore: 900,   // Sonuscore above this
     fastestMinCorrect: 10,  // a run needs this many correct answers to count for fastest average
     nightOwlUntil: 4,   // Night owl: a run finished before this hour (midnight to 4am)
@@ -133,16 +138,16 @@
 
   // Shop prices in Brots, by theme id. Themes not listed here are free, come from a pack, from the OG token or from a level.
   const PRICE = {
-    galaxy: 25000,
-    royalty: 16500,
-    heat: 12500,
-    cloud9: 10000,
-    blossom: 8500,
-    sunflower: 8500,
-    mono: 6500,
+    galaxy: 20000,
+    royalty: 15000,
+    heat: 10000,
+    cloud9: 9000,
+    blossom: 5000,
+    sunflower: 7500,
+    mono: 2500,
     synth: 12500,
-    forest: 12500,
-    gameboy: 20000
+    forest: 10000,
+    gameboy: 17500
   };
   // What each theme cost before the price change. Anything bought then still costs this, so nobody's balance drops.
   const LEGACY_PRICE = {
@@ -162,7 +167,7 @@
     MAX_LEVEL, LEVEL_BASE_XP, LEVEL_STEP_XP, levelCost, LEVEL_START, LEGACY_LEVEL_START, legacyLevel,
     RUN_XP_DIVISOR, BROT_DIVISOR, RUN_BROTS_DIVISOR, BROT_SHARE_TEXT, DAILY_XP_BASE, DAILY_XP_PER_WEEK,
     BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS,
-    BADGE_GOALS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
+    BADGE_GOALS, PRELUDE_ENDS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
     LEVEL_REWARDS, LEVEL_BADGES, BANNER_MAX_CHARS, PRICE, LEGACY_PRICE, LEVEL_THEMES, BADGE_THEMES, FRUTIGER_THEMES
   };
   root.MEH_BALANCE = B;

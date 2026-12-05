@@ -929,6 +929,13 @@
   font-family: var(--font-head); font-size: 10px; letter-spacing: 0; text-transform: uppercase; line-height: 1.6;
 }
 [data-theme="gameboy"] .btn.go { border-color: var(--go-edge); box-shadow: 4px 4px 0 var(--go-edge); }
+/* Press Start 2P is about twice as wide as other fonts, so buttons and Shop titles get a smaller size than the
+   ones other rules ask for (such as the Shop's big price button), and long labels may wrap instead of being cut. */
+[data-theme="gameboy"] .btn, [data-theme="gameboy"] .seg button, [data-theme="gameboy"] .tab, [data-theme="gameboy"] .chip {
+  font-size: 10px !important; line-height: 1.6; overflow-wrap: anywhere; white-space: normal;
+}
+.shop-item[data-theme="gameboy"] .btn, [data-theme="gameboy"] .shop-item .btn { font-size: 8px !important; line-height: 1.8; }
+.shop-item[data-theme="gameboy"] b, [data-theme="gameboy"] .shop-item b { font-size: 12px !important; line-height: 1.6; overflow-wrap: anywhere; }
 [data-theme="gameboy"] .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--btn-edge); }
 /* Text boxes read like the green screen: a dark bezel, a sunken edge and a flat fill. */
 [data-theme="gameboy"] input, [data-theme="gameboy"] textarea, [data-theme="gameboy"] select, [data-theme="gameboy"] .field, [data-theme="gameboy"] .sel {

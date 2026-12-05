@@ -23,7 +23,8 @@ const AUD_MAX_SECS = 25;
 const RECENT_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_OPEN_OUT = 5;                // pending challenges one player may have out at once
 const MAX_SENT_HOUR = 10;              // challenges one player may send in an hour
-const KIND_NAMES = { intervals: 'Intervals', chords: 'Chords', scales: 'Scales', pitch: 'Perfect pitch' };
+const ROOT_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const KIND_NAMES = { intervals: 'Intervals', chords: 'Chords', scales: 'Scales', pitch: 'Perfect pitch', tuning: 'Tuning' };
 const REF_NAMES = { note: 'note first', tonic: 'C, then the note', none: 'no reference' };
 
 export async function onRequestGet({ request, env }) {
@@ -303,15 +304,24 @@ function buildConfig(game, input) {
   if (!SONU.lists.LENGTHS.includes(len)) return { error: 'Pick 30, 60 or 120 seconds.' };
   const cfg = {
     game: 'ear', cat, mode: 'speed', len, instr,
-    just: cat !== 'pitch' && input.just === true,
+    just: cat !== 'pitch' && cat !== 'tuning' && input.just === true,
     melodic: input.melodic !== false,
     arp: input.arp === true,
     gap: Number(input.gap),
     next: Number(input.next)
   };
-  if (cat === 'pitch') {
-    cfg.octaves = SONU.canonPool('pitch', (Array.isArray(input.octaves) ? input.octaves : []).map(Number)) || [];
+  // Lock root: the same root note (0 = C) for every question. Perfect pitch has no root.
+  if (input.root != null && input.root !== '' && cat !== 'pitch') {
+    cfg.root = Number(input.root);
+    if (!Number.isInteger(cfg.root) || cfg.root < 0 || cfg.root > 11) return { error: 'Pick a root note.' };
+  }
+  if (cat === 'pitch' || cat === 'tuning') {
+    cfg.octaves = SONU.canonPool(cat, (Array.isArray(input.octaves) ? input.octaves : []).map(Number)) || [];
     if (cfg.octaves.length < 1) return { error: 'Pick at least one octave.' };
+    if (cat === 'tuning') {
+      cfg.cents = Number(input.cents);
+      if (!SONU.lists.CENTS.includes(cfg.cents)) return { error: 'Pick 40, 20, 10 or 5 cents.' };
+    }
   } else {
     const raw = Array.isArray(input.pool) ? input.pool : [];
     cfg.pool = SONU.canonPool(cat, cat === 'intervals' ? raw.map(Number) : raw.map(String)) || [];
@@ -324,8 +334,10 @@ function settingsLabel(game, cfg) {
   if (game === 'aud') return `Auditation · 10 rounds · ${REF_NAMES[cfg.ref] || cfg.ref} · ${cfg.count}-second countdown`;
   const kind = KIND_NAMES[cfg.cat] || cfg.cat;
   const n = SONU.optionCount(cfg);
+  const lock = cfg.root != null ? ` · root locked on ${ROOT_NAMES[cfg.root]}` : '';
+  if (cfg.cat === 'tuning') return `Tuning speedrun · ${cfg.len} s · ${cfg.cents} cents · ${cfg.octaves.length} octaves · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${lock}`;
   const tuning = cfg.cat === 'pitch' ? '' : ` · ${cfg.just ? 'just tuning' : 'equal tuning'}`;
-  return `${kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}`;
+  return `${kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}${lock}`;
 }
 
 // The longest a run may take on the server's clock, from its start to its result. Only answer time counts toward a

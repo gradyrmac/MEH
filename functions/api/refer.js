@@ -19,6 +19,11 @@ export async function onRequestPost({ request, env }) {
   if (them.referred_by === me.id) return json({ error: 'That account was referred by you, so it cannot refer you back.' }, 400);
 
   // The WHERE clause stops a second referral if two requests race.
-  await env.DB.prepare('UPDATE users SET referred_by = ? WHERE id = ? AND referred_by IS NULL').bind(them.id, me.id).run();
+  // referred_at dates the referral (the Prelude launch event counts referrals before a deadline).
+  try {
+    await env.DB.prepare('UPDATE users SET referred_by = ?, referred_at = ? WHERE id = ? AND referred_by IS NULL').bind(them.id, Date.now(), me.id).run();
+  } catch (e) {
+    await env.DB.prepare('UPDATE users SET referred_by = ? WHERE id = ? AND referred_by IS NULL').bind(them.id, me.id).run();   // before the migration
+  }
   return json({ referredBy: them.username });
 }
