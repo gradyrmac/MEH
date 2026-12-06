@@ -1019,9 +1019,11 @@
             <div class="ear-options" data-role="options"></div>
             <div class="ear-feedback" data-role="feedback"></div>
           </div>
-          <div class="ear-stats" data-role="stats"></div>
           <div data-role="result">${cardHTML()}</div>
         </div>
+        <details class="ear-box ear-statbox" data-role="statsBox"><summary>Your stats</summary>
+          <div class="ear-stats" data-role="stats"></div>
+        </details>
         <details class="ear-box aero-explain"><summary>How the Sonuscore works</summary>
           <div class="aero-steps">
             <div class="aero-step"><b>Bits per answer</b><span>How much one correct answer tells you. More options is worth more. A guess is worth nothing.</span></div>

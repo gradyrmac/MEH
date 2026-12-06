@@ -486,3 +486,7 @@ canvas.roll { border-radius: var(--radius-xs); }
 @media (prefers-reduced-motion: reduce) {
   .menu:not([hidden]) { animation: none; }
 }
+/* Small site footer: names the site in plain text for search engines and people. */
+.site-foot { margin: 28px 0 12px; text-align: center; font-size: 12px; color: var(--text-dim); }
+.site-foot a { color: inherit; }
+body.in-match .site-foot { display: none; }

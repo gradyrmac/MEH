@@ -219,3 +219,18 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 .ear-rootnotes { flex-wrap: wrap; }
 .ear-rootnotes button { min-width: 40px; }
 .ear-rootrow small { flex-basis: 100%; }
+
+/* ---------- Ear training on a computer: the game takes the full width ---------- */
+/* Stats live in a closed dropdown under the game, as one row of four. */
+.ear-body { grid-template-columns: minmax(0, 1fr) !important; }
+.ear-statbox .ear-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 8px; }
+@media (max-width: 720px) { .ear-statbox .ear-stats { grid-template-columns: 1fr 1fr; } }
+/* Bigger answer buttons on a computer, so the right one is easy to hit. */
+@media (min-width: 901px) {
+  .ear-prompt { font-size: 26px; }
+  .ear-options { gap: 10px; }
+  .ear-options .opt { min-height: 92px; font-size: 22px; }
+  .ear-options.compact .opt { min-height: 60px; font-size: 17px; }
+  .ear-options.pitch .opt { min-height: 84px; font-size: 22px; }
+  .ear-options.tuning .opt { min-height: 110px; font-size: 24px; }
+}
