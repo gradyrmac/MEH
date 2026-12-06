@@ -503,7 +503,6 @@ ${beatDiagram()}
       </div>
       <div class="sx-split">
         <div class="sx-main">
-          <canvas class="disp strip" data-viz="strip" height="54"></canvas>
           <div class="beats" data-viz="beats"></div>
           <p class="muted hint">Click a number to cycle strong, weak, or off.</p>
         </div>
@@ -545,8 +544,6 @@ ${beatDiagram()}
         `<button class="mcell ${st}" data-act="cell" data-i="${i}" aria-label="Beat ${i + 1}, ${st}">${i + 1}</button>`
       )).join('');
     }
-    const cv = root.querySelector('[data-viz="strip"]');
-    if (cv) drawStrip(cv);
   }
 
   function click(freq, level, t) {
@@ -599,31 +596,12 @@ ${beatDiagram()}
     }
   }
 
-  // A ball rides a bar left to right. It reaches each side exactly on a beat, then comes back on the next.
-  function drawStrip(cv) {
-    const { g, w, h } = AT.fitCanvas(cv);
-    const p = AT.pal();
-    g.clearRect(0, 0, w, h);
-    const x0 = 22, x1 = w - 22, y = h / 2;
-    g.strokeStyle = p.line; g.lineWidth = 2;
-    g.strokeRect(x0 - 12, y - 14, (x1 - x0) + 24, 28);
-    const now = AT.ctx ? AT.ctx.currentTime : 0;
-    const beats = M.running ? Math.max(0, (now - M.t0) / (60 / M.bpm)) : 0;
-    const u = beats % 2;
-    const f = u <= 1 ? u : 2 - u;
-    const x = x0 + f * (x1 - x0);
-    g.fillStyle = p.accent;
-    g.beginPath(); g.arc(x, y, 10, 0, 2 * Math.PI); g.fill();
-  }
-
   // Highlights the beat that is sounding now, read from the audio clock.
   function metroFrame() {
     const c = AT.ctx;
     if (!c) return;
     while (M.queue.length && M.queue[0].t <= c.currentTime) M.cur = M.queue.shift().beat;
     document.querySelectorAll('.mcell').forEach((el, i) => el.classList.toggle('on', i === M.cur && M.running));
-    const strip = document.querySelector('[data-viz="strip"]');
-    if (strip) drawStrip(strip);
   }
 
   AT.define({

@@ -234,3 +234,32 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
   .ear-options.pitch .opt { min-height: 84px; font-size: 22px; }
   .ear-options.tuning .opt { min-height: 110px; font-size: 24px; }
 }
+
+/* Live readouts keep a fixed size while their numbers change, so the page never jumps. */
+[data-section="tuner"] [data-role="note"], [data-section="tuner"] [data-role="hz"],
+[data-section="tuner"] [data-role="sub"], [data-section="tuner"] [data-role="cents"],
+[data-role="bRate"], [data-role="pRead"], [data-role="bText"], .sx-big { font-variant-numeric: tabular-nums; }
+[data-section="tuner"] [data-role="sub"], [data-section="tuner"] [data-role="cents"] { min-height: 1.5em; }
+[data-section="tuner"] [data-role="status"] { min-height: 1.5em; }
+[data-role="bText"] { min-height: 3em; }
+[data-role="pRead"] { min-height: 4.6em; }
+.sx-big span { white-space: nowrap; }
+
+/* Result card: score, rewards, four key numbers, strongest and work on. The full table folds away, so the card fits one screenshot. */
+.aero-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.aero-key div { display: grid; gap: 2px; padding: 10px 8px; border-radius: var(--radius-xs); background: var(--field); border: 1px solid var(--panel-edge); text-align: center; min-width: 0; }
+.aero-key b { font-family: var(--font-head); font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aero-key span { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+.aero-setup { margin: 4px 0; font-size: 12px; color: var(--text-dim); }
+.aero-more { margin: 8px 0 12px; }
+.aero-more > summary { cursor: pointer; font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--text); padding: 4px 0; }
+.aero-items { margin: 12px 0 6px; }
+.aero-items ul { padding-left: 16px; }
+@media (max-width: 520px) {
+  .aero-card { padding: 14px; }
+  .aero-card h3 { font-size: 20px; margin: 2px 0 8px; }
+  .aero-key { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .aero-key b { font-size: 16px; }
+  .aero-items { gap: 8px; }
+  .aero-items ul { font-size: 12px; }
+}

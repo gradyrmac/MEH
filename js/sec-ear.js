@@ -559,12 +559,24 @@
     ];
     const items = Object.values(R.items).map((x) => ({ label: x.label, n: x.n, ok: x.ok, acc: x.ok / x.n, avg: x.t / x.n }));
     const fmt = (x) => `${x.label} · ${x.ok}/${x.n} · ${x.avg.toFixed(2)} s avg`;
-    const strongest = items.slice().sort((a, b) => b.acc - a.acc || a.avg - b.avg).slice(0, 3).map(fmt);
-    const missed = items.filter((x) => x.ok < x.n);
-    const worstPool = missed.some((x) => x.n >= 2) ? missed.filter((x) => x.n >= 2) : missed;
-    const weakest = worstPool.slice().sort((a, b) => a.acc - b.acc || b.avg - a.avg).slice(0, 3).map(fmt);
+    // Best first. The top part is Strongest and the rest is Work on, so nothing is ever in both lists.
+    // With few answer types (Tuning has three) Strongest takes about half: one of three, two of four.
+    const ranked = items.slice().sort((a, b) => b.acc - a.acc || a.avg - b.avg);
+    const topN = ranked.length ? Math.max(1, Math.min(3, Math.floor(ranked.length / 2))) : 0;
+    const strongest = ranked.slice(0, topN).map(fmt);
+    const weakest = ranked.slice(topN).filter((x) => x.ok < x.n).reverse().slice(0, 3).map(fmt);
+    // The four numbers most people want, shown up front. Everything else is under "All stats".
+    const key = [
+      ['Correct', R.correct + '/' + R.total + ' (' + pct + '%)'],
+      ['Average answer', avg == null ? '—' : avg.toFixed(2) + ' s'],
+      ['Best streak', String(R.best)],
+      ['Difficulty', scored ? sc.difficulty.toFixed(2) + '×' : '—']
+    ];
+    const acct = AT.account && AT.account.state && AT.account.state.user;
+    const who = acct && acct.username ? '@' + acct.username : '';
+    const when = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     return {
-      title, score: scored ? sc.score : null, grade, rows, strongest, weakest, mode: R.mode, note,
+      title, score: scored ? sc.score : null, grade, rows, key, who, when, setup: setupLine(cfg), strongest, weakest, mode: R.mode, note,
       difficulty: scored ? sc.difficulty : null, bitsPerMin: scored ? sc.bitsPerMin : null, hardOn: scored ? sc.hardOn : null, hardOf: scored ? sc.hardOf : null
     };
   }
@@ -596,14 +608,17 @@
     const label = c.score != null ? 'Sonuscore' : c.grade ? 'Grade' : 'Not ranked';
     const big = c.score != null ? c.score.toFixed(1) : (c.grade || '—');
     return `<div class="aero-card" data-role="card">
-      <div class="aero-title">MEH · ear training</div>
+      <div class="aero-title">MEH · ear training${c.who ? ' · ' + esc(c.who) : ''}${c.when ? ' · ' + esc(c.when) : ''}</div>
       <h3>${esc(c.title)}</h3>
       <div class="aero-score"><span>${label}</span><b>${big}</b>${c.grade && c.score != null ? `<small>Grade ${c.grade}</small>` : ''}</div>
       ${c.score != null ? `<div class="gain-bar"><span class="gain-n"><b>+${c.brots || 0}</b><span class="sym-ico ico ico-brots" role="img" aria-label="Brots"></span></span><span class="gain-n"><b>+${c.xp || 0}</b><span class="sym-ico ico ico-xp" role="img" aria-label="XP"></span></span></div>` : ''}
-      ${c.note ? `<p class="muted">${esc(c.note)}</p>` : ''}
-      <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      ${c.key ? `<div class="aero-key">${c.key.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>` : ''}
       <div class="aero-items"><div><h4>Strongest</h4>${listHTML(c.strongest)}</div><div><h4>Work on</h4>${listHTML(c.weakest, 'No misses this run')}</div></div>
-      <p class="aero-foot">${esc(SCORING)}</p>
+      ${c.setup ? `<p class="aero-setup">${esc(c.setup)}</p>` : ''}
+      ${c.note ? `<p class="aero-setup">${esc(c.note)}</p>` : ''}
+      <details class="aero-more"><summary>All stats</summary>
+        <div class="aero-rows">${c.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      </details>
       <div class="row tight">
         <button class="btn sm go" data-act="copy">Copy result</button>
         <button class="btn sm" data-act="dismiss">Dismiss</button>

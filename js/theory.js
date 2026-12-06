@@ -75,11 +75,12 @@
     let best = null;
     T.JUST.forEach((e) => {
       if (e.semi === 0 || e.semi === 12) return;
-      const c = Math.abs(T.cents(x) - T.cents(e.n / e.d));
-      if (!best || c < best.c) best = { e, c };
+      const off = T.cents(x) - T.cents(e.n / e.d);
+      const c = Math.abs(off);
+      if (!best || c < best.c) best = { e, c, off };
     });
     const exact = Math.abs(x - best.e.n / best.e.d) < 1e-9;
-    return { name: best.e.name, exact, octaves: oct, cents: best.c };
+    return { name: best.e.name, exact, octaves: oct, cents: best.c, off: best.off };
   };
 
   // Plain-language reading of a two-voice ratio, e.g. 2:3 gives "Perfect fifth".
@@ -89,7 +90,10 @@
     const red = T.reduce(hi, lo);
     const r = T.nameRatio(red.n / red.d);
     if (!r) return 'Silent';
-    if (!r.exact) return 'No clean interval, closest is ' + r.name.toLowerCase() + ' (' + Math.round(r.cents) + ' cents off)';
+    if (!r.exact) {   // short, so the readout never changes length much: "Perfect fifth (20c flat)"
+      const c = Math.round(r.cents);
+      return r.name + (c === 0 ? ' (≈)' : ' (' + c + 'c ' + (r.off < 0 ? 'flat' : 'sharp') + ')');
+    }
     if (r.name === 'Octave' || r.name.endsWith('octaves') || r.name === 'Unison') return r.name;
     if (r.octaves > 0) return r.name + ' + ' + (r.octaves === 1 ? 'octave' : r.octaves + ' octaves');
     return r.name;

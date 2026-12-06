@@ -33,10 +33,10 @@
     src.buffer = smp.buffer;
     src.playbackRate.value = freq / smp.hz;
     const g = c.createGain();
-    // A 12 ms ease in, so the sample never starts with a click.
+    // A 4 ms ease in on top of the cleaned start (see cleanStart), just enough that nothing clicks.
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level * 2.6, t + 0.012);
-    g.gain.setValueAtTime(level * 2.6, t + Math.max(0.012, dur - 0.2));
+    g.gain.linearRampToValueAtTime(level * 2.6, t + 0.004);
+    g.gain.setValueAtTime(level * 2.6, t + Math.max(0.004, dur - 0.2));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(g);
     g.connect(AT.out(key));
@@ -44,6 +44,44 @@
     src.start(t);
     src.stop(t + dur + 0.05);
     return src;
+  }
+
+  // Cleans a recording's start once, when it loads:
+  // 1. Cuts the silence before the note (the piano file had about 29 ms), so every note sounds on its beat.
+  // 2. Smooths the first 25 ms with a gentle low-pass that fades out, which removes the hard jump
+  //    in the piano file that clicked on every note, while the note keeps its attack.
+  // 3. A 5 ms fade in from silence.
+  function cleanStart(buf) {
+    const sr = buf.sampleRate;
+    let peak = 0;
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    }
+    if (!peak) return buf;
+    let onset = buf.length;
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > peak * 0.015) { onset = Math.min(onset, i); break; }
+    }
+    const start = Math.max(0, onset - Math.round(0.001 * sr));
+    const len = buf.length - start;
+    const out = new AudioBuffer({ length: len, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
+    const N = Math.min(len, Math.round(0.025 * sr)), F = Math.min(len, Math.round(0.005 * sr));
+    const a = 1 - Math.exp(-2 * Math.PI * 1500 / sr);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch).subarray(start);
+      const d = new Float32Array(src);
+      let y = 0;
+      for (let k = 0; k < N; k++) {
+        y += a * (src[k] - y);
+        const w = 0.5 - 0.5 * Math.cos(Math.PI * k / N);   // 0 = all smoothed, 1 = the raw recording
+        d[k] = y * (1 - w) + src[k] * w;
+      }
+      for (let k = 0; k < F; k++) d[k] *= 0.5 - 0.5 * Math.cos(Math.PI * k / F);
+      out.copyToChannel(d, ch);
+    }
+    return out;
   }
 
   function loadSample(name) {
@@ -54,7 +92,9 @@
       .then((r) => r.arrayBuffer())
       .then((b) => AT.ensureAudio().decodeAudioData(b))
       .then((buf) => {
-        AT.samples[name] = { buffer: buf, hz: info.hz };
+        let clean = buf;
+        try { clean = cleanStart(buf); } catch (e) { /* an old browser without AudioBuffer(): play it as recorded */ }
+        AT.samples[name] = { buffer: clean, hz: info.hz };
         const c = AT.ensureAudio();
         const waiting = AT.pianoQueue.filter((it) => it.name === name);
         AT.pianoQueue = AT.pianoQueue.filter((it) => it.name !== name);

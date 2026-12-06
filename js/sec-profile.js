@@ -1716,13 +1716,13 @@
   /* ---------- the Index: every badge, skin, ring and sound, and how to get it ---------- */
   // How to get a theme, in words.
   function skinHow(id) {
-    if (id === 'modern' || id === 'moderndark') return 'Free.';
+    if (id === 'modern' || id === 'moderndark') return '';   // the group is already called Free
     if (FRUTIGER.includes(id)) return 'In the Frutiger pack. Link a school email to unlock it.';
     if (id === 'xmas') return 'Joined before 2027.';
     if (BAL.LEVEL_THEMES[id] != null) return 'Reach level ' + BAL.LEVEL_THEMES[id] + '.';
     if (BAL.BADGE_THEMES[id] != null) return 'Earn the ' + badgeById(BAL.BADGE_THEMES[id]).name + ' badge.';
     const item = SHOP.find((i) => i.id === id);
-    return item && item.price ? 'Buy for ' + item.price.toLocaleString('en-US') + ' Brots in the Shop.' : '';
+    return item && item.price ? 'Buy it in the Shop.' : '';   // the price shows at the bottom of the block
   }
   AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS }));
   AT.indexSkins = () => [
@@ -1731,7 +1731,7 @@
     { name: 'Shop', ids: SHOP.filter((i) => i.price && !i.pack).map((i) => i.id) },
     { name: 'From a level or a badge', ids: Object.keys(BAL.LEVEL_THEMES).concat(Object.keys(BAL.BADGE_THEMES)) },
     { name: 'Special', ids: ['xmas'] }
-  ].map((g) => ({ name: g.name, items: g.ids.map((id) => ({ id, name: SKIN_NAME[id], ok: AT.isUnlocked(id), how: skinHow(id) })) }))
+  ].map((g) => ({ name: g.name, items: g.ids.map((id) => ({ id, name: SKIN_NAME[id], ok: AT.isUnlocked(id), how: skinHow(id), price: (SHOP.find((i) => i.id === id && i.price && !i.pack) || {}).price || 0 })) }))
     .concat([{ name: 'Card frame', items: [{ id: 'frame', name: 'Card frame', ok: rewardOpen('frame'), how: 'Reach level ' + BAL.UNLOCK.FRAME + '. Turn it on in your profile editor.' }] }]);
   AT.indexRings = () => RINGS.map((r) => ({ id: r.id, name: r.name, ok: ringOk(r.id), how: r.need ? r.need.replace(/\.?$/, '.') : 'Free.' }));
   AT.indexSounds = () => [

@@ -925,3 +925,38 @@ body.signed-in .pf-signed-only { display: contents; }
 .gate-soon { top: -9px; right: 50%; transform: translateX(50%); padding: 2px 8px; border-radius: 999px; font-size: 10px; line-height: 1.4;
   background: var(--card); border: 1px solid var(--panel-edge); color: var(--text-dim); }
 .gate-btn.g-daw { overflow: visible; }
+
+/* Phones: Tools, Training and DAW each get a full-width row (symbol left, name next to it).
+   The four small buttons sit in one row under them, so the picker fits without scrolling. */
+@media (max-width: 720px) {
+  .gate { gap: 14px; padding: 16px; }
+  .gate-logo { width: 92px; height: 92px; }
+  .gate-group { gap: 8px; }
+  .gate-title { font-size: 12px; }
+  .gate-main { grid-template-columns: 1fr !important; gap: 10px; }
+  .gate-main .gate-btn { min-height: 76px !important; grid-auto-flow: column; grid-template-columns: auto 1fr; justify-items: start; justify-content: start;
+    gap: 18px; padding: 12px 22px; text-align: left; }
+  .gate-main .gate-btn .ico { width: 44px; height: 44px; }
+  .gate-main .gate-btn b { font-size: 21px; }
+  .gate-main .gate-soon { top: 50%; right: 16px; transform: translateY(-50%); }
+  .gate-mini { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px; }
+  .gate-mini .gate-btn { min-height: 84px !important; padding: 10px 4px; gap: 8px; }
+  .gate-mini .gate-btn b { font-size: 13px; }
+  .gate-mini .gate-btn .ico, .gate-mini .gate-av, .gate-mini .gate-btn.g-inbox .ico { width: 30px; height: 30px; }
+}
+@media (max-width: 720px) { .gate-group { width: min(440px, calc(100vw - 32px)); } }
+
+/* Credits: each role once, with everyone in it after. */
+.credit-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 2px; font-size: 13px; }
+.credit-list dt { font-weight: 700; color: var(--text); }
+.credit-list dd { margin: 0; color: var(--text); }
+@media (max-width: 420px) { .credit-list { grid-template-columns: 1fr; gap: 2px; } .credit-list dd { margin-bottom: 6px; } }
+
+/* Phones: the level card's More button sits at the bottom right, next to the Brots and XP, not between the level and its progress. */
+@media (max-width: 720px) {
+  .pf-level { position: relative; }
+  .pf-level [data-act="more"] { position: absolute; right: 14px; bottom: 14px; min-height: 44px; }
+  .pf-level .pf-points { padding-right: 96px; }
+}
+/* Challenge notes in the inbox use the theme's second colour (the Halt orange in the standard themes). */
+.inbox-ico.is-ch { background: var(--warnb); }

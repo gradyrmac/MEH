@@ -32,10 +32,13 @@
   let filterOpen = false;
   let rootEl = null, docBound = false;
 
-  // One block: a name, an optional note, and what it takes. Owned blocks are normal; the rest are dark grey.
-  const tile = (name, own, how, note = '') => `<div class="ix-tile ${own ? 'own' : 'todo'}">
-      <b>${esc(name)}</b>${note ? `<span class="ix-note">${esc(note)}</span>` : ''}
-      <small>${esc(how)}</small>
+  // One block: the name and how to get it together, then what it gives (or costs) at the bottom.
+  // Owned blocks are normal; the rest are dark grey.
+  const brots = (n) => `${Number(n).toLocaleString('en-US')} ${AT.brotIcon ? AT.brotIcon() : 'Brots'}`;
+  const tile = (name, own, how, foot = '', note = '') => `<div class="ix-tile ${own ? 'own' : 'todo'}">
+      ${note ? `<span class="ix-note">${esc(note)}</span>` : ''}<b>${esc(name)}</b>
+      ${how ? `<small>${esc(how)}</small>` : ''}
+      ${foot ? `<span class="ix-foot">${foot}</span>` : ''}
     </div>`;
 
   function badgesHTML() {
@@ -43,7 +46,7 @@
     const got = list.filter((b) => b.ok).length;
     return `<p class="muted ix-count">${got} of ${list.length} badges earned.</p>
       <div class="ix-grid">${arrange(list).map((b) => tile(b.name, b.ok, b.how,
-        b.status ? 'Level badge' : `${b.brots} Brots once`)).join('')}</div>`;
+        b.status ? 'Level badge' : '+' + brots(b.brots))).join('')}</div>`;
   }
 
   function themesHTML() {
@@ -51,12 +54,13 @@
     const all = groups.reduce((n, g) => n + g.items.length, 0);
     const got = groups.reduce((n, g) => n + g.items.filter((i) => i.ok).length, 0);
     const head = `<p class="muted ix-count">${got} of ${all} themes owned. Buy themes in the Shop. The rest are earned, as the notes say.</p>`;
+    const foot = (i) => i.price ? brots(i.price) : '';
     // Sorted: one list across the groups, each block noting its group. Unsorted: the groups as they are.
     if (sorting()) {
       const flat = arrange(groups.reduce((acc, g) => acc.concat(g.items.map((i) => Object.assign({ group: g.name }, i))), []));
-      return head + `<div class="ix-grid">${flat.map((i) => tile(i.name, i.ok, i.how, i.group)).join('')}</div>`;
+      return head + `<div class="ix-grid">${flat.map((i) => tile(i.name, i.ok, i.how, foot(i), i.group)).join('')}</div>`;
     }
-    return head + groups.map((g) => `<h4 class="ix-group">${esc(g.name)}</h4><div class="ix-grid">${g.items.map((i) => tile(i.name, i.ok, i.how)).join('')}</div>`).join('');
+    return head + groups.map((g) => `<h4 class="ix-group">${esc(g.name)}</h4><div class="ix-grid">${g.items.map((i) => tile(i.name, i.ok, i.how, foot(i))).join('')}</div>`).join('');
   }
 
   function ringsHTML() {

@@ -334,7 +334,7 @@
     if (!state.user) return head + '<div class="inbox-scroll"><p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p></div>';
     const d = inbox.data;
     if (!d) return head + '<div class="inbox-scroll"><p class="muted">Loading...</p></div>';
-    const icon = (kind) => `<span class="ico ${isChallenge(kind) ? 'ico-challenge' : 'ico-social'} inbox-ico" aria-hidden="true"></span>`;
+    const icon = (kind) => `<span class="ico ${isChallenge(kind) ? 'ico-challenge is-ch' : 'ico-social'} inbox-ico" aria-hidden="true"></span>`;
     const requests = d.requests.length
       ? d.requests.map((r) => `<div class="inbox-row">${icon('friend_request')}<span class="inbox-text"><b>${esc(show(r.display))}</b><small>@${esc(show(r.username))} wants to be friends</small></span><span class="inbox-acts"><button class="btn sm go" data-act="inboxAccept" data-user="${esc(r.username)}">Accept</button><button class="btn sm" data-act="inboxDecline" data-user="${esc(r.username)}">Decline</button></span></div>`).join('')
       : '<p class="muted">No friend requests waiting.</p>';
