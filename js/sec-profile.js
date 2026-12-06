@@ -531,6 +531,8 @@
     const b = document.getElementById('profileBtn');
     if (!b) return;
     b.innerHTML = `<span class="chip-av"><img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt=""></span>`;
+    const g = document.querySelector('[data-role="gateAv"]');   // the Profile button on the house picker shows your picture
+    if (g) g.innerHTML = `<img class="${P.avatarUrl ? '' : 'pic-default'}" src="${P.avatarUrl || DEFAULT_PIC}" alt="">`;
     const n = document.querySelector('#profileChip .chip-name');
     if (n) n.textContent = showName(P.display || '');
   }
