@@ -104,3 +104,9 @@ CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, created);
 -- Where visitors come from: SELECT src, COUNT(*) AS visits FROM events WHERE kind = 'visit' GROUP BY src ORDER BY visits DESC;
 -- Ranked scores by difficulty: SELECT ROUND(json_extract(data, '$.difficulty'), 2) AS difficulty, COUNT(*) AS runs, ROUND(AVG(json_extract(data, '$.score')), 1) AS avg_score FROM events WHERE kind = 'run' AND json_extract(data, '$.ranked') = 1 GROUP BY difficulty;
 -- Jumped and flagged runs: SELECT COUNT(*) FILTER (WHERE json_extract(data, '$.jumps') > 0) AS jumped, COUNT(*) FILTER (WHERE json_extract(data, '$.flagged') = 1) AS flagged FROM events WHERE kind = 'run';
+
+-- Discord linking: the Discord id and name of a linked account (one Discord per MEH account).
+-- Run once in D1:
+-- ALTER TABLE users ADD COLUMN discord_id TEXT;
+-- ALTER TABLE users ADD COLUMN discord_name TEXT;
+-- CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users (discord_id) WHERE discord_id IS NOT NULL;

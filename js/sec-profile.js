@@ -256,7 +256,8 @@
     userSet: false,               // once a username is set, it can only change every 2 weeks
     userChanged: 0,
     friends: [],
-    discordLinked: false,         // set once the Discord link exists (accounts are not built yet)
+    discordLinked: false,         // set from the server (AT.setDiscord), never by the page itself
+    discordName: '',
     schoolVerified: false,        // set once a school email is verified (accounts are not built yet)
     pub: null,                    // the published card, see normalizePub()
     published: false,             // true once you have pressed Publish at least once
@@ -273,7 +274,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         display: P.display, avatarUrl: P.avatarUrl, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
-        friends: P.friends, discordLinked: P.discordLinked, schoolVerified: P.schoolVerified,
+        friends: P.friends, discordLinked: P.discordLinked, discordName: P.discordName, schoolVerified: P.schoolVerified,
         pub: P.pub, published: P.published
       }));
       return true;
@@ -750,7 +751,7 @@
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
-        <div class="cl-id"><b>${esc(showName(who.name))}</b>${lvl}<small>@${esc(showName(who.user))}${meta}${p.discord && who.discordLinked ? ' · Discord linked' : ''}</small></div>
+        <div class="cl-id"><b>${esc(showName(who.name))}</b>${lvl}<small>@${esc(showName(who.user))}${meta}${p.discord && who.discordLinked ? ' · Discord: ' + esc(who.discordName || 'linked') : ''}</small></div>
         ${who.actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${who.actions}</div>` : ''}
       </div>
       ${midi}
@@ -758,7 +759,36 @@
       ${badges ? `<div class="cl-badges">${badges}</div>` : ''}
     </div>`;
   }
-  const ownWho = () => ({ name: P.display, user: P.username, pfp: P.avatarUrl, level: level(), discordLinked: P.discordLinked });
+  // Discord: Link button, or the linked name with Unlink. Only for signed-in players.
+  function renderDiscordRow() {
+    const el = document.querySelector('[data-role="discordRow"]');
+    if (!el) return;
+    const signedIn = !!(AT.account && AT.account.state && AT.account.state.user);
+    if (!signedIn) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = P.discordLinked
+      ? `<b>Discord</b><span>Linked as <b>${esc(P.discordName || 'Discord')}</b>. Friends see it on your card if you switch it on in Social.</span>
+         <button class="btn sm" data-act="unlinkDiscord">Unlink</button>`
+      : `<b>Discord</b><span>Link your Discord to get the Discord Linked badge. MEH only sees your Discord name, never your messages or servers.</span>
+         <button class="btn sm go" data-act="linkDiscord">Link Discord</button>`;
+  }
+  AT.setDiscord = (d) => {
+    const was = P.discordLinked + '|' + P.discordName;
+    P.discordLinked = !!d;
+    P.discordName = d ? String(d.name || '') : '';
+    if (was !== P.discordLinked + '|' + P.discordName) { save(); if (AT.checkCelebrations) AT.checkCelebrations(); if (AT.renderChip) AT.renderChip(); }
+    renderDiscordRow();
+  };
+  async function unlinkDiscord() {
+    try {
+      const r = await fetch('/api/discord/unlink', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', credentials: 'same-origin' });
+      if (!r.ok) throw new Error();
+      AT.setDiscord(null);
+      AT.toast('Discord unlinked.');
+    } catch (e) { AT.toast('Could not unlink. Try again.'); }
+  }
+
+  const ownWho = () => ({ name: P.display, user: P.username, pfp: P.avatarUrl, level: level(), discordLinked: P.discordLinked, discordName: P.discordName });
 
   /* ---------- Profile room ---------- */
   let pRoot = null;     // the Profile room element
@@ -866,9 +896,10 @@
           <div class="pf-live" data-role="live"></div>
           <div class="pf-refer">
             <b>Refer a friend</b>
-            <span>When your friend makes an account, they enter your @username. You both get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, and you get a referral point in your stats every time it works. Accounts are coming, so this is a preview.</span>
+            <span>When your friend makes an account, they enter your @username. You both get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, and you get a referral point in your stats every time it works.</span>
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
           </div>
+          <div class="pf-school pf-discord" data-role="discordRow"></div>
           <div class="pf-school">
             <b>School email</b>
             <span>Verify one to unlock the Frutiger pack and get ${BAL.FRUTIGER_PACK_BROTS} Brots. It is kept separate from your account email.</span>
@@ -885,11 +916,14 @@
         if (b.dataset.act === 'more') { trackOpen = !trackOpen; profileUpdate(); }
         else if (b.dataset.act === 'copyRef') copyRefLink();
         else if (b.dataset.act === 'accountSoon') AT.toast('Accounts are not built yet. Everything stays on this device for now.');
+        else if (b.dataset.act === 'linkDiscord') location.href = '/api/discord/start';
+        else if (b.dataset.act === 'unlinkDiscord') unlinkDiscord();
         else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server.');
         else if (b.dataset.act === 'editPublic') { if (AT.openRoom) AT.openRoom('social'); }
         else if (b.dataset.act === 'playMidi') playMidi(midiFor(b.dataset.user), b.dataset.user);
         else if (b.dataset.act === 'stopMidi') stopMidi();
       });
+      renderDiscordRow();
       profileUpdate();
     },
     update: profileUpdate,
@@ -1059,7 +1093,7 @@
     const dc = sq('[data-role="draftDiscord"]');
     dc.checked = !!draft.discord;
     dc.disabled = !P.discordLinked;
-    sq('[data-role="discordHint"]').textContent = P.discordLinked ? '' : 'Linking Discord comes with accounts.';
+    sq('[data-role="discordHint"]').textContent = P.discordLinked ? '' : 'Link Discord on your Profile first.';
     const changed = JSON.stringify(draft) !== JSON.stringify(pub());
     const st = sq('[data-role="peState"]');
     st.textContent = changed ? 'Unpublished changes' : (P.published ? 'Live on your profile' : 'Not published yet');
@@ -1177,7 +1211,7 @@
     const cardData = normalizePub(f.card || null);
     // The friend's card theme, from level 10 and once picked; otherwise the viewer's own theme (never the friend's app theme).
     const card = cardHTML(cardData, {
-      name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.card,
+      name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.discord, discordName: f.discord || '',
       values: f.values || {}, friend: true, note: f.card ? '' : 'No published stats yet.',
       actions: challengeBtn + removeBtn,
     });
@@ -1205,7 +1239,7 @@
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: !!f.online,
-        pending: f.status !== 'accepted', incoming: f.status === 'incoming', wins: f.wins || 0, losses: f.losses || 0, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || ''
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', wins: f.wins || 0, losses: f.losses || 0, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || '', discord: f.discord || null
       }));
       save();
       socUpdate();

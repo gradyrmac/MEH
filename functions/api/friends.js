@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env }) {
   const me = await currentUser(request, env);
   if (!me) return json({ error: 'Sign in first.' }, 401);
   const rows = await env.DB.prepare(
-    `SELECT u.id AS uid, u.username, u.display, u.last_seen, u.public_json, f.status, f.requested_by
+    `SELECT u.id AS uid, u.username, u.display, u.last_seen, u.public_json, u.discord_name, u.discord_id, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = (CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END)
       WHERE (f.user_lo = ? OR f.user_hi = ?)   -- two index lookups (the key and friendships_hi), not a scan
@@ -30,6 +30,8 @@ export async function onRequestGet({ request, env }) {
       values: pub.values || {},
       joined: pub.joined || '',
       theme: pub.theme || '',
+      // Their Discord name, only when it is linked and they switched "Show my linked Discord" on.
+      discord: accepted && r.discord_id && pub.card && pub.card.discord ? (r.discord_name || 'Discord') : null,
       // 1v1 record against this friend, from finished challenges. Draws and void matches count for neither.
       wins: accepted ? rec.wins : 0,
       losses: accepted ? rec.losses : 0

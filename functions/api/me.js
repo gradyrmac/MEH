@@ -28,7 +28,14 @@ export async function onRequestGet({ request, env }) {
     ).bind(user.id).first();
     if (row) row.prelude = row.referrals;
   }
+  // The linked Discord name, if any (the columns arrive with the Discord migration; before that, nothing is linked).
+  let discord = null;
+  try {
+    const d = await env.DB.prepare('SELECT discord_name FROM users WHERE id = ? AND discord_id IS NOT NULL').bind(user.id).first();
+    if (d) discord = { name: d.discord_name || 'Discord' };
+  } catch (e) { /* before the migration */ }
   return json({
+    discord,
     user: { username: user.username, display: user.display, admin: user.username === 'admin', tester: !!row && row.role === 'tester' },
     referral: { referredBy: (row && row.referredBy) || null, referrals: (row && row.referrals) || 0, prelude: (row && row.prelude) || 0 }
   });

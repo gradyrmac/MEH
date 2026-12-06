@@ -250,6 +250,22 @@
     return 'Signed out. Progress stays on this device.';
   }
 
+  // Coming back from Discord: /?discord=linked (or why it did not work). Say so once, then tidy the address.
+  function discordReturn() {
+    let q;
+    try { q = new URLSearchParams(location.search).get('discord'); } catch (e) { return; }
+    if (!q) return;
+    const say = {
+      linked: 'Discord linked.', cancelled: 'Discord linking was cancelled.', expired: 'That Discord link timed out. Try again.',
+      taken: 'That Discord is already linked to another MEH account.', signin: 'Sign in first, then link Discord.',
+      off: 'Discord linking is not switched on yet.', failed: 'Discord did not answer. Try again in a minute.'
+    }[q];
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* old browser */ }
+    if (!say) return;
+    setTimeout(() => { if (AT.toast) AT.toast(say); if (q === 'linked' && AT.openRoom) AT.openRoom('profile'); }, 600);
+  }
+  discordReturn();
+
   async function refresh() {
     const r = await api('me');
     if (!r.ok && r.status !== 401) return;   // network trouble: keep what we had
@@ -263,6 +279,8 @@
     AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
     // Referrals made before the launch event ended. The Prelude badge reads this.
     AT.preludeCount = state.user ? (Number(ref.prelude) || 0) : 0;
+    // Linked Discord (the server is the only source, so the Discord Linked badge can't be faked).
+    if (AT.setDiscord) AT.setDiscord(state.user ? r.data.discord || null : null);
     // Tester is a role the server gives. The Tester badge reads this flag.
     try { if (state.user && state.user.tester) localStorage.setItem('meh.tester', '1'); else localStorage.removeItem('meh.tester'); } catch (e) { /* storage blocked */ }
     if (AT.renderChip) AT.renderChip();

@@ -48,7 +48,8 @@ async function world() {
   db.exec(readFileSync(new URL('../functions/schema.sql', import.meta.url), 'utf8'));
   // Production has these user columns from earlier rounds; the schema keeps them as commented ALTER lines.
   db.exec('ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0; ALTER TABLE users ADD COLUMN referred_by INTEGER; ' +
-    'ALTER TABLE users ADD COLUMN role TEXT; ALTER TABLE users ADD COLUMN public_json TEXT;');
+    'ALTER TABLE users ADD COLUMN role TEXT; ALTER TABLE users ADD COLUMN public_json TEXT; ' +
+    'ALTER TABLE users ADD COLUMN discord_id TEXT; ALTER TABLE users ADD COLUMN discord_name TEXT;');
   const env = { DB: fakeD1(db) };
   const users = {};
   for (const name of ['alice', 'bob', 'carol']) {
