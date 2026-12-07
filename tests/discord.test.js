@@ -62,7 +62,7 @@ test('link: start sends to Discord, callback saves the id and name, /api/me repo
   assert.deepEqual({ ...row }, { discord_id: '123456789012345678', discord_name: 'Gravdy' });
   assert.ok(sent.some((x) => x.body.includes('client_secret=sekrit') && x.body.includes('code=abc')));
   const me = await (await meApi.onRequestGet({ request: get('/api/me', 'meh_session=tokA'), env: w.env })).json();
-  assert.deepEqual(me.discord, { name: 'Gravdy' });
+  assert.deepEqual(me.discord, { name: 'Gravdy', id: '123456789012345678' });
 });
 
 test('a callback with the wrong state, or no sign-in, links nothing', async () => {

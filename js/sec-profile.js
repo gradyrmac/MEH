@@ -274,7 +274,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         display: P.display, avatarUrl: P.avatarUrl, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
-        friends: P.friends, discordLinked: P.discordLinked, discordName: P.discordName, schoolVerified: P.schoolVerified,
+        friends: P.friends, discordLinked: P.discordLinked, discordName: P.discordName, discordId: P.discordId, schoolVerified: P.schoolVerified,
         pub: P.pub, published: P.published
       }));
       return true;
@@ -633,6 +633,8 @@
   const statValue = (id) => String(statsList()[id]);
   // The numbers on your published card, saved with it so friends see your numbers, not theirs.
   AT.publicValues = () => { const out = {}; const list = statsList(); pub().stats.filter(Boolean).forEach((id) => { out[id] = String(list[id]); }); return out; };
+  // Names of the badges shown on the published card (the Discord bot prints these).
+  AT.publicBadges = () => pub().badges.filter(Boolean).map((id) => { const b = badgeById(id); return b ? b.name : ''; }).filter(Boolean);
   AT.memberSince = () => 'Member since ' + monthYear(joined());
 
   // Rings are unlocked, never picked by colour. The MIDI song is its own slot, not a ring.
@@ -747,15 +749,22 @@
     const noStats = who.note && !stats ? `<p class="muted cl-note">${esc(who.note)}</p>` : '';
     // Levels start at 2, so a level 1 card shows no level.
     // Friend cards show the level where the join date was; other cards keep the level line (from level 2) and the date.
-    const lvl = who.friend ? '' : who.level >= 2 ? `<small>Level ${who.level}</small>` : '';
-    const meta = who.friend ? ' · Level ' + (who.level || 1) : who.joined ? ' · ' + esc(who.joined) : '';
+    // Every card reads the same: the name, then "@user · Level N" under it.
+    const lvl = '';
+    const meta = ' · Level ' + (who.level || 1);
+    // A Discord button (left of Challenge and Remove) opens their Discord profile, where you can add them.
+    // Only when they linked Discord and switched "Show my linked Discord" on.
+    const dId = p.discord && who.discordLinked && /^\d{5,25}$/.test(String(who.discordId || '')) ? String(who.discordId) : '';
+    const discordBtn = dId ? `<a class="fr-ico fr-discord" href="https://discord.com/users/${dId}" target="_blank" rel="noopener"
+        aria-label="Open ${esc(who.discordName || 'their')} Discord profile" title="Add ${esc(who.discordName || 'them')} on Discord"><img src="img/discord-96.png" alt=""></a>` : '';
+    const actions = discordBtn + (who.actions || '');
     const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
     return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(cardThemeOf(p, who.level) || currentTheme())}">
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
-        <div class="cl-id"><b>${esc(showName(who.name))}</b>${lvl}<small>@${esc(showName(who.user))}${meta}${p.discord && who.discordLinked ? ' · Discord: ' + esc(who.discordName || 'linked') : ''}</small></div>
-        ${who.actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${who.actions}</div>` : ''}
+        <div class="cl-id"><b>${esc(showName(who.name))}</b>${lvl}<small>@${esc(showName(who.user))}${meta}</small></div>
+        ${actions ? `<div class="cl-actions" data-theme="${esc(p.btnTheme || '')}">${actions}</div>` : ''}
       </div>
       ${midi}
       ${stats ? `<div class="cl-stats">${stats}</div>` : noStats}
@@ -776,10 +785,11 @@
          <button class="btn sm go" data-act="linkDiscord">Link Discord</button>`;
   }
   AT.setDiscord = (d) => {
-    const was = P.discordLinked + '|' + P.discordName;
+    const was = P.discordLinked + '|' + P.discordName + '|' + P.discordId;
     P.discordLinked = !!d;
     P.discordName = d ? String(d.name || '') : '';
-    if (was !== P.discordLinked + '|' + P.discordName) { save(); if (AT.checkCelebrations) AT.checkCelebrations(); if (AT.renderChip) AT.renderChip(); }
+    P.discordId = d && /^\d{5,25}$/.test(String(d.id || '')) ? String(d.id) : '';
+    if (was !== P.discordLinked + '|' + P.discordName + '|' + P.discordId) { save(); if (AT.checkCelebrations) AT.checkCelebrations(); if (AT.renderChip) AT.renderChip(); }
     renderDiscordRow();
   };
   async function unlinkDiscord() {
@@ -791,7 +801,7 @@
     } catch (e) { AT.toast('Could not unlink. Try again.'); }
   }
 
-  const ownWho = () => ({ name: P.display, user: P.username, pfp: P.avatarUrl, level: level(), discordLinked: P.discordLinked, discordName: P.discordName });
+  const ownWho = () => ({ name: P.display, user: P.username, pfp: P.avatarUrl, level: level(), discordLinked: P.discordLinked, discordName: P.discordName, discordId: P.discordId });
 
   /* ---------- Profile room ---------- */
   let pRoot = null;     // the Profile room element
@@ -1214,7 +1224,7 @@
     const cardData = normalizePub(f.card || null);
     // The friend's card theme, from level 10 and once picked; otherwise the viewer's own theme (never the friend's app theme).
     const card = cardHTML(cardData, {
-      name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.discord, discordName: f.discord || '',
+      name: f.name, user: f.user, pfp: f.pfp, level: f.level || 1, discordLinked: !!f.discord, discordName: (f.discord && f.discord.name) || '', discordId: (f.discord && f.discord.id) || '',
       values: f.values || {}, friend: true, note: f.card ? '' : 'No published stats yet.',
       actions: challengeBtn + removeBtn,
     });
@@ -1242,7 +1252,7 @@
       if (!r.ok || !r.data.friends) return;
       P.friends = r.data.friends.map((f) => ({
         name: f.display || f.username, user: f.username, online: !!f.online,
-        pending: f.status !== 'accepted', incoming: f.status === 'incoming', wins: f.wins || 0, losses: f.losses || 0, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || '', discord: f.discord || null
+        pending: f.status !== 'accepted', incoming: f.status === 'incoming', wins: f.wins || 0, losses: f.losses || 0, pfp: f.pfp || null, card: f.card || null, level: f.level || 1, values: f.values || {}, joined: f.joined || '', theme: f.theme || '', discord: f.discord && typeof f.discord === 'object' ? f.discord : null
       }));
       save();
       socUpdate();

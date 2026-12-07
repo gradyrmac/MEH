@@ -31,7 +31,7 @@ export async function onRequestGet({ request, env }) {
       joined: pub.joined || '',
       theme: pub.theme || '',
       // Their Discord name, only when it is linked and they switched "Show my linked Discord" on.
-      discord: accepted && r.discord_id && pub.card && pub.card.discord ? (r.discord_name || 'Discord') : null,
+      discord: accepted && r.discord_id && pub.card && pub.card.discord ? { name: r.discord_name || 'Discord', id: String(r.discord_id) } : null,
       // 1v1 record against this friend, from finished challenges. Draws and void matches count for neither.
       wins: accepted ? rec.wins : 0,
       losses: accepted ? rec.losses : 0

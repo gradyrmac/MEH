@@ -32,7 +32,7 @@ export async function onRequestGet({ request, env }) {
   let discord = null, discordBonus = false;
   try {
     const d = await env.DB.prepare('SELECT discord_id, discord_name, discord_bonus FROM users WHERE id = ?').bind(user.id).first();
-    if (d && d.discord_id) discord = { name: d.discord_name || 'Discord' };
+    if (d && d.discord_id) discord = { name: d.discord_name || 'Discord', id: String(d.discord_id) };
     discordBonus = !!(d && d.discord_bonus);   // paid once ever; stays after unlinking
   } catch (e) { /* before the migration */ }
   return json({

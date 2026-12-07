@@ -37,6 +37,7 @@ function cleanPublic(p) {
   }
   const joined = typeof p.joined === 'string' ? p.joined.slice(0, 60) : '';
   const theme = typeof p.theme === 'string' ? p.theme.slice(0, 30) : '';
-  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card, values, joined, theme };
+  const badgeNames = card && Array.isArray(p.badgeNames) ? p.badgeNames.slice(0, 6).map((n) => String(n).slice(0, 40)) : [];
+  const out = { name: typeof p.name === 'string' ? p.name.slice(0, 60) : '', pfp, level: Math.max(1, Math.min(100, Number(p.level) || 1)), card, values, joined, theme, badgeNames };
   return JSON.stringify(out).length > 150000 ? { name: '', pfp: null, level: 1, card: null, values: {}, joined: '', theme: '' } : out;
 }

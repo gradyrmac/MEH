@@ -985,3 +985,6 @@ body.signed-in .pf-signed-only { display: contents; }
   .gate-mini .gate-btn { min-height: 110px; }
 }
 .pf-discord span b { font-size: inherit; font-family: inherit; }
+/* Discord button on a card: Discord's own round mark, same size as Challenge and Remove. */
+.fr-discord { overflow: hidden; background: transparent; border: 0; text-decoration: none; }
+.fr-discord img { width: 100%; height: 100%; display: block; border-radius: 50%; }
