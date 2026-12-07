@@ -92,7 +92,7 @@
         <ul>
           <li><b>Opening MEH:</b> ${R.BROT_SHARE_TEXT} of your daily XP, so ${n(R.DAILY_XP_BASE / R.BROT_DIVISOR)} Brots a day at first. There is no cap.</li>
           <li><b>Speedruns, quizzes and streaks:</b> your Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all your runs, so short runs count too.</li>
-          <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. The full list is below.</li>
+          <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. Discord Linked pays ${n(R.DISCORD_BROTS)} Brots instead, once ever: unlinking keeps them, and relinking never pays again. The full list is below.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>
         <p>There is no daily cap. Every run and every day adds to your totals, so playing more always pays more, but progress still takes time. Referrals pay Brots and XP to both people.</p>

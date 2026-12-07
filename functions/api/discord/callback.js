@@ -38,5 +38,11 @@ export async function onRequestGet({ request, env }) {
   const taken = await env.DB.prepare('SELECT id FROM users WHERE discord_id = ? AND id != ?').bind(id, user.id).first();
   if (taken) return done('taken');
   await env.DB.prepare('UPDATE users SET discord_id = ?, discord_name = ? WHERE id = ?').bind(id, name, user.id).run();
+  // The 500 Brot bonus, once ever: only if this account never had it AND this Discord account never paid out before
+  // (so unlinking and relinking, or moving one Discord between MEH accounts, never pays twice).
+  const fresh = await env.DB.prepare('INSERT OR IGNORE INTO discord_rewarded (discord_id, user_id, at) VALUES (?, ?, ?)').bind(id, user.id, Date.now()).run();
+  if (fresh.meta && fresh.meta.changes === 1) {
+    await env.DB.prepare('UPDATE users SET discord_bonus = ? WHERE id = ? AND discord_bonus IS NULL').bind(Date.now(), user.id).run();
+  }
   return done('linked');
 }

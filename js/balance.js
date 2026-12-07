@@ -37,6 +37,7 @@
   const REFERRAL_XP = 250;         // XP for each side of a referral (the person referred, and the person who referred)
   const REFERRAL_BROTS = 250;      // Brots for each side of a referral
   const FRUTIGER_PACK_BROTS = 1000; // Brots for verifying a school email
+  const DISCORD_BROTS = 500;       // Brots for linking Discord: paid once ever per account, and once ever per Discord account (the server decides)
 
   // Brots paid for each level you reach that has no named reward on the track. From each level up to the next tier.
   const BROT_TIERS = [
@@ -166,7 +167,7 @@
   const B = {
     MAX_LEVEL, LEVEL_BASE_XP, LEVEL_STEP_XP, levelCost, LEVEL_START, LEGACY_LEVEL_START, legacyLevel,
     RUN_XP_DIVISOR, BROT_DIVISOR, RUN_BROTS_DIVISOR, BROT_SHARE_TEXT, DAILY_XP_BASE, DAILY_XP_PER_WEEK,
-    BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS,
+    BADGE_XP, BADGE_BROTS, REFERRAL_XP, REFERRAL_BROTS, FRUTIGER_PACK_BROTS, DISCORD_BROTS,
     BADGE_GOALS, PRELUDE_ENDS, UNLOCK, LEGACY_UNLOCK, STAT_SLOTS, statSlots, BROT_TIERS, levelBrots,
     LEVEL_REWARDS, LEVEL_BADGES, BANNER_MAX_CHARS, PRICE, LEGACY_PRICE, LEVEL_THEMES, BADGE_THEMES, FRUTIGER_THEMES
   };

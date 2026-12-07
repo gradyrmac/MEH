@@ -22,7 +22,7 @@ async function world() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../functions/schema.sql', import.meta.url), 'utf8'));
   db.exec('ALTER TABLE users ADD COLUMN role TEXT; ALTER TABLE users ADD COLUMN referred_by INTEGER; ALTER TABLE users ADD COLUMN referred_at INTEGER;' +
-    'ALTER TABLE users ADD COLUMN discord_id TEXT; ALTER TABLE users ADD COLUMN discord_name TEXT;' +
+    'ALTER TABLE users ADD COLUMN discord_id TEXT; ALTER TABLE users ADD COLUMN discord_name TEXT; ALTER TABLE users ADD COLUMN discord_bonus INTEGER;' +
     'CREATE UNIQUE INDEX users_discord ON users (discord_id) WHERE discord_id IS NOT NULL;');
   for (const [u, t] of [['alice', 'tokA'], ['bob', 'tokB']]) {
     const id = Number(db.prepare("INSERT INTO users (username, display, pass_salt, pass_hash, created) VALUES (?, ?, 's', 'h', 0)").run(u, u).lastInsertRowid);
@@ -88,4 +88,25 @@ test('without the secret set in Cloudflare, linking says it is off', async () =>
   delete w.env.DISCORD_CLIENT_SECRET;
   const s = await start.onRequestGet({ request: get('/api/discord/start', 'meh_session=tokA'), env: w.env });
   assert.equal(new URL(s.headers.get('location')).searchParams.get('discord'), 'off');
+});
+
+test('the 500 Brot bonus is paid once ever: kept after unlinking, never again on relink, never for the same Discord on another account', async () => {
+  const w = await world();
+  const bonus = async (tok) => (await (await meApi.onRequestGet({ request: get('/api/me', 'meh_session=' + tok), env: w.env })).json()).discordBonus;
+  const unl = (tok) => unlink.onRequestPost({ request: new Request('https://myearhertz.com/api/discord/unlink', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'meh_session=' + tok }, body: '{}' }), env: w.env });
+  discordUser = { id: '111111111111111111', username: 'one' };
+  assert.equal(await linkAs(w, 'tokA'), 'linked');
+  assert.equal(await bonus('tokA'), true);
+  const firstAt = w.db.prepare("SELECT discord_bonus FROM users WHERE username = 'alice'").get().discord_bonus;
+  await unl('tokA');
+  assert.equal(await bonus('tokA'), true, 'unlinking keeps the Brots');
+  assert.equal(await linkAs(w, 'tokA'), 'linked');
+  assert.equal(w.db.prepare("SELECT discord_bonus FROM users WHERE username = 'alice'").get().discord_bonus, firstAt, 'relinking pays nothing new');
+  await unl('tokA');
+  assert.equal(await linkAs(w, 'tokB'), 'linked', 'bob links the same Discord after alice let it go');
+  assert.equal(await bonus('tokB'), false, 'but that Discord already paid out once');
+  discordUser = { id: '222222222222222222', username: 'two' };
+  await unl('tokA');
+  assert.equal(await linkAs(w, 'tokA'), 'linked', 'alice links a different Discord');
+  assert.equal(w.db.prepare("SELECT discord_bonus FROM users WHERE username = 'alice'").get().discord_bonus, firstAt, 'still only the one bonus on her account');
 });

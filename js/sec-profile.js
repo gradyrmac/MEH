@@ -485,11 +485,14 @@
   const STATUS_BADGES = ['bread', 'bakery', 'better', ...BAL.LEVEL_BADGES.map((b) => b.id)];
   // Brots for each badge, paid once while you hold it.
   const earnedBadges = () => BADGES.filter((b) => !STATUS_BADGES.includes(b.id) && hasBadge(b));
-  AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS, status: STATUS_BADGES.includes(b.id) }));
+  // Discord Linked pays its own one-time bonus (BAL.DISCORD_BROTS, from the server) instead of the usual badge Brots.
+  const ONE_TIME = { discord: () => BAL.DISCORD_BROTS };
+  const badgeBrots = (id) => (STATUS_BADGES.includes(id) ? 0 : ONE_TIME[id] ? ONE_TIME[id]() : BADGE_BROTS);
+  AT.badgeList = () => BADGES.map((b) => ({ name: b.name, desc: b.desc, brots: badgeBrots(b.id), status: STATUS_BADGES.includes(b.id) }));
   // XP: level progress. Streak XP, ear-run XP, badge XP and referral XP.
   const realEarned = () => Math.floor(ledger().xp + runXp() + econ().runXp + Math.floor((econ().score || 0) / BAL.RUN_XP_DIVISOR) + earnedBadges().length * BADGE_XP + (AT.refXp || 0));
   // Brots: the shop currency. Streak Brots, ear-run Brots and badge Brots. Spending never lowers either total.
-  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + Math.floor((econ().score || 0) / BAL.RUN_BROTS_DIVISOR) + earnedBadges().length * BADGE_BROTS + (AT.refBrots || 0));
+  const brotsEarned = () => Math.floor((ledger().brots || 0) + econ().runBrots + Math.floor((econ().score || 0) / BAL.RUN_BROTS_DIVISOR) + earnedBadges().filter((b) => !ONE_TIME[b.id]).length * BADGE_BROTS + (AT.discordBrots || 0) + (AT.refBrots || 0));
   const earned = () => (previewOn() ? Math.max(realEarned(), LEVEL_START[MAX_LEVEL]) : realEarned());
   // What you paid for each owned item. New purchases record their price. Older ones use the price they had then.
   const paidFor = (i) => { const p = ledger().paid || {}; if (p[i.id] != null) return p[i.id]; return BAL.LEGACY_PRICE[i.id] != null ? BAL.LEGACY_PRICE[i.id] : (i.price || 0); };
@@ -769,7 +772,7 @@
     el.innerHTML = P.discordLinked
       ? `<b>Discord</b><span>Linked as <b>${esc(P.discordName || 'Discord')}</b>. Friends see it on your card if you switch it on in Social.</span>
          <button class="btn sm" data-act="unlinkDiscord">Unlink</button>`
-      : `<b>Discord</b><span>Link your Discord to get the Discord Linked badge. MEH only sees your Discord name, never your messages or servers.</span>
+      : `<b>Discord</b><span>Link your Discord for the Discord Linked badge and ${BAL.DISCORD_BROTS} Brots (once). MEH only sees your Discord name, never your messages or servers.</span>
          <button class="btn sm go" data-act="linkDiscord">Link Discord</button>`;
   }
   AT.setDiscord = (d) => {
@@ -1758,7 +1761,7 @@
     const item = SHOP.find((i) => i.id === id);
     return item && item.price ? 'Buy it in the Shop.' : '';   // the price shows at the bottom of the block
   }
-  AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: STATUS_BADGES.includes(b.id) ? 0 : BADGE_BROTS }));
+  AT.indexBadges = () => BADGES.map((b) => ({ id: b.id, name: b.name, how: b.desc, ok: hasBadge(b), status: STATUS_BADGES.includes(b.id), brots: badgeBrots(b.id) }));
   AT.indexSkins = () => [
     { name: 'Free', ids: ['modern', 'moderndark'] },
     { name: 'Frutiger pack', ids: FRUTIGER },

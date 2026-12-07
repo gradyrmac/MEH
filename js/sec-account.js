@@ -279,6 +279,8 @@
     AT.refCount = state.user ? (Number(ref.referrals) || 0) : 0;
     // Referrals made before the launch event ended. The Prelude badge reads this.
     AT.preludeCount = state.user ? (Number(ref.prelude) || 0) : 0;
+    // The one-time Discord bonus. Kept after unlinking, never paid twice (the server records it).
+    AT.discordBrots = state.user && r.data.discordBonus ? B.DISCORD_BROTS : 0;
     // Linked Discord (the server is the only source, so the Discord Linked badge can't be faked).
     if (AT.setDiscord) AT.setDiscord(state.user ? r.data.discord || null : null);
     // Tester is a role the server gives. The Tester badge reads this flag.

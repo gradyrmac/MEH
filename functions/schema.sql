@@ -110,3 +110,6 @@ CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, created);
 -- ALTER TABLE users ADD COLUMN discord_id TEXT;
 -- ALTER TABLE users ADD COLUMN discord_name TEXT;
 -- CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users (discord_id) WHERE discord_id IS NOT NULL;
+-- ALTER TABLE users ADD COLUMN discord_bonus INTEGER;   -- when this account got the one-time Discord Brots
+-- Every Discord account that ever paid the bonus, so it can never pay again on any MEH account.
+CREATE TABLE IF NOT EXISTS discord_rewarded (discord_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, at INTEGER NOT NULL);
