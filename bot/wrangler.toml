@@ -1,0 +1,23 @@
+# The always-on MEH Discord bot: a Cloudflare Worker with one Durable Object that keeps the Discord Gateway
+# connection open (so the bot shows online and reads "+" commands). Deployed by Cloudflare Workers Builds
+# from this folder (root directory: bot). Secret it needs: DISCORD_BOT_TOKEN.
+name = "meh-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "GATEWAY"
+class_name = "Gateway"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gateway"]   # the free plan runs SQLite-backed Durable Objects
+
+[[d1_databases]]
+binding = "DB"
+database_name = "meh"
+database_id = "1c4dcd18-5e97-4677-ae9b-97b314d7f9e8"
+
+# Every minute: make sure the connection is up (reconnects after any restart within a minute).
+[triggers]
+crons = ["* * * * *"]

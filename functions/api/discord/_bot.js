@@ -16,8 +16,11 @@ export const COMMANDS = [
     options: [{ type: 6, name: 'member', description: 'Whose card (they must have linked Discord on MEH)', required: false }] },
   { name: 'top', description: 'Top 10 published Best Sonuscores on MEH', integration_types: [0, 1], contexts: [0, 1, 2] },
   { name: 'link', description: 'How to link your Discord to MEH', integration_types: [0, 1], contexts: [0, 1, 2] },
-  { name: 'meh', description: 'What MEH is, with a link', integration_types: [0, 1], contexts: [0, 1, 2] }
+  { name: 'meh', description: 'What MEH is, with a link', integration_types: [0, 1], contexts: [0, 1, 2] },
+  { name: 'help', description: 'Every MEH bot command', integration_types: [0, 1], contexts: [0, 1, 2] }
 ];
+// Typed commands in chat start with this (the always-on bot in bot/ reads them). Slash commands work too.
+export const PREFIX = '+';
 
 const parse = (t) => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };
 const reply = (data, ephemeral = false) => ({ type: 4, data: { ...data, flags: ephemeral ? 64 : 0, allowed_mentions: { parse: [] } } });
@@ -91,7 +94,17 @@ export async function answer(env, it) {
       description: 'Free ear training and music theory in your browser: intervals, chords, scales, tuning and perfect pitch, timed and scored with the Sonuscore. Plus 1v1 challenges with friends, a tuner, a metronome and a MIDI player.' }],
       components: [linkButton('Open MEH', SITE)] });
   }
-  return reply({ content: 'That command is not on MEH yet.' }, true);
+  if (name === 'help') {
+    return reply({ embeds: [{ title: 'MEH bot commands', color: BLURPLE,
+      description: [
+        '**/stats** or **+stats**: your MEH card. Add a member (**+stats @name**) for theirs.',
+        '**/top** or **+top**: top 10 published Best Sonuscores.',
+        '**/link** or **+link**: how to link Discord (500 Brots, once).',
+        '**/meh** or **+meh**: what MEH is.',
+        '**/help** or **+help**: this list.'
+      ].join('\n') }], components: [linkButton('Open MEH', SITE)] });
+  }
+  return reply({ content: 'That command is not on MEH yet. Try **+help**.' }, true);
 }
 
 // Checks Discord's Ed25519 signature on the request body.
