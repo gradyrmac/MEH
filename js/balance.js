@@ -35,7 +35,7 @@
   const BADGE_XP = 50;             // XP for each badge you hold
   const BADGE_BROTS = 50;          // Brots for each badge you hold, paid once
   const REFERRAL_XP = 250;         // XP for each side of a referral (the person referred, and the person who referred)
-  const REFERRAL_BROTS = 250;      // Brots for each side of a referral
+  const REFERRAL_BROTS = 500;      // Brots for each side of a referral
   const FRUTIGER_PACK_BROTS = 1000; // Brots for verifying a school email
   const DISCORD_BROTS = 500;       // Brots for linking Discord: paid once ever per account, and once ever per Discord account (the server decides)
 

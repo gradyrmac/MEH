@@ -1,11 +1,12 @@
 import { currentUser, sameText } from '../_lib.js';
 import { CLIENT_ID, redirectUri, STATE_COOKIE, back } from './_discord.js';
+import { setVerified } from './_roles.js';
 
 const CLEAR = `${STATE_COOKIE}=; Path=/api/discord; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
 // Step 2: Discord sends the player back here with a one-time code.
 // We swap the code for a token, read their Discord id and name once, save those two, and forget the token.
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const done = (result) => back(request, result, { 'set-cookie': CLEAR });
   if (url.searchParams.get('error')) return done('cancelled');
@@ -44,5 +45,8 @@ export async function onRequestGet({ request, env }) {
   if (fresh.meta && fresh.meta.changes === 1) {
     await env.DB.prepare('UPDATE users SET discord_bonus = ? WHERE id = ? AND discord_bonus IS NULL').bind(Date.now(), user.id).run();
   }
+  // In the MEH server: Unverified → Verified. Never holds up the redirect, and a Discord hiccup never breaks linking.
+  const roles = setVerified(env, id, true).catch(() => 0);
+  if (waitUntil) waitUntil(roles); else await roles;
   return done('linked');
 }

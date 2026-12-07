@@ -2,11 +2,13 @@
 // it heartbeats, shows the bot online with a status, and answers "+" commands in chat
 // with the same answers as the slash commands (functions/api/discord/_bot.js), read from the same D1 database.
 import { answer, PREFIX } from '../../functions/api/discord/_bot.js';
+import { onJoin } from '../../functions/api/discord/_roles.js';
 
 const GATEWAY = 'https://gateway.discord.gg/?v=10&encoding=json';
 const API = 'https://discord.com/api/v10';
-// GUILDS (1) + GUILD_MESSAGES (512) + DIRECT_MESSAGES (4096) + MESSAGE_CONTENT (32768, switched on in the Bot tab).
-export const INTENTS = 1 | 512 | 4096 | 32768;
+// GUILDS (1) + GUILD_MEMBERS (2, "Server Members Intent" in the Bot tab) + GUILD_MESSAGES (512) + DIRECT_MESSAGES (4096)
+// + MESSAGE_CONTENT (32768, "Message Content Intent" in the Bot tab).
+export const INTENTS = 1 | 2 | 512 | 4096 | 32768;
 const PRESENCE = { since: null, afk: false, status: 'online', activities: [{ name: 'ear training · +help', type: 0 }] };
 const COMMANDS = ['stats', 'top', 'link', 'meh', 'help'];
 
@@ -87,9 +89,13 @@ export class Gateway {
       setTimeout(() => this.connect(!!p.d), 2000);
     } else if (p.op === 0) {
       if (p.t === 'READY') { this.session = p.d.session_id; this.resumeUrl = p.d.resume_gateway_url; }
-      if (p.t === 'MESSAGE_CREATE') this.state.waitUntil ? this.state.waitUntil(this.onMessage(p.d)) : this.onMessage(p.d);
+      if (p.t === 'MESSAGE_CREATE') this.later(this.onMessage(p.d));
+      // Someone joined: Unverified, or Verified straight away if their Discord is already linked on MEH.
+      if (p.t === 'GUILD_MEMBER_ADD' && p.d && p.d.user && !p.d.user.bot) this.later(onJoin(this.env, p.d.guild_id, p.d.user.id).catch(() => null));
     }
   }
+
+  later(promise) { if (this.state.waitUntil) this.state.waitUntil(promise); return promise; }
 
   async onMessage(msg) {
     const it = parseCommand(msg);
