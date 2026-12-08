@@ -38,6 +38,11 @@
   // against a note you have memorised instead of hearing a fresh relationship each time, which is far easier, so the
   // difficulty is halved. Perfect pitch has no root to lock.
   const LOCKED_ROOT = 0.5;
+  // Inverted play makes a kind harder, so it raises the difficulty:
+  //   intervals: played downward (descending intervals are recognised less reliably than ascending ones),
+  //   chords: a random inversion each question (the root is no longer always the bass note, the strongest cue),
+  //   scales: played downward, from the top note.
+  const INVERTED = { intervals: 1.1, chords: 1.25, scales: 1.1 };
   const LENGTHS = [30, 60, 120];
   const GAPS = [0.15, 0.4, 0.8, 1.2];
   const NEXTS = [0, 600, 1200];
@@ -75,6 +80,7 @@
   const listOf = (cat) => (cat === 'intervals' ? SEMIS : cat === 'chords' ? CHORDS : cat === 'scales' ? SCALES : cat === 'pitch' || cat === 'tuning' ? OCTAVES : null);
   const octavePool = (cat) => cat === 'pitch' || cat === 'tuning';
   const lockedRoot = (cfg) => cfg.root != null;
+  const invertedOn = (cfg) => cfg.inv === true && !!INVERTED[cfg.cat];
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // The pool in its shared order, with duplicates removed. Returns null if any id is unknown.
@@ -103,7 +109,11 @@
       return { answer: pc, midi: (octave + 1) * 12 + pc };
     }
     const item = cfg.pool[pick(r, cfg.pool.length)];
-    return { answer: item, root: 60 + (lockedRoot(cfg) ? cfg.root : pick(r, 12)) };
+    const out = { answer: item, root: 60 + (lockedRoot(cfg) ? cfg.root : pick(r, 12)) };
+    // Chord inversions: 0 = root position, 1 = first, 2 = second, 3 = third (taken modulo the chord's note count).
+    // Drawn last, so runs without inversions draw exactly the same questions as before.
+    if (cfg.cat === 'chords' && invertedOn(cfg)) out.inv = pick(r, 4);
+    return out;
   }
 
   // Auditation draws one target note per round.
@@ -164,7 +174,8 @@
     const on = list.filter(([, v]) => v).length;
     const fine = fineness(cfg);
     const lock = lockedRoot(cfg) ? LOCKED_ROOT : 1;
-    return { value: (1 + (1.5 * on) / list.length) * fine * lock, on, of: list.length, list, fine, lock };
+    const inv = invertedOn(cfg) ? INVERTED[cfg.cat] : 1;
+    return { value: (1 + (1.5 * on) / list.length) * fine * lock * inv, on, of: list.length, list, fine, lock, inv };
   }
 
   // Information in one answer (bits). Zero at or below chance.
@@ -198,6 +209,7 @@
     if (!GAPS.includes(cfg.gap) || !NEXTS.includes(cfg.next)) return 'bad timing';
     if (!Number.isInteger(cfg.seed) || cfg.seed < 0 || cfg.seed > 0xffffffff) return 'bad seed';
     if (cfg.root != null && (cfg.cat === 'pitch' || !Number.isInteger(cfg.root) || cfg.root < 0 || cfg.root > 11)) return 'bad root';
+    if (cfg.inv != null && (typeof cfg.inv !== 'boolean' || !INVERTED[cfg.cat])) return 'bad inversion';
     if (octavePool(cfg.cat)) {
       if (cfg.just) return cfg.cat + ' has no just tuning';
       const octs = canonPool(cfg.cat, cfg.octaves);
@@ -338,7 +350,7 @@
     hardSettings, difficultyOf, bitsPerAnswer, scoreSpeed,
     audHardness, audCeiling, roundScore, scoreAud,
     lists: { TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
-    limits: { LOCKED_ROOT, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
+    limits: { LOCKED_ROOT, INVERTED, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SONU;

@@ -389,3 +389,20 @@ test('lock root: halves the difficulty, lowers the score, and is refused for per
   assert.equal(S.checkConfig(earCfg({ root: 1.5 })), 'bad root');
   assert.equal(S.checkConfig(earCfg({ root: 0 })), null);
 });
+
+test('inverted: valid only for intervals, chords and scales; raises the difficulty; chord inversions drawn last', () => {
+
+  const base = { game: 'ear', cat: 'chords', mode: 'speed', len: 60, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.4, next: 600, seed: 3, pool: S.canonPool('chords', ['maj', 'min']) };
+  const okBase = S.checkConfig(base);
+  assert.equal(S.checkConfig({ ...base, inv: true }), okBase);
+  assert.equal(S.checkConfig({ ...base, inv: 'yes' }), 'bad inversion');
+  const pitch = { ...base, cat: 'pitch', pool: undefined, octaves: [4] };
+  assert.equal(S.checkEar({ ...pitch, inv: true }), 'bad inversion');
+  assert.ok(Math.abs(S.difficultyOf({ ...base, inv: true }).value / S.difficultyOf(base).value - S.limits.INVERTED.chords) < 1e-9);
+  const a = S.draw(base, S.rng(9)), b = S.draw({ ...base, inv: true }, S.rng(9));
+  assert.equal(a.answer, b.answer); assert.equal(a.root, b.root, 'the inversion is drawn after the answer and root');
+  assert.equal(a.inv, undefined);
+  const r = S.rng(11), seen = new Set();
+  for (let i = 0; i < 200; i++) seen.add(S.draw({ ...base, inv: true }, r).inv);
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+});

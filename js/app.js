@@ -243,6 +243,35 @@
     )).join('')}</div>`;
   }
 
+  // Browser Back and Forward move between the picker and the rooms you opened.
+  // Each room you open (and the picker) is one step in the browser's history; the address stays the same.
+  let fromHistory = false;
+  function remember(state) {
+    if (fromHistory || !window.history || !history.pushState) return;
+    const cur = history.state;
+    if (cur && cur.meh && cur.v === state.v && cur.room === state.room && cur.mode === state.mode) return;
+    try {
+      const st = Object.assign({ meh: 1 }, state);
+      if (!cur || !cur.meh) history.replaceState(st, ''); else history.pushState(st, '');
+    } catch (e) { /* history blocked: Back just leaves the site, as before */ }
+  }
+  window.addEventListener('popstate', (e) => {
+    const st = e.state;
+    if (!st || !st.meh) return;
+    fromHistory = true;
+    try {
+      if (st.v === 'gate') { showGate(); return; }
+      if (AT.matchLocked && AT.matchLocked()) {   // a challenge run can't be left with Back either
+        AT.toast('Finish your challenge run first.');
+        history.pushState({ meh: 1, v: 'room', room: APP.room, mode: APP.mode }, '');
+        return;
+      }
+      if (st.mode) APP.mode = st.mode;
+      hideGate();
+      renderRoom(st.room);
+    } finally { fromHistory = false; }
+  });
+
   function renderRoom(id) {
     // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
     if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish your challenge run first.'); return; }
@@ -250,6 +279,7 @@
     const matchGame = AT.matchRoom ? AT.matchRoom() : null;
     if (id === 'match' && !matchGame) id = 'social';
     APP.room = id;
+    remember({ v: 'room', room: id, mode: APP.mode });
     document.body.classList.toggle('in-match', id === 'match');   // the Challenge room hides the tabs and the sound bar
     AT.readPalette();
     AT.clearMounts();
@@ -420,9 +450,20 @@
     const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
     return s.last === dayKey(today) || s.last === dayKey(yest) ? s.count : 0;
   }
+  // Like Snapchat's hourglass: a streak that has not been kept today yet says so, until you play something.
+  function streakAtRisk() {
+    try {
+      const s = JSON.parse(localStorage.getItem('tonewright.streak')) || {};
+      const t = new Date();
+      return s.count > 0 && s.last === dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
+    } catch (e) { return false; }
+  }
   function renderSplashStreak() {
     const line = $('splashStreak');
-    if (line) line.innerHTML = `<span class="streak-fire"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
+    if (!line) return;
+    const risk = streakAtRisk();
+    line.innerHTML = `<span class="streak-fire${risk ? ' at-risk' : ''}"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`
+      + (risk ? '<small class="streak-risk">⏳ Play anything today to keep it</small>' : '');
   }
   // Called whenever a tone plays or a mic starts. The first one each day counts the day toward the streak and credits today's XP.
   let usedDay = '';
@@ -431,11 +472,17 @@
     if (usedDay === today) return;
     usedDay = today;
     bumpStreak();
-    if (AT.creditDay) AT.creditDay();
-    renderSplashStreak();
-    // The streak and anything it unlocks show on the profile straight away.
-    AT.refresh();
+    // Signed in: the account's streak (same on every device) replaces this device's count first,
+    // so today's XP is credited with the right streak.
+    const finish = () => {
+      if (AT.creditDay) AT.creditDay();
+      renderSplashStreak();
+      // The streak and anything it unlocks show on the profile straight away.
+      AT.refresh();
+    };
+    if (AT.syncStreak) AT.syncStreak(true).then(finish, finish); else finish();
   };
+  AT.renderSplashStreak = renderSplashStreak;
 
   // Hard reset (Settings): drop the cached copies of this site's files, then reload. Progress, account and settings stay on this device.
   async function hardReset() {
@@ -488,6 +535,7 @@
     gate.classList.remove('leaving');
     gate.hidden = false;
     gate.classList.add('show');
+    remember({ v: 'gate' });
     gl.classList.add('hold');
     const to = gl.getBoundingClientRect();
     if (from && from.width) flyLogo(from, to, 720);
@@ -546,7 +594,10 @@
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.addEventListener('click', (e) => {
       const sum = e.target.closest && e.target.closest('summary');
-      if (!sum || !sum.parentElement || sum.parentElement.tagName !== 'DETAILS' || reduce) return;
+      if (!sum || !sum.parentElement || sum.parentElement.tagName !== 'DETAILS') return;
+      // Tool windows always stay open: their title bar is a heading, not a dropdown.
+      if (sum.parentElement.classList.contains('win')) { e.preventDefault(); return; }
+      if (reduce) return;
       const d = sum.parentElement;
       e.preventDefault();
       if (d._anim) { d._anim.cancel(); d._anim = null; }

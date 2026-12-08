@@ -310,6 +310,8 @@ function buildConfig(game, input) {
     gap: Number(input.gap),
     next: Number(input.next)
   };
+  // Inverted: intervals and scales downward, chords in random inversions.
+  if (input.inv === true && (cat === 'intervals' || cat === 'chords' || cat === 'scales')) cfg.inv = true;
   // Lock root: the same root note (0 = C) for every question. Perfect pitch has no root.
   if (input.root != null && input.root !== '' && cat !== 'pitch') {
     cfg.root = Number(input.root);
@@ -334,7 +336,7 @@ function settingsLabel(game, cfg) {
   if (game === 'aud') return `Auditation · 10 rounds · ${REF_NAMES[cfg.ref] || cfg.ref} · ${cfg.count}-second countdown`;
   const kind = KIND_NAMES[cfg.cat] || cfg.cat;
   const n = SONU.optionCount(cfg);
-  const lock = cfg.root != null ? ` · root locked on ${ROOT_NAMES[cfg.root]}` : '';
+  const lock = (cfg.inv ? (cfg.cat === 'chords' ? ' · inversions' : ' · downward') : '') + (cfg.root != null ? ` · root locked on ${ROOT_NAMES[cfg.root]}` : '');
   if (cfg.cat === 'tuning') return `Tuning speedrun · ${cfg.len} s · ${cfg.cents} cents · ${cfg.octaves.length} octaves · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${lock}`;
   const tuning = cfg.cat === 'pitch' ? '' : ` · ${cfg.just ? 'just tuning' : 'equal tuning'}`;
   return `${kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}${lock}`;

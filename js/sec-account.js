@@ -4,7 +4,8 @@
   const AT = window.AT;
   const B = window.MEH_BALANCE;   // rewards and referral amounts, see js/balance.js
   const esc = AT.esc;
-  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'tonewright.streak', 'meh.xp', 'meh.runxp', 'meh.econ', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
+  // The day streak is not here: the account keeps it on the server (AT.syncStreak), so devices can't overwrite each other.
+  const KEYS = ['meh.profile', 'meh.joined', 'meh.unlocks', 'meh.xp', 'meh.runxp', 'meh.econ', 'meh.stats', 'meh.theme', 'meh.master', 'meh.keys', 'meh.font'];
   const SAVE_EVERY = 60 * 1000;
 
   const state = { user: null, mode: 'signup', open: false, busy: false, lastSaved: '', timer: null, root: null, msg: '', referral: null, referOpen: false };
@@ -281,6 +282,8 @@
     AT.preludeCount = state.user ? (Number(ref.prelude) || 0) : 0;
     // The one-time Discord bonus. Kept after unlinking, never paid twice (the server records it).
     AT.discordBrots = state.user && r.data.discordBonus ? B.DISCORD_BROTS : 0;
+    // The account's day streak replaces this device's copy (signed in only).
+    if (state.user) AT.syncStreak(false).then(() => { if (AT.renderChip) AT.renderChip(); }, () => {});
     // Linked Discord (the server is the only source, so the Discord Linked badge can't be faked).
     if (AT.setDiscord) AT.setDiscord(state.user ? r.data.discord || null : null);
     // Tester is a role the server gives. The Tester badge reads this flag.
@@ -505,6 +508,22 @@
     }
   });
   AT.account = { state, push, saveName: accountApi.saveName };
+
+  // Day streak from the account (the same on every device). count: true also marks today as active.
+  // Writes the result into this device's streak, which the splash, XP and badges read.
+  const isoDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const plainDay = (iso) => { const [y, m, d] = iso.split('-').map(Number); return y + '-' + m + '-' + d; };   // this device's format
+  AT.syncStreak = async (count) => {
+    if (!state.user) return null;
+    const today = isoDay();
+    const r = count ? await api('streak', 'POST', { day: today }) : await api('streak?day=' + today);
+    if (!r.ok || !r.data || typeof r.data.count !== 'number') return null;
+    const yest = isoDay(new Date(Date.now() - 864e5));
+    const last = r.data.activeToday ? today : r.data.count > 0 ? yest : '';
+    try { localStorage.setItem('tonewright.streak', JSON.stringify({ last: last ? plainDay(last) : '', count: r.data.count, longest: r.data.longest || 0 })); } catch (e) { /* blocked */ }
+    if (AT.renderSplashStreak) AT.renderSplashStreak();
+    return r.data;
+  };
   AT.inboxBadgeSync = () => setBadge(inbox.unread);
   AT.refreshInbox = refreshInbox;
   AT.friends = {

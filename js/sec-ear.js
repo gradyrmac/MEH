@@ -51,6 +51,7 @@
     tuneOctaves: new Set([3, 4, 5]),   // tuning: which octaves the first note comes from
     cents: 20,                     // tuning: how far off a flat or sharp second note is
     root: null,                    // lock root: null for a random root each question, or a pitch class (0 = C)
+    inv: false,                    // inverted: intervals and scales downward, chords in random inversions
     pools: {
       intervals: new Set(BASE_SEMIS),
       chords: new Set(T.CHORDS.map((c) => c.id)),
@@ -122,11 +123,13 @@
   function kindSettings(cat) {
     const out = { melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next, just: octavePool(cat) ? false : E.just };
     if (E.root != null && cat !== 'pitch') out.root = E.root;   // lock root (perfect pitch has no root)
+    if (E.inv && INV_KINDS.includes(cat)) out.inv = true;        // inverted (raises the difficulty)
     if (cat === 'pitch') out.octaves = AT.sonu.canonPool('pitch', Array.from(E.octaves));
     else if (cat === 'tuning') { out.octaves = AT.sonu.canonPool('tuning', Array.from(E.tuneOctaves)); out.cents = E.cents; }
     else out.pool = AT.sonu.canonPool(cat, Array.from(E.pools[cat]));
     return out;
   }
+  const INV_KINDS = ['intervals', 'chords', 'scales'];
   // Enough items to ask a question.
   function startable(cfg) {
     if (octavePool(cfg.cat)) return cfg.octaves.length >= 1;
@@ -147,7 +150,8 @@
   function playInterval(cfg, root, semi) {
     const t = AT.ensureAudio().currentTime + 0.05;
     const rootHz = AT.hzFromMidi(root);
-    const topHz = rootHz * ratioOf(semi, cfg.just);
+    // Inverted: the second note is below the first (a descending interval).
+    const topHz = cfg.inv ? rootHz / ratioOf(semi, cfg.just) : rootHz * ratioOf(semi, cfg.just);
     if (cfg.melodic) {
       vox(rootHz, t, isPiano() ? 1.6 : cfg.gap, 0.16);
       vox(topHz, t + cfg.gap, isPiano() ? 1.6 : 1.2, 0.16);
@@ -162,9 +166,11 @@
   // there: before it the answer can't be known, so answering earlier is too early. Two scales or arpeggios that share
   // their first notes can only be told apart once they differ (major and minor at the 3rd note, dorian and natural
   // minor at the 6th). When the answer's notes all appear at the start of a longer item, it is only known at its last note.
-  function decisiveIndex(seqOf, pool, answer) {
-    const a = seqOf(answer);
-    const others = pool.filter((id) => id !== answer).map(seqOf);
+  // seqOf may give one sequence, or a list of them (every way an item can sound, like a chord's inversions).
+  function decisiveIndex(seqOf, pool, answer, played) {
+    const a = played || seqOf(answer);
+    const all = (x) => (Array.isArray(x[0]) ? x : [x]);
+    const others = pool.filter((id) => id !== answer).flatMap((id) => all(seqOf(id)));
     for (let k = 0; k < a.length; k++) {
       const told = others.every((b) => b.length <= k || b[k] !== a[k] || b.slice(0, k).some((x, i) => x !== a[i]));
       if (told) return k;
@@ -173,10 +179,21 @@
   }
   const chordSeq = (id) => T.CHORDS.find((c) => c.id === id).ints;
   const scaleSeq = (id) => T.scaleOffsets(T.SCALES.find((x) => x.id === id).steps);
+  // Inverted: scales come down from the top note, so they are compared from the top.
+  const scaleSeqDown = (id) => scaleSeq(id).slice().reverse();
+  // A chord in inversion k: its lowest k notes move up an octave. As semitones above the new bass note.
+  function invertInts(ints, k) {
+    const n = ints.length, kk = ((k % n) + n) % n;
+    const up = ints.map((x, i) => (i < kk ? x + 12 : x)).sort((a, b) => a - b);
+    return up.map((x) => x - up[0]);
+  }
+  const chordInversions = (id) => { const ints = chordSeq(id); return ints.map((_, k) => invertInts(ints, k)); };
 
-  function playChord(cfg, root, chord) {
+  function playChord(cfg, root, chord, inv) {
     const t = AT.ensureAudio().currentTime + 0.05;
-    const freqs = T.chordHz(AT.hzFromMidi(root), chord, cfg.just);
+    // Inversion: the lowest notes move up an octave, so another chord tone is in the bass. Played lowest to highest.
+    const k = cfg.inv ? (inv || 0) % chord.ints.length : 0;
+    const freqs = T.chordHz(AT.hzFromMidi(root), chord, cfg.just).map((f, i) => (i < k ? f * 2 : f)).sort((a, b) => a - b);
     freqs.forEach((f, i) => {
       if (cfg.arp) {
         const last = i === freqs.length - 1;
@@ -185,19 +202,22 @@
         vox(f, t, 2.2, 0.12);
       }
     });
-    return cfg.arp ? t + decisiveIndex(chordSeq, cfg.pool, chord.id) * cfg.gap : t;
+    if (!cfg.arp) return t;
+    // With inversions the answer is only known once the notes tell it apart from every inversion of the others.
+    return t + (cfg.inv ? decisiveIndex(chordInversions, cfg.pool, chord.id, invertInts(chord.ints, k)) : decisiveIndex(chordSeq, cfg.pool, chord.id)) * cfg.gap;
   }
 
   function playScale(cfg, root, sc) {
     const t = AT.ensureAudio().currentTime + 0.05;
-    const offs = T.scaleOffsets(sc.steps);
+    const up = T.scaleOffsets(sc.steps);
+    const offs = cfg.inv ? up.slice().reverse() : up;   // inverted: from the top note down
     offs.forEach((o, i) => {
       const last = i === offs.length - 1;
       // Just scales use the same ratios as the intervals, measured from the root. Equal scales use semitones.
       const hz = cfg.just && INT_BY[o] ? AT.hzFromMidi(root) * INT_BY[o].n / INT_BY[o].d : AT.hzFromMidi(root + o);
       vox(hz, t + i * cfg.gap, isPiano() || last ? 1.0 : cfg.gap, 0.15);
     });
-    return t + decisiveIndex(scaleSeq, cfg.pool, sc.id) * cfg.gap;
+    return t + decisiveIndex(cfg.inv ? scaleSeqDown : scaleSeq, cfg.pool, sc.id) * cfg.gap;
   }
 
   // One question from the run's seeded list. The server draws the same list to check a challenge.
@@ -241,7 +261,7 @@
       return {
         answer: d.answer,
         options: cfg.pool.map((id) => ({ id, label: T.CHORDS.find((c) => c.id === id).name })),
-        play: () => playChord(cfg, d.root, chord)
+        play: () => playChord(cfg, d.root, chord, d.inv)
       };
     }
     const sc = T.SCALES.find((s) => s.id === d.answer);
@@ -415,7 +435,8 @@
 
   function setupLine(cfg = configNow()) {
     const lock = cfg.root != null ? ' · root locked on ' + (E.flats ? T.FLAT : T.SHARP)[cfg.root] : '';
-    return setupBase(cfg) + lock;
+    const inv = cfg.inv ? (cfg.cat === 'chords' ? ' · inversions' : ' · downward') : '';
+    return setupBase(cfg) + inv + lock;
   }
   function setupBase(cfg) {
     const tune = cfg.just ? 'Just' : 'Equal';
@@ -709,6 +730,16 @@
     if (mel) mel.closest('.ear-set').style.display = E.cat === 'intervals' ? '' : 'none';
     if (arp) arp.closest('.ear-set').style.display = E.cat === 'chords' ? '' : 'none';
     const km = q1('[data-role="keymode"]'); if (km) km.checked = E.keymode;
+    // Inverted: only intervals, chords and scales. The hint says what it does for this kind.
+    const inv = q1('[data-role="inv"]');
+    if (inv) {
+      inv.checked = E.inv;
+      inv.closest('.ear-set').style.display = INV_KINDS.includes(E.cat) ? '' : 'none';
+      const B = AT.sonu.limits.INVERTED;
+      q1('[data-role="invHint"]').textContent = E.cat === 'chords'
+        ? `(random inversions, ×${B.chords} difficulty)` : E.cat === 'intervals'
+        ? `(downward, ×${B.intervals} difficulty)` : `(top note down, ×${B.scales} difficulty)`;
+    }
     // Root: random each question, or locked to one note. Perfect pitch has no root.
     const rootRow = q1('[data-role="rootRow"]');
     if (rootRow) {
@@ -861,6 +892,7 @@
       if (E.run && E.run.match) return;
       if (e.target.dataset.role === 'melodic') E.melodic = e.target.checked;
       if (e.target.dataset.role === 'arp') E.arp = e.target.checked;
+      if (e.target.dataset.role === 'inv') E.inv = e.target.checked;
       if (e.target.dataset.role === 'keymode') { E.keymode = e.target.checked; E.listen = null; }
       E.queued = null;
       AT.refresh();
@@ -923,6 +955,7 @@
     if (tOcts.length) E.tuneOctaves = new Set(tOcts);
     if (CENT_OPTS.some(([v]) => v === +o.cents)) E.cents = +o.cents;
     E.root = Number.isInteger(o.root) && o.root >= 0 && o.root <= 11 ? o.root : null;
+    E.inv = o.inv === true;
     const ints = (o.intervals || []).map(Number).filter((n) => INT_BY[n]);
     if (ints.length) E.pools.intervals = new Set(ints);
     const chords = (o.chords || []).filter((id) => T.CHORDS.some((c) => c.id === id));
@@ -935,7 +968,7 @@
     return {
       cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
       instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves),
-      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root,
+      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv,
       intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
     };
   }
@@ -953,6 +986,7 @@
         tuneOctaves: match.cfg.cat === 'tuning' ? match.cfg.octaves : Array.from(E.tuneOctaves),
         cents: match.cfg.cat === 'tuning' ? match.cfg.cents : E.cents,
         root: match.cfg.root != null ? match.cfg.root : null,
+        inv: match.cfg.inv === true,
         intervals: match.cfg.cat === 'intervals' ? match.cfg.pool : Array.from(E.pools.intervals),
         chords: match.cfg.cat === 'chords' ? match.cfg.pool : Array.from(E.pools.chords),
         scales: match.cfg.cat === 'scales' ? match.cfg.pool : Array.from(E.pools.scales)
@@ -1007,6 +1041,7 @@
             <div class="ear-set"><span class="muted">Tuning</span><div class="seg" data-role="tune"></div></div>
             <div class="ear-set"><label class="chk"><input type="checkbox" data-role="melodic" ${E.melodic ? 'checked' : ''}> One after another</label></div>
             <div class="ear-set"><label class="chk"><input type="checkbox" data-role="arp" ${E.arp ? 'checked' : ''}> Arpeggiate chords</label></div>
+            <div class="ear-set ear-invrow"><label class="chk"><input type="checkbox" data-role="inv" ${E.inv ? 'checked' : ''}> Inverted <span class="muted" data-role="invHint"></span></label></div>
             <div class="ear-set" data-role="gapRow"><span class="muted">Gap between notes</span><div class="seg" data-role="gap"></div></div>
             <div class="ear-set ear-rootrow" data-role="rootRow"><span class="muted">Root</span><div class="seg" data-role="rootMode"></div><div class="seg ear-rootnotes" data-role="rootNote"></div><small class="muted">Locking the root halves the difficulty, so it lowers the Sonuscore.</small></div>
             <div class="ear-set"><span class="muted">Next question after</span><div class="seg" data-role="next"></div></div>
@@ -1070,7 +1105,7 @@
       AT.halt(GROUP);
       E.cat = 'intervals'; E.mode = 'quiz'; E.len = 60; E.count = 25; E.just = false; E.melodic = true; E.arp = false; E.gap = 0.4; E.next = 0;
       E.octaves = new Set([3, 4, 5]);
-      E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null;
+      E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null; E.inv = false;
       E.pools.intervals = new Set(BASE_SEMIS);
       E.pools.chords = new Set(T.CHORDS.map((c) => c.id));
       E.pools.scales = new Set(DEFAULT_SCALES);

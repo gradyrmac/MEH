@@ -113,3 +113,6 @@ CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, created);
 -- ALTER TABLE users ADD COLUMN discord_bonus INTEGER;   -- when this account got the one-time Discord Brots
 -- Every Discord account that ever paid the bonus, so it can never pay again on any MEH account.
 CREATE TABLE IF NOT EXISTS discord_rewarded (discord_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, at INTEGER NOT NULL);
+
+-- Day streaks: one row per player per local day they were active. The streak is counted from these (functions/api/streak.js).
+CREATE TABLE IF NOT EXISTS streak_days (user_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));

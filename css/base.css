@@ -198,6 +198,9 @@ details.win > summary {
   border-radius: var(--radius) var(--radius) 0 0; text-shadow: 0 1px 2px rgba(0,0,0,.35);
 }
 details.win > summary::-webkit-details-marker { display: none; }
+/* Tool windows always stay open, so their title bar is a plain heading (no arrow, no pointer). */
+details.win > summary { cursor: default; }
+details.win > summary::before { display: none; }
 details.win > summary::before { content: ""; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; }
 details.win[open] > summary::before { transform: rotate(90deg); }
 details.win > .body {
@@ -490,3 +493,6 @@ canvas.roll { border-radius: var(--radius-xs); }
 .site-foot { margin: 28px 0 12px; text-align: center; font-size: 12px; color: var(--text-dim); }
 .site-foot a { color: inherit; }
 body.in-match .site-foot { display: none; }
+/* Streak not kept yet today: a soft reminder under the flame. */
+.streak-risk { display: block; margin-top: 4px; font-size: 12px; color: var(--text-dim); }
+.streak-fire.at-risk img { opacity: .55; }

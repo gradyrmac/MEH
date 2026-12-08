@@ -1312,7 +1312,7 @@
     const aud0 = AT.audMatch.setup();
     const st = {
       game: 'intervals', len: 30, instr: 'piano', mode: 'live',
-      just: !!base.just, melodic: base.melodic !== false, arp: !!base.arp, gap: base.gap, next: base.next,
+      just: !!base.just, melodic: base.melodic !== false, arp: !!base.arp, gap: base.gap, next: base.next, inv: base.inv === true,
       pools: {
         intervals: new Set(own('intervals').pool || []),
         chords: new Set(own('chords').pool || []),
@@ -1334,6 +1334,7 @@
       else if (cat === 'tuning') { c.octaves = AT.sonu.canonPool('tuning', Array.from(st.tuneOctaves)) || []; c.cents = st.cents; c.just = false; }
       else c.pool = AT.sonu.canonPool(cat, Array.from(st.pools[cat])) || [];
       if (st.root != null && cat !== 'pitch') c.root = st.root;   // lock root
+      if (st.inv && (cat === 'intervals' || cat === 'chords' || cat === 'scales')) c.inv = true;   // inverted
       return c;
     };
     const problem = (c) => {
@@ -1371,6 +1372,8 @@
         html += row(g === 'pitch' || g === 'tuning' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
         if (g === 'intervals') html += row('Notes', seg('melodic', [[1, 'One after another'], [0, 'Together']], st.melodic ? 1 : 0));
         if (g === 'chords') html += row('Chords', seg('arp', [[0, 'Together'], [1, 'Arpeggiated']], st.arp ? 1 : 0));
+        if (g === 'intervals' || g === 'chords' || g === 'scales') html += row('Inverted', seg('inv', [[0, 'Off'], [1, 'On']], st.inv ? 1 : 0),
+          st.inv ? (g === 'chords' ? 'Random inversions. Harder, so it raises the difficulty.' : 'Played downward. Harder, so it raises the difficulty.') : '');
         if ((g === 'intervals' && st.melodic) || (g === 'chords' && st.arp) || g === 'scales' || g === 'tuning') html += row('Gap between notes', seg('gap', C.gaps, st.gap));
         if (g !== 'pitch' && g !== 'tuning') html += row('Tuning', seg('just', [[0, 'Equal'], [1, 'Just']], st.just ? 1 : 0));
         html += row('Next question', seg('next', C.nexts, st.next));
@@ -1408,6 +1411,7 @@
       else if (k === 'mode') st.mode = v;
       else if (k === 'melodic') st.melodic = v === '1';
       else if (k === 'arp') st.arp = v === '1';
+      else if (k === 'inv') st.inv = v === '1';
       else if (k === 'just') st.just = v === '1';
       else if (k === 'gap') st.gap = Number(v);
       else if (k === 'next') st.next = Number(v);
@@ -1432,7 +1436,7 @@
       if (problem(c)) return;
       const aud = c.game === 'aud';
       const config = aud ? { ref: c.ref, count: c.count, instr: c.instr }
-        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves, cents: c.cents, root: c.root };
+        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves, cents: c.cents, root: c.root, inv: c.inv === true };
       err.hidden = true;
       sendBtn.disabled = true;
       const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode: st.mode, config });
