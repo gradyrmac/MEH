@@ -390,19 +390,29 @@ test('lock root: halves the difficulty, lowers the score, and is refused for per
   assert.equal(S.checkConfig(earCfg({ root: 0 })), null);
 });
 
-test('inverted: valid only for intervals, chords and scales; raises the difficulty; chord inversions drawn last', () => {
-
-  const base = { game: 'ear', cat: 'chords', mode: 'speed', len: 60, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.4, next: 600, seed: 3, pool: S.canonPool('chords', ['maj', 'min']) };
-  const okBase = S.checkConfig(base);
-  assert.equal(S.checkConfig({ ...base, inv: true }), okBase);
-  assert.equal(S.checkConfig({ ...base, inv: 'yes' }), 'bad inversion');
-  const pitch = { ...base, cat: 'pitch', pool: undefined, octaves: [4] };
-  assert.equal(S.checkEar({ ...pitch, inv: true }), 'bad inversion');
-  assert.ok(Math.abs(S.difficultyOf({ ...base, inv: true }).value / S.difficultyOf(base).value - S.limits.INVERTED.chords) < 1e-9);
-  const a = S.draw(base, S.rng(9)), b = S.draw({ ...base, inv: true }, S.rng(9));
-  assert.equal(a.answer, b.answer); assert.equal(a.root, b.root, 'the inversion is drawn after the answer and root');
-  assert.equal(a.inv, undefined);
-  const r = S.rng(11), seen = new Set();
-  for (let i = 0; i < 200; i++) seen.add(S.draw({ ...base, inv: true }, r).inv);
-  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+test('inverted and inversions: downward for intervals and scales; chords take an inversion pool, scored by the mix', () => {
+  const base = { game: 'ear', cat: 'chords', mode: 'speed', len: 60, instr: 'wave', just: false, melodic: true, arp: false, gap: 0.4, next: 600, seed: 3, pool: S.canonPool('chords', ['maj', 'min', 'maj7']) };
+  const ok = S.checkConfig(base);
+  assert.equal(S.checkConfig({ ...base, invs: [0, 1, 2, 3] }), ok);
+  assert.equal(S.checkConfig({ ...base, inv: true }), 'bad inversion', 'chords use the pool, not the toggle');
+  assert.equal(S.checkConfig({ ...base, invs: [0] }), 'bad inversions', 'root only means no inversions');
+  assert.equal(S.checkConfig({ ...base, invs: [2, 1] }), 'bad inversions', 'must be in order');
+  assert.equal(S.checkConfig({ ...base, invs: [4] }), 'bad inversions');
+  const iv = { ...base, cat: 'intervals', pool: S.lists.SEMIS.slice(0, 13) };
+  assert.equal(S.checkConfig({ ...iv, invs: [1] }), 'bad inversions');
+  assert.ok(Math.abs(S.difficultyOf({ ...iv, inv: true }).value / S.difficultyOf(iv).value - 1.1) < 1e-9);
+  // Difficulty grows with each inversion and with the mix; a third inversion counts for the sevenths' share.
+  const f = (invs, pool = ['maj', 'min']) => S.chordInvFactor({ cat: 'chords', pool, invs });
+  assert.ok(f([1]) < f([0, 1]) && f([0, 1]) < f([0, 1, 2]));
+  assert.equal(f([0, 1, 2, 3]), f([0, 1, 2]), 'triads have no third inversion');
+  assert.ok(f([0, 1, 2, 3], ['maj7', 'dom7']) > f([0, 1, 2, 3], ['maj', 'maj7']));
+  assert.ok(f([0, 1, 2, 3], ['maj7']) < 1.4, 'not overpowered');
+  // Draws: answer and root unchanged; each inversion is one the chord has, from the chosen ones.
+  const a = S.draw(base, S.rng(9)), b = S.draw({ ...base, invs: [1, 2, 3] }, S.rng(9));
+  assert.equal(a.answer, b.answer); assert.equal(a.root, b.root); assert.equal(a.inv, undefined);
+  const r = S.rng(11);
+  for (let i = 0; i < 300; i++) {
+    const d = S.draw({ ...base, invs: [1, 3] }, r);
+    assert.ok(d.answer === 'maj7' ? [1, 3].includes(d.inv) : d.inv === 1);
+  }
 });

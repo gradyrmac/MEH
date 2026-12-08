@@ -496,3 +496,21 @@ body.in-match .site-foot { display: none; }
 /* Streak not kept yet today: a soft reminder under the flame. */
 .streak-risk { display: block; margin-top: 4px; font-size: 12px; color: var(--text-dim); }
 .streak-fire.at-risk img { opacity: .55; }
+
+/* Room info: a small round "i" at the top right of the room's first window; its text opens under the title. */
+.win.has-info { position: relative; }
+.info-btn { position: absolute; top: 7px; right: 10px; z-index: 2; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; font: italic 700 14px/1 Georgia, 'Times New Roman', serif; cursor: pointer;
+  background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-edge); }
+.info-btn.on { background: var(--go); color: var(--go-text); border-color: var(--go-edge); }
+.info-pop { margin: 0; padding: 12px 16px; background: var(--card); border: 1px solid var(--panel-edge); border-top: 0; color: var(--text); line-height: 1.55; font-size: 14px; }
+.info-pop p { margin: 0; }
+/* A window whose title would only repeat the room name has no title bar. */
+details.win.win-notitle > summary { display: none; }
+details.win.win-notitle > .body, details.win.win-notitle > .info-pop:first-of-type { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+details.win.win-notitle > .body { border-top: 1px solid var(--panel-edge); }
+details.win.win-notitle.has-info > .body { padding-top: 40px; }
+details.win.win-notitle > .info-pop + .body { padding-top: 16px; }
+details.win.win-notitle > .info-pop { padding-right: 46px; border-top: 1px solid var(--panel-edge); }
+details.win > .info-pop:not([hidden]) + .body { border-top-left-radius: 0; border-top-right-radius: 0; border-top: none; }
+.info-pop { padding-right: 46px; }

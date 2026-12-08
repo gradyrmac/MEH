@@ -51,7 +51,8 @@
     tuneOctaves: new Set([3, 4, 5]),   // tuning: which octaves the first note comes from
     cents: 20,                     // tuning: how far off a flat or sharp second note is
     root: null,                    // lock root: null for a random root each question, or a pitch class (0 = C)
-    inv: false,                    // inverted: intervals and scales downward, chords in random inversions
+    inv: false,                    // inverted: intervals and scales played downward
+    invs: new Set([0]),            // chord inversions to use: 0 root position, 1 first, 2 second, 3 third (sevenths)
     pools: {
       intervals: new Set(BASE_SEMIS),
       chords: new Set(T.CHORDS.map((c) => c.id)),
@@ -124,12 +125,14 @@
     const out = { melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next, just: octavePool(cat) ? false : E.just };
     if (E.root != null && cat !== 'pitch') out.root = E.root;   // lock root (perfect pitch has no root)
     if (E.inv && INV_KINDS.includes(cat)) out.inv = true;        // inverted (raises the difficulty)
+    if (cat === 'chords') { const v = [...E.invs].sort((a, b) => a - b); if (v.length && !(v.length === 1 && v[0] === 0)) out.invs = v; }
     if (cat === 'pitch') out.octaves = AT.sonu.canonPool('pitch', Array.from(E.octaves));
     else if (cat === 'tuning') { out.octaves = AT.sonu.canonPool('tuning', Array.from(E.tuneOctaves)); out.cents = E.cents; }
     else out.pool = AT.sonu.canonPool(cat, Array.from(E.pools[cat]));
     return out;
   }
-  const INV_KINDS = ['intervals', 'chords', 'scales'];
+  const INV_KINDS = ['intervals', 'scales'];
+  const INV_NAMES = ['Root', '1st', '2nd', '3rd'];
   // Enough items to ask a question.
   function startable(cfg) {
     if (octavePool(cfg.cat)) return cfg.octaves.length >= 1;
@@ -187,12 +190,11 @@
     const up = ints.map((x, i) => (i < kk ? x + 12 : x)).sort((a, b) => a - b);
     return up.map((x) => x - up[0]);
   }
-  const chordInversions = (id) => { const ints = chordSeq(id); return ints.map((_, k) => invertInts(ints, k)); };
 
   function playChord(cfg, root, chord, inv) {
     const t = AT.ensureAudio().currentTime + 0.05;
     // Inversion: the lowest notes move up an octave, so another chord tone is in the bass. Played lowest to highest.
-    const k = cfg.inv ? (inv || 0) % chord.ints.length : 0;
+    const k = (inv || 0) % chord.ints.length;
     const freqs = T.chordHz(AT.hzFromMidi(root), chord, cfg.just).map((f, i) => (i < k ? f * 2 : f)).sort((a, b) => a - b);
     freqs.forEach((f, i) => {
       if (cfg.arp) {
@@ -204,7 +206,10 @@
     });
     if (!cfg.arp) return t;
     // With inversions the answer is only known once the notes tell it apart from every inversion of the others.
-    return t + (cfg.inv ? decisiveIndex(chordInversions, cfg.pool, chord.id, invertInts(chord.ints, k)) : decisiveIndex(chordSeq, cfg.pool, chord.id)) * cfg.gap;
+    if (!cfg.invs) return t + decisiveIndex(chordSeq, cfg.pool, chord.id) * cfg.gap;
+    // Any chosen inversion of the other chords could be playing, so compare against all of them.
+    const shapes = (id) => { const ints = chordSeq(id); return cfg.invs.filter((i) => i < ints.length).map((i) => invertInts(ints, i)); };
+    return t + decisiveIndex(shapes, cfg.pool, chord.id, invertInts(chord.ints, k)) * cfg.gap;
   }
 
   function playScale(cfg, root, sc) {
@@ -435,7 +440,7 @@
 
   function setupLine(cfg = configNow()) {
     const lock = cfg.root != null ? ' · root locked on ' + (E.flats ? T.FLAT : T.SHARP)[cfg.root] : '';
-    const inv = cfg.inv ? (cfg.cat === 'chords' ? ' · inversions' : ' · downward') : '';
+    const inv = (cfg.inv ? ' · downward' : '') + (cfg.invs ? ' · inversions: ' + cfg.invs.map((i) => INV_NAMES[i].toLowerCase()).join(', ') : '');
     return setupBase(cfg) + inv + lock;
   }
   function setupBase(cfg) {
@@ -723,22 +728,31 @@
     if (instr) instr.innerHTML = AT.instrSeg(GROUP);
     const mel = q1('[data-role="melodic"]'); if (mel) mel.checked = E.melodic;
     const arp = q1('[data-role="arp"]'); if (arp) arp.checked = E.arp;
-    const gapRow = q1('[data-role="gapRow"]');
-    if (gapRow) gapRow.style.display = (E.cat === 'intervals' && E.melodic) || (E.cat === 'chords' && E.arp) || E.cat === 'scales' || E.cat === 'tuning' ? '' : 'none';
+    const show = (role, on) => { const r = q1(`[data-role="${role}"]`); if (r) r.style.display = on ? '' : 'none'; };
+    show('gapRow', (E.cat === 'intervals' && E.melodic) || (E.cat === 'chords' && E.arp) || E.cat === 'scales' || E.cat === 'tuning');
     // Settings that do nothing for this kind are hidden (just tuning, one after another, arpeggios).
-    const tuneRow = q1('[data-role="tune"]'); if (tuneRow) tuneRow.parentElement.style.display = octavePool(E.cat) ? 'none' : '';
-    if (mel) mel.closest('.ear-set').style.display = E.cat === 'intervals' ? '' : 'none';
-    if (arp) arp.closest('.ear-set').style.display = E.cat === 'chords' ? '' : 'none';
+    show('tuneRow', !octavePool(E.cat));
+    show('melodicRow', E.cat === 'intervals');
+    show('arpRow', E.cat === 'chords');
+    // Chord inversions: pick which ones can come up. The third inversion only exists for seventh chords.
+    show('invsRow', E.cat === 'chords');
+    const invsBox = q1('[data-role="invs"]');
+    if (invsBox && E.cat === 'chords') {
+      const pool = [...E.pools.chords];
+      const has7 = pool.some((c) => AT.sonu.lists.SEVENTHS.includes(c));
+      invsBox.innerHTML = INV_NAMES.map((n, i) => `<button class="chip${E.invs.has(i) ? ' on' : ''}" data-act="invs" data-v="${i}"${i === 3 && !has7 ? ' disabled title="Sevenths only"' : ''}>${n}</button>`).join('');
+      const v = [...E.invs].sort((a, b) => a - b);
+      const f = AT.sonu.chordInvFactor({ cat: 'chords', pool: AT.sonu.canonPool('chords', pool) || [], invs: v.length === 1 && v[0] === 0 ? null : v });
+      q1('[data-role="invsHint"]').textContent = f > 1.0001 ? `×${f.toFixed(2)} difficulty. More inversions, and more of a mix, score higher.` : 'Root position only. Pick inversions to make it harder (and score higher).';
+    }
     const km = q1('[data-role="keymode"]'); if (km) km.checked = E.keymode;
-    // Inverted: only intervals, chords and scales. The hint says what it does for this kind.
+    // Inverted: intervals and scales are played downward.
     const inv = q1('[data-role="inv"]');
-    if (inv) {
+    show('invRow', INV_KINDS.includes(E.cat));
+    if (inv && INV_KINDS.includes(E.cat)) {
       inv.checked = E.inv;
-      inv.closest('.ear-set').style.display = INV_KINDS.includes(E.cat) ? '' : 'none';
-      const B = AT.sonu.limits.INVERTED;
-      q1('[data-role="invHint"]').textContent = E.cat === 'chords'
-        ? `(random inversions, ×${B.chords} difficulty)` : E.cat === 'intervals'
-        ? `(downward, ×${B.intervals} difficulty)` : `(top note down, ×${B.scales} difficulty)`;
+      q1('[data-role="invText"]').textContent = E.cat === 'intervals' ? 'Play downward' : 'Play from the top note down';
+      q1('[data-role="invHint"]').textContent = `×${AT.sonu.limits.INVERTED[E.cat]} difficulty`;
     }
     // Root: random each question, or locked to one note. Perfect pitch has no root.
     const rootRow = q1('[data-role="rootRow"]');
@@ -761,6 +775,7 @@
     }
     const pool = q1('[data-role="pool"]'); if (pool) pool.innerHTML = poolHTML();
     const count = q1('[data-role="poolCount"]'); if (count) count.textContent = poolCount();
+    const sum = q1('[data-role="poolSum"]'); if (sum) sum.textContent = '· ' + poolCount();
     const start = q1('[data-role="startBtn"]');
     if (start) { start.textContent = E.run ? 'Stop' : 'Start'; start.disabled = !!(E.run && E.run.match); }
     const banner = q1('[data-role="matchBanner"]');
@@ -850,6 +865,11 @@
       else if (act === 'cents') { E.cents = +b.dataset.v; E.queued = null; }
       else if (act === 'rootMode') { E.root = b.dataset.v === 'locked' ? (E.root == null ? 0 : E.root) : null; E.queued = null; }
       else if (act === 'rootNote') { E.root = +b.dataset.v; E.queued = null; }
+      else if (act === 'invs') {
+        const v = +b.dataset.v;
+        if (E.invs.has(v)) { if (E.invs.size > 1) E.invs.delete(v); } else E.invs.add(v);
+        E.queued = null;
+      }
       else if (act === 'tuneOctave') {
         const o = +b.dataset.id;
         if (E.tuneOctaves.has(o)) { if (E.tuneOctaves.size > 1) E.tuneOctaves.delete(o); else AT.toast('Keep at least one octave'); }
@@ -956,6 +976,8 @@
     if (CENT_OPTS.some(([v]) => v === +o.cents)) E.cents = +o.cents;
     E.root = Number.isInteger(o.root) && o.root >= 0 && o.root <= 11 ? o.root : null;
     E.inv = o.inv === true;
+    E.invs = new Set(Array.isArray(o.invs) && o.invs.length ? o.invs.filter((i) => [0, 1, 2, 3].includes(i)) : [0]);
+    if (!E.invs.size) E.invs.add(0);
     const ints = (o.intervals || []).map(Number).filter((n) => INT_BY[n]);
     if (ints.length) E.pools.intervals = new Set(ints);
     const chords = (o.chords || []).filter((id) => T.CHORDS.some((c) => c.id === id));
@@ -968,7 +990,7 @@
     return {
       cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
       instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves),
-      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv,
+      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv, invs: [...E.invs],
       intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
     };
   }
@@ -987,6 +1009,7 @@
         cents: match.cfg.cat === 'tuning' ? match.cfg.cents : E.cents,
         root: match.cfg.root != null ? match.cfg.root : null,
         inv: match.cfg.inv === true,
+        invs: Array.isArray(match.cfg.invs) ? match.cfg.invs : [0],
         intervals: match.cfg.cat === 'intervals' ? match.cfg.pool : Array.from(E.pools.intervals),
         chords: match.cfg.cat === 'chords' ? match.cfg.pool : Array.from(E.pools.chords),
         scales: match.cfg.cat === 'scales' ? match.cfg.pool : Array.from(E.pools.scales)
@@ -1035,23 +1058,34 @@
         </div>
         <div class="ear-lengthrow" data-role="lengthRow"><span class="muted">Length</span><div class="seg"></div></div>
         <div class="ear-lengthrow" data-role="countRow"><span class="muted">Questions</span><div class="seg"></div></div>
-        <details class="ear-box">
-          <summary>Settings</summary>
+        <details class="ear-box ear-setbox">
+          <summary>Settings <span class="muted ear-setsum" data-role="poolSum"></span></summary>
           <div class="ear-settings">
-            <div class="ear-set"><span class="muted">Tuning</span><div class="seg" data-role="tune"></div></div>
-            <div class="ear-set"><label class="chk"><input type="checkbox" data-role="melodic" ${E.melodic ? 'checked' : ''}> One after another</label></div>
-            <div class="ear-set"><label class="chk"><input type="checkbox" data-role="arp" ${E.arp ? 'checked' : ''}> Arpeggiate chords</label></div>
-            <div class="ear-set ear-invrow"><label class="chk"><input type="checkbox" data-role="inv" ${E.inv ? 'checked' : ''}> Inverted <span class="muted" data-role="invHint"></span></label></div>
-            <div class="ear-set" data-role="gapRow"><span class="muted">Gap between notes</span><div class="seg" data-role="gap"></div></div>
-            <div class="ear-set ear-rootrow" data-role="rootRow"><span class="muted">Root</span><div class="seg" data-role="rootMode"></div><div class="seg ear-rootnotes" data-role="rootNote"></div><small class="muted">Locking the root halves the difficulty, so it lowers the Sonuscore.</small></div>
-            <div class="ear-set"><span class="muted">Next question after</span><div class="seg" data-role="next"></div></div>
-            <div class="ear-set"><span class="muted">Sound</span><span data-role="instr"></span></div>
-            <div class="ear-set"><label class="chk"><input type="checkbox" data-role="keymode" ${E.keymode ? 'checked' : ''}> Keyboard mode (answer with keys, like a rhythm game)</label></div>
+            <h4 class="ear-group">Sound</h4>
+            <div class="ear-set"><span class="ear-lab">Sound</span><span data-role="instr"></span></div>
+            <div class="ear-set" data-role="tuneRow"><span class="ear-lab">Tuning</span><div class="seg" data-role="tune"></div></div>
+            <h4 class="ear-group">How it plays</h4>
+            <div class="ear-set" data-role="melodicRow"><span class="ear-lab">Notes</span><label class="chk"><input type="checkbox" data-role="melodic" ${E.melodic ? 'checked' : ''}> One after another</label></div>
+            <div class="ear-set" data-role="arpRow"><span class="ear-lab">Chords</span><label class="chk"><input type="checkbox" data-role="arp" ${E.arp ? 'checked' : ''}> Arpeggiate</label></div>
+            <div class="ear-set" data-role="gapRow"><span class="ear-lab">Gap</span><div class="seg" data-role="gap"></div></div>
+            <div class="ear-set" data-role="invRow"><span class="ear-lab">Inverted</span><label class="chk"><input type="checkbox" data-role="inv" ${E.inv ? 'checked' : ''}> <span data-role="invText"></span></label><small class="muted ear-hint" data-role="invHint"></small></div>
+            <div class="ear-set" data-role="invsRow"><span class="ear-lab">Inversions</span><div class="chips" data-role="invs"></div><small class="muted ear-hint" data-role="invsHint"></small></div>
+            <div class="ear-set ear-rootrow" data-role="rootRow"><span class="ear-lab">Root</span><div class="seg" data-role="rootMode"></div><div class="seg ear-rootnotes" data-role="rootNote"></div><small class="muted ear-hint">Locking the root halves the difficulty, so it lowers the Sonuscore.</small></div>
+            <h4 class="ear-group">Flow</h4>
+            <div class="ear-set"><span class="ear-lab">Next question</span><div class="seg" data-role="next"></div></div>
+            <div class="ear-set"><span class="ear-lab">Keyboard</span><label class="chk"><input type="checkbox" data-role="keymode" ${E.keymode ? 'checked' : ''}> Answer with keys, like a rhythm game</label></div>
+            <h4 class="ear-group">Pool · <span data-role="poolCount"></span></h4>
+            <div class="chips ear-pool" data-role="pool"></div>
+            <details class="ear-sub aero-explain"><summary>How the Sonuscore works</summary>
+          <div class="aero-steps">
+            <div class="aero-step"><b>Bits per answer</b><span>How much one correct answer tells you. More options is worth more. A guess is worth nothing.</span></div>
+            <div class="aero-step"><b>Answers per minute</b><span>Only the time you spend answering counts. Playback and the gap between questions do not.</span></div>
+            <div class="aero-step"><b>Difficulty</b><span>Harder settings raise it, from 1 up to 2.5 times. In Tuning, fewer cents multiply it further.</span></div>
           </div>
+          <p class="formula">Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</p>
+          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of your pool.</p>
         </details>
-        <details class="ear-box">
-          <summary>Pool · <span data-role="poolCount"></span></summary>
-          <div class="chips ear-pool" data-role="pool"></div>
+          </div>
         </details>
         <div class="ear-keymap" data-role="keymap" style="display:none"></div>
         <div class="ear-match" data-role="matchBanner" style="display:none"></div>
@@ -1073,15 +1107,6 @@
         </div>
         <details class="ear-box ear-statbox" data-role="statsBox"><summary>Your stats</summary>
           <div class="ear-stats" data-role="stats"></div>
-        </details>
-        <details class="ear-box aero-explain"><summary>How the Sonuscore works</summary>
-          <div class="aero-steps">
-            <div class="aero-step"><b>Bits per answer</b><span>How much one correct answer tells you. More options is worth more. A guess is worth nothing.</span></div>
-            <div class="aero-step"><b>Answers per minute</b><span>Only the time you spend answering counts. Playback and the gap between questions do not.</span></div>
-            <div class="aero-step"><b>Difficulty</b><span>Harder settings raise it, from 1 up to 2.5 times. In Tuning, fewer cents multiply it further.</span></div>
-          </div>
-          <p class="formula">Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</p>
-          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of your pool.</p>
         </details>`;
       bind(el);
       render(el);
@@ -1105,7 +1130,7 @@
       AT.halt(GROUP);
       E.cat = 'intervals'; E.mode = 'quiz'; E.len = 60; E.count = 25; E.just = false; E.melodic = true; E.arp = false; E.gap = 0.4; E.next = 0;
       E.octaves = new Set([3, 4, 5]);
-      E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null; E.inv = false;
+      E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null; E.inv = false; E.invs = new Set([0]);
       E.pools.intervals = new Set(BASE_SEMIS);
       E.pools.chords = new Set(T.CHORDS.map((c) => c.id));
       E.pools.scales = new Set(DEFAULT_SCALES);

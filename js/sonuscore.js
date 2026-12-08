@@ -40,9 +40,19 @@
   const LOCKED_ROOT = 0.5;
   // Inverted play makes a kind harder, so it raises the difficulty:
   //   intervals: played downward (descending intervals are recognised less reliably than ascending ones),
-  //   chords: a random inversion each question (the root is no longer always the bass note, the strongest cue),
   //   scales: played downward, from the top note.
-  const INVERTED = { intervals: 1.1, chords: 1.25, scales: 1.1 };
+  const INVERTED = { intervals: 1.1, scales: 1.1 };
+  // Chords take an inversion pool instead (cfg.invs, a sorted list from 0 = root position, 1 = first, 2 = second,
+  // 3 = third; the third only exists for seventh chords). Each question uses one of the chosen inversions the chord has.
+  // The bass is no longer always the root, which is the strongest cue, and a mix of voicings is harder than one.
+  //   difficulty × (1 + INV_EACH × inversions other than root + INV_MIX × (positions in the mix − 1))
+  // A third inversion only counts for the share of the pool that are seventh chords.
+  // Examples: 1st only ×1.07 · root + 1st ×1.11 · root, 1st, 2nd ×1.22 · all four with only sevenths ×1.33.
+  const INV_EACH = 0.07;
+  const INV_MIX = 0.04;
+  const INV_POSITIONS = [0, 1, 2, 3];
+  const SEVENTHS = ['maj7', 'dom7', 'min7', 'dim7', 'hdim7'];
+  const chordSize = (id) => (SEVENTHS.includes(id) ? 4 : 3);
   const LENGTHS = [30, 60, 120];
   const GAPS = [0.15, 0.4, 0.8, 1.2];
   const NEXTS = [0, 600, 1200];
@@ -81,6 +91,17 @@
   const octavePool = (cat) => cat === 'pitch' || cat === 'tuning';
   const lockedRoot = (cfg) => cfg.root != null;
   const invertedOn = (cfg) => cfg.inv === true && !!INVERTED[cfg.cat];
+  const chordInvs = (cfg) => (cfg.cat === 'chords' && Array.isArray(cfg.invs) ? cfg.invs : null);
+  function chordInvFactor(cfg) {
+    const invs = chordInvs(cfg);
+    if (!invs) return 1;
+    const pool = cfg.pool || [];
+    const share7 = pool.length ? pool.filter((c) => SEVENTHS.includes(c)).length / pool.length : 0;
+    const w = (i) => (i === 3 ? share7 : 1);
+    const nonRoot = invs.filter((i) => i > 0).reduce((n, i) => n + w(i), 0);
+    const positions = invs.reduce((n, i) => n + w(i), 0);
+    return 1 + INV_EACH * nonRoot + INV_MIX * Math.max(0, positions - 1);
+  }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // The pool in its shared order, with duplicates removed. Returns null if any id is unknown.
@@ -110,9 +131,13 @@
     }
     const item = cfg.pool[pick(r, cfg.pool.length)];
     const out = { answer: item, root: 60 + (lockedRoot(cfg) ? cfg.root : pick(r, 12)) };
-    // Chord inversions: 0 = root position, 1 = first, 2 = second, 3 = third (taken modulo the chord's note count).
+    // Chord inversion: one of the chosen inversions this chord has (a triad has no third inversion; if none fit, root position).
     // Drawn last, so runs without inversions draw exactly the same questions as before.
-    if (cfg.cat === 'chords' && invertedOn(cfg)) out.inv = pick(r, 4);
+    const invs = chordInvs(cfg);
+    if (invs) {
+      const fit = invs.filter((i) => i < chordSize(item));
+      out.inv = fit.length ? fit[pick(r, fit.length)] : 0;
+    }
     return out;
   }
 
@@ -174,7 +199,7 @@
     const on = list.filter(([, v]) => v).length;
     const fine = fineness(cfg);
     const lock = lockedRoot(cfg) ? LOCKED_ROOT : 1;
-    const inv = invertedOn(cfg) ? INVERTED[cfg.cat] : 1;
+    const inv = invertedOn(cfg) ? INVERTED[cfg.cat] : chordInvFactor(cfg);
     return { value: (1 + (1.5 * on) / list.length) * fine * lock * inv, on, of: list.length, list, fine, lock, inv };
   }
 
@@ -210,6 +235,12 @@
     if (!Number.isInteger(cfg.seed) || cfg.seed < 0 || cfg.seed > 0xffffffff) return 'bad seed';
     if (cfg.root != null && (cfg.cat === 'pitch' || !Number.isInteger(cfg.root) || cfg.root < 0 || cfg.root > 11)) return 'bad root';
     if (cfg.inv != null && (typeof cfg.inv !== 'boolean' || !INVERTED[cfg.cat])) return 'bad inversion';
+    if (cfg.invs != null) {
+      const v = cfg.invs;
+      if (cfg.cat !== 'chords' || !Array.isArray(v) || !v.length || v.length > 4) return 'bad inversions';
+      if (!v.every((i, n) => INV_POSITIONS.includes(i) && (n === 0 || i > v[n - 1]))) return 'bad inversions';
+      if (v.length === 1 && v[0] === 0) return 'bad inversions';   // root position only: leave invs out
+    }
     if (octavePool(cfg.cat)) {
       if (cfg.just) return cfg.cat + ' has no just tuning';
       const octs = canonPool(cfg.cat, cfg.octaves);
@@ -349,8 +380,9 @@
     rng, pick, canonPool, checkConfig, checkEar, scoreTimed, draw, audTarget, optionCount, optionOk,
     hardSettings, difficultyOf, bitsPerAnswer, scoreSpeed,
     audHardness, audCeiling, roundScore, scoreAud,
-    lists: { TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
-    limits: { LOCKED_ROOT, INVERTED, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
+    chordInvFactor, chordSize,
+    lists: { SEVENTHS, INV_POSITIONS, TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
+    limits: { LOCKED_ROOT, INVERTED, INV_EACH, INV_MIX, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SONU;

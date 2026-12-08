@@ -263,3 +263,24 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
   .aero-items { gap: 8px; }
   .aero-items ul { font-size: 12px; }
 }
+
+/* Ear training settings: one tidy list. Each row is a fixed-width label on the left and its control on the right,
+   grouped under small headings (Sound, How it plays, Flow, Pool). The Sonuscore explainer sits at the end. */
+.ear-setbox .ear-settings { display: block; padding: 4px 0 8px; }
+.ear-group { margin: 14px 0 6px; padding-bottom: 4px; font-family: var(--font-head); font-size: 12px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--panel-edge); }
+.ear-group:first-child { margin-top: 4px; }
+.ear-setbox .ear-set { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 6px 12px; padding: 5px 0; }
+.ear-setbox .ear-set > :not(.ear-lab) { grid-column: 2; justify-self: start; }
+.ear-lab { grid-column: 1; color: var(--text-dim); font-size: 14px; }
+.ear-hint { font-size: 12px; }
+.ear-setbox .ear-rootrow .ear-rootnotes { flex-wrap: wrap; }
+.ear-setbox .ear-pool { margin: 6px 0 4px; }
+.ear-setbox .ear-setsum { font-weight: 400; font-size: 13px; margin-left: 4px; }
+.ear-sub { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--panel-edge); }
+.ear-sub > summary { cursor: pointer; font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--text); padding: 4px 0; }
+@media (max-width: 520px) {
+  .ear-setbox .ear-set { grid-template-columns: 1fr; gap: 6px; padding: 7px 0; }
+  .ear-setbox .ear-set > :not(.ear-lab) { grid-column: 1; }
+  .ear-lab { font-size: 13px; }
+}

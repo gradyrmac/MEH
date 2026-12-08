@@ -43,7 +43,7 @@
       id: 'ear', name: 'Ear Training',
       blurb: 'Quizzes, speedruns and streaks.',
       sections: ['ear', 'audiate'],
-      guide: 'Press Start under the answers, then pick the matching answer. Quiz never ends. Speedrun gives you 60 seconds and shows your average answer time. Streak ends on your first miss. Turn on Keyboard mode in Settings to answer with keys, like a rhythm game. Results come with a copy button, and nothing is saved.'
+      guide: 'Pick what to train (intervals, chords, scales, perfect pitch or tuning) and a mode, then press Start and pick the matching answer. Quiz is a set number of questions, Speedrun a set time, Streak ends on your first miss, and Endless is practice with no score. Settings has the sound, how it plays, your pool and how the Sonuscore works. Results come as a card you can copy or screenshot.'
     },
     {
       id: 'midi', name: 'MIDI',
@@ -61,7 +61,7 @@
       id: 'profile', name: 'Profile',
       blurb: 'Your level, your card and your name.',
       sections: ['profile'],
-      guide: 'Your streak, XP, Brots and level are real and stay on this device. Your public card is built in Social, and it shows here once you publish it. Stats and badges are sample data for now.'
+      guide: 'Your level, XP, Brots and day streak. Play anything each day to keep the streak. Badges are earned as you play: open the Index to see how to get the rest. Build the card other people see in Social.'
     },
     {
       id: 'shop', name: 'Shop',
@@ -297,19 +297,35 @@
         head.innerHTML = `<div><h2 class="room-title">${room.name}</h2><p class="muted">${room.blurb}</p></div>${pickerHTML()}`;
         view.appendChild(head);
       }
-      // The info bar sits at the top of every room, under the title. The Challenge room has none.
-      if (room.guide) {
-        const info = document.createElement('details');
-        info.className = 'howto';
-        info.innerHTML = `<summary>Info</summary><p>${room.guide}</p>`;
-        view.appendChild(info);
-      }
       const grid = document.createElement('div');
       grid.className = 'room-grid' + (id === 'social' ? ' room-grid-social' : '') + (id === 'match' ? ' room-grid-match' : '');
       view.appendChild(grid);
       const secs = id === 'custom' ? APP.custom : id === 'match' ? [matchGame === 'aud' ? 'audiate' : 'ear'] : room.sections;
       if (!secs.length) grid.innerHTML = '<p class="muted empty-room">Nothing here yet. Tap a window above to add it.</p>';
       secs.forEach((s) => AT.mount(s, grid));
+      // A window whose title only repeats the room's name (Profile in Profile) drops the title bar.
+      grid.querySelectorAll(':scope > details.win').forEach((w) => {
+        const t = w.querySelector(':scope > summary');
+        if (t && t.textContent.trim().toLowerCase() === room.name.toLowerCase()) w.classList.add('win-notitle');
+      });
+      // The room's info is a small ⓘ at the top right of its first window (the Challenge room has none).
+      const first = grid.querySelector(':scope > .win');
+      if (room.guide && first) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'info-btn';
+        btn.dataset.act = 'roomInfo';
+        btn.setAttribute('aria-label', 'About ' + room.name);
+        btn.setAttribute('aria-expanded', 'false');
+        btn.textContent = 'i';
+        const pop = document.createElement('div');
+        pop.className = 'info-pop';
+        pop.hidden = true;
+        pop.innerHTML = `<p>${room.guide}</p>`;
+        first.classList.add('has-info');
+        first.appendChild(btn);
+        first.querySelector('.body').before(pop);
+      }
     }
     $('roomName').textContent = id === 'home' ? 'Home' : roomById(id).name;
     renderTabs();
@@ -730,6 +746,10 @@
       else if (a === 'enable') enableSound(act);
       else if (a === 'gate') showGate();
       else if (a === 'gatePick') chooseGate(act.dataset.pick);
+      else if (a === 'roomInfo') {
+        const pop = act.parentElement.querySelector(':scope > .info-pop');
+        if (pop) { pop.hidden = !pop.hidden; act.setAttribute('aria-expanded', String(!pop.hidden)); act.classList.toggle('on', !pop.hidden); }
+      }
     });
 
     $('menu').addEventListener('click', (e) => {
