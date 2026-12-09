@@ -514,3 +514,16 @@ details.win.win-notitle > .info-pop + .body { padding-top: 16px; }
 details.win.win-notitle > .info-pop { padding-right: 46px; border-top: 1px solid var(--panel-edge); }
 details.win > .info-pop:not([hidden]) + .body { border-top-left-radius: 0; border-top-right-radius: 0; border-top: none; }
 .info-pop { padding-right: 46px; }
+
+/* Tuner: big note on top, the cents and Hz in one steady line, then the face and the scale. */
+.tuner-stage { padding: 14px 10px 8px; }
+.tuner-readout { display: grid; justify-items: center; gap: 2px; margin: 0 0 4px; }
+.tuner-readout .big { font-size: 64px; line-height: 1; color: #eaf4ff; font-variant-numeric: tabular-nums; min-height: 64px; }
+.tuner-nums { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 6px 14px; min-height: 1.6em; font-variant-numeric: tabular-nums; }
+.tuner-cents { font-family: var(--font-mono); font-weight: 700; font-size: 18px; color: #cfe3f7; min-width: 15ch; text-align: center; }
+.tuner-cents[data-state="ok"] { color: #43d17a; }
+.tuner-cents[data-state="close"] { color: #f0b429; }
+.tuner-cents[data-state="off"] { color: #ff7a63; }
+.tuner-stage .hz { font-family: var(--font-mono); color: #9fb6cf; }
+.tuner-stage .muted { color: #9fb6cf; }
+.tuner-cv { display: block; width: 100%; height: 300px; background: transparent; }

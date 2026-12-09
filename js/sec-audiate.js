@@ -27,33 +27,14 @@
   const nameOf = (m, shift) => { const w = m + shift; return NAMES[((w % 12) + 12) % 12] + (Math.floor(w / 12) - 1); };
   const hzOf = (m) => AT.hzFromMidi(m);
 
-  // Autocorrelation: finds the strongest repeating pattern in the sound. Returns a frequency, or -1 for silence or noise.
-  function detect(buf, sr) {
-    let energy = 0;
-    for (let i = 0; i < buf.length; i++) energy += buf[i] * buf[i];
-    if (energy / buf.length < 0.0001) return -1;
-    const minLag = Math.floor(sr / 1000), maxLag = Math.min(buf.length - 1, Math.floor(sr / 70));
-    let best = -1, bestCorr = 0;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let c = 0;
-      for (let i = 0; i < buf.length - lag; i++) c += buf[i] * buf[i + lag];
-      if (c > bestCorr) { bestCorr = c; best = lag; }
-    }
-    return best > 0 && bestCorr > 0.6 * energy ? sr / best : -1;
-  }
-
+  // The microphone, read with the shared pitch detector (js/pitch.js) on the page's audio context.
+  // (Before: a second audio context that phones left paused after the permission prompt, so it heard silence,
+  // and an autocorrelation that always chose its shortest lag, so every note read as about 1000 Hz.)
   async function startMic() {
     if (S.mic) return true;
     try {
       if (AT.markUse) AT.markUse(); // a tone or mic started: a real use, so today counts for the streak
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const Ctor = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctor();
-      const src = ctx.createMediaStreamSource(stream);
-      const an = ctx.createAnalyser();
-      an.fftSize = 2048;
-      src.connect(an);
-      S.mic = { stream, ctx, an, buf: new Float32Array(an.fftSize) };
+      S.mic = await AT.pitch.openMic({ fftSize: 4096 });
       return true;
     } catch (e) {
       AT.toast('Allow microphone access to audiate.');
@@ -62,8 +43,7 @@
   }
   function stopMic() {
     if (!S.mic) return;
-    S.mic.stream.getTracks().forEach((t) => t.stop());
-    S.mic.ctx.close();
+    S.mic.close();
     S.mic = null;
   }
 
@@ -95,6 +75,7 @@
     r.phase = 'listen';
     r.msg = '';
     r.held = 0;
+    setText('[data-role="live"]', '');
     show();
     let lead = 0.4;   // a short pause before the countdown when nothing plays
     if (r.ref === 'tonic') {
@@ -168,9 +149,12 @@
       if (secs > MAX_ROUND) {
         endRound(false, MAX_ROUND, 'Missed. The note was ' + nameOf(r.target, PITCH[S.pitch].shift) + '.');
       } else {
-        S.mic.an.getFloatTimeDomainData(S.mic.buf);
-        const f = detect(S.mic.buf, S.mic.ctx.sampleRate);
-        const inTune = f > 0 && Math.abs(1200 * Math.log2(f / hzOf(r.target))) <= TOL;
+        const got = S.mic.read({ minHz: 60, maxHz: 1400 });
+        const off = got ? 1200 * Math.log2(got.hz / hzOf(r.target)) : null;
+        const inTune = off != null && Math.abs(off) <= TOL;
+        // Live hint while singing, so you can hear-and-see your way in.
+        r.live = got ? (inTune ? 'In tune, hold it…' : (off < 0 ? 'A little low' : 'A little high') + (Math.abs(off) > 300 ? ' (way off)' : '')) : 'Listening…';
+        setText('[data-role="live"]', r.live);
         r.held = inTune ? r.held + dt / 1000 : 0;
         if (inTune && r.held >= HOLD) endRound(true, secs, 'In tune after ' + secs.toFixed(1) + ' s.');
       }
@@ -268,6 +252,7 @@
           <p class="aud-progress muted" data-role="progress"></p>
           <div class="aud-target" data-role="target">—</div>
           <p class="aud-status" data-role="status"></p>
+          <p class="aud-live muted" data-role="live"></p>
           <p class="muted">Concert pitch is the default. Pick Bb, Eb or F to see the note as you would read it on a transposing instrument. The check is always against the sounding pitch. The note name appears when the countdown ends. Sing or play it within a quarter tone.</p>
           <p class="muted">The ceiling is 600 on the default settings. No reference and a 1-second countdown raise it to 1000, so a 1000 needs the hardest settings and near-perfect matches.</p>
         </div>`;

@@ -1058,6 +1058,24 @@
         </div>
         <div class="ear-lengthrow" data-role="lengthRow"><span class="muted">Length</span><div class="seg"></div></div>
         <div class="ear-lengthrow" data-role="countRow"><span class="muted">Questions</span><div class="seg"></div></div>
+        <div class="ear-keymap" data-role="keymap" style="display:none"></div>
+        <div class="ear-match" data-role="matchBanner" style="display:none"></div>
+        <div class="ear-body">
+          <div class="ear-stage">
+            <div class="ear-prompt" data-role="prompt"></div>
+            <div class="ear-actions">
+              <button class="btn go" data-act="start" data-role="startBtn">Start</button>
+              <button class="btn warn" data-halt="${GROUP}">Halt</button>
+              <button class="btn sm" data-act="replay" aria-label="Play again" title="Play again. Change the key in Settings.">↻</button>
+              <button class="btn sm" data-act="skip">Skip</button>
+              <span class="muted" data-role="timer"></span>
+            </div>
+            <div class="seg ear-names" data-role="names"></div>
+            <div class="ear-options" data-role="options"></div>
+            <div class="ear-feedback" data-role="feedback"></div>
+          </div>
+          <div data-role="result">${cardHTML()}</div>
+        </div>
         <details class="ear-box ear-setbox">
           <summary>Settings <span class="muted ear-setsum" data-role="poolSum"></span></summary>
           <div class="ear-settings">
@@ -1087,24 +1105,6 @@
         </details>
           </div>
         </details>
-        <div class="ear-keymap" data-role="keymap" style="display:none"></div>
-        <div class="ear-match" data-role="matchBanner" style="display:none"></div>
-        <div class="ear-body">
-          <div class="ear-stage">
-            <div class="ear-prompt" data-role="prompt"></div>
-            <div class="ear-actions">
-              <button class="btn go" data-act="start" data-role="startBtn">Start</button>
-              <button class="btn warn" data-halt="${GROUP}">Halt</button>
-              <button class="btn sm" data-act="replay" aria-label="Play again" title="Play again. Change the key in Settings.">↻</button>
-              <button class="btn sm" data-act="skip">Skip</button>
-              <span class="muted" data-role="timer"></span>
-            </div>
-            <div class="seg ear-names" data-role="names"></div>
-            <div class="ear-options" data-role="options"></div>
-            <div class="ear-feedback" data-role="feedback"></div>
-          </div>
-          <div data-role="result">${cardHTML()}</div>
-        </div>
         <details class="ear-box ear-statbox" data-role="statsBox"><summary>Your stats</summary>
           <div class="ear-stats" data-role="stats"></div>
         </details>`;
