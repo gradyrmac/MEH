@@ -1,4 +1,5 @@
 import NAMES from '../../js/names.js';
+import LEGAL from '../../js/legal.js';
 import { json, readJson, hashPassword, startSession, LIMITS, clientIp, tooMany, noteAttempt } from './_lib.js';
 
 export async function onRequestPost({ request, env }) {
@@ -15,6 +16,11 @@ export async function onRequestPost({ request, env }) {
   if (NAMES.reserved(username)) return json({ error: 'That username is taken.' }, 409);
   if (password.length < 8 || password.length > 200) return json({ error: 'Password needs 8 or more characters.' }, 400);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'That email does not look right.' }, 400);
+  // Age and agreement (Terms of Service, Privacy Policy). Only the age group is kept, never the birth date.
+  const band = LEGAL.ageBand(body.birthYear, body.birthMonth);
+  if (!band) return json({ error: 'Choose your birth month and year.' }, 400);
+  if (band === 'under') return json({ error: "Sorry, you can't make a MEH account right now.", under: true }, 403);
+  if (body.agree !== LEGAL.TERMS_VERSION) return json({ error: 'Please agree to the Terms of Service and Privacy Policy.' }, 400);
 
   // At most a few new accounts an hour from one address, so nobody can script thousands of them.
   const ipKey = 'signup:' + (await clientIp(request));
@@ -23,8 +29,8 @@ export async function onRequestPost({ request, env }) {
   let id;
   try {
     const res = await env.DB.prepare(
-      'INSERT INTO users (username, display, email, pass_salt, pass_hash, created) VALUES (?, ?, ?, ?, ?, ?)'
-    ).bind(username, display, email, salt, hash, Date.now()).run();
+      'INSERT INTO users (username, display, email, pass_salt, pass_hash, created, age_band, terms_version, terms_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(username, display, email, salt, hash, Date.now(), band, LEGAL.TERMS_VERSION, Date.now()).run();
     id = res.meta.last_row_id;
   } catch (e) {
     const msg = String(e && e.message || '');

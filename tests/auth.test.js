@@ -11,6 +11,8 @@ import * as referApi from '../functions/api/refer.js';
 import * as meApi from '../functions/api/me.js';
 import { hashPassword, sha256 } from '../functions/api/_lib.js';
 
+import LEGAL from '../js/legal.js';
+const ADULT = { birthYear: 1990, birthMonth: 5, agree: LEGAL.TERMS_VERSION };
 const MIN = 60 * 1000;
 let now = 1_700_000_000_000;
 const realNow = Date.now;
@@ -30,6 +32,7 @@ async function world({ attempts = true } = {}) {
   let schema = readFileSync(new URL('../functions/schema.sql', import.meta.url), 'utf8');
   if (!attempts) schema = schema.replace(/CREATE TABLE IF NOT EXISTS attempts[^;]*;/, '').replace(/CREATE INDEX IF NOT EXISTS attempts_key[^;]*;/, '');
   db.exec(schema);
+  db.exec('ALTER TABLE users ADD COLUMN age_band TEXT; ALTER TABLE users ADD COLUMN terms_version TEXT; ALTER TABLE users ADD COLUMN terms_at INTEGER');
   const { salt, hash } = await hashPassword('correct horse');
   db.prepare('INSERT INTO users (username, display, pass_salt, pass_hash, created) VALUES (?, ?, ?, ?, ?)').run('alice', 'Alice', salt, hash, 0);
   return { db, env: { DB: fakeD1(db) } };
@@ -63,12 +66,12 @@ test('thirty failures from one address block it across usernames', async () => {
 test('five new accounts an hour from one address; the sixth waits', async () => {
   const w = await world();
   for (let i = 0; i < 5; i++) {
-    const r = await signup.onRequestPost({ request: req({ username: 'new' + i, password: 'longenough1' }, '4.4.4.4'), env: w.env });
+    const r = await signup.onRequestPost({ request: req({ username: 'new' + i, password: 'longenough1', ...ADULT }, '4.4.4.4'), env: w.env });
     assert.equal(r.status, 200);
   }
-  const sixth = await signup.onRequestPost({ request: req({ username: 'new9', password: 'longenough1' }, '4.4.4.4'), env: w.env });
+  const sixth = await signup.onRequestPost({ request: req({ username: 'new9', password: 'longenough1', ...ADULT }, '4.4.4.4'), env: w.env });
   assert.equal(sixth.status, 429);
-  const other = await signup.onRequestPost({ request: req({ username: 'other', password: 'longenough1' }, '3.3.3.3'), env: w.env });
+  const other = await signup.onRequestPost({ request: req({ username: 'other', password: 'longenough1', ...ADULT }, '3.3.3.3'), env: w.env });
   assert.equal(other.status, 200);
 });
 
@@ -76,7 +79,7 @@ test('without the attempts table (before the migration), sign-in and sign-up wor
   const w = await world({ attempts: false });
   for (let i = 0; i < 12; i++) assert.equal(await tryLogin(w, 'wrong', '1.1.1.1'), 401);
   assert.equal(await tryLogin(w, 'correct horse', '1.1.1.1'), 200);
-  const r = await signup.onRequestPost({ request: req({ username: 'fresh', password: 'longenough1' }), env: w.env });
+  const r = await signup.onRequestPost({ request: req({ username: 'fresh', password: 'longenough1', ...ADULT }), env: w.env });
   assert.equal(r.status, 200);
 });
 
@@ -129,7 +132,7 @@ test('names: an @username change is saved for everyone, once every 14 days; take
 
 test('names: sign-up uses the same rules; reserved names cannot be taken', async () => {
   const w = await world();
-  const up = async (body) => (await signup.onRequestPost({ request: req(Object.assign({ password: 'longenough1' }, body), '1.9.9.9'), env: w.env })).status;
+  const up = async (body) => (await signup.onRequestPost({ request: req(Object.assign({ password: 'longenough1', ...ADULT }, body), '1.9.9.9'), env: w.env })).status;
   assert.equal(await up({ username: 'admin' }), 409);
   assert.equal(await up({ username: 'kenji', display: '﷽' }), 400);
   assert.equal(await up({ username: 'kenji', display: '健二' }), 200);

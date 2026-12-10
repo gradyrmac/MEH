@@ -550,3 +550,34 @@ details.win > .info-pop:not([hidden]) + .body { border-top-left-radius: 0; borde
 /* The tuner's words and numbers use the theme font, not the code font. */
 .tn .tuner-readout, .tn .tuner-readout .big, .tn .tuner-cents, .tn .hz, .tn .tuner-nums, .tn .muted { font-family: var(--font-head); }
 .tn .tuner-cents { font-weight: 700; }
+
+/* Round 31: first-visit notice, the Terms prompt for existing accounts, sign-up age and agreement, account data tools. */
+.first-notice { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 120; max-width: 760px; margin: 0 auto; padding: 12px 14px;
+  display: flex; gap: 12px; align-items: center; border-radius: var(--radius); background: var(--panel); color: var(--text);
+  border: 1px solid var(--panel-edge); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); font-size: 14px; line-height: 1.45; }
+.first-notice[hidden] { display: none; }
+.first-notice p { margin: 0; flex: 1; }
+.first-notice a { color: var(--accent); }
+.first-notice-btns { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+@media (max-width: 720px) {
+  .first-notice { flex-direction: column; align-items: stretch; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .first-notice-btns { flex-direction: row; }
+  .first-notice-btns .btn { flex: 1; justify-content: center; }
+}
+.legal-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+.legal-card { width: min(520px, 100%); max-height: 90vh; overflow: auto; padding: 18px; border-radius: var(--radius); background: var(--panel); color: var(--text); border: 1px solid var(--panel-edge); display: grid; gap: 10px; }
+.legal-card h2 { margin: 0; font-family: var(--font-head); }
+.legal-card p { margin: 0; }
+.legal-card a, .pf-auth a, .acct-data a:not(.btn) { color: var(--accent); }
+.legal-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+fieldset.birth { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
+fieldset.birth legend { padding: 0; margin-bottom: 4px; font-size: inherit; }
+fieldset.birth select { flex: 1 1 120px; min-width: 0; }
+.pf-auth .agree, .legal-card .agree { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.pf-auth .agree input, .legal-card .agree input { margin-top: 2px; flex: 0 0 auto; }
+.pf-auth fieldset.birth { grid-column: 1 / -1; }
+.acct-data { display: grid; gap: 8px; margin-top: 8px; }
+.acct-data p { margin: 0; }
+.del-acct { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-xs); border: 1px solid var(--panel-edge); }
+.del-acct[hidden] { display: none; }
+.legal-links a { margin: 0 2px; }

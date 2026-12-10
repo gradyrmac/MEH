@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cookies and Storage | MEH · MyEarHertz</title>
+<meta name="description" content="The cookies and browser storage MEH · MyEarHertz uses, and how to control them.">
+<link rel="icon" href="img/meh-logo.png">
+<link rel="canonical" href="https://myearhertz.com/cookies.html">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #111827; background: #f5f7fb; }
+  main { max-width: 780px; margin: 0 auto; padding: 28px 20px 64px; background: #fff; min-height: 100vh; box-sizing: border-box; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 6px 0 6px; }
+  h2 { font-size: 19px; margin: 30px 0 6px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+  h3 { font-size: 16px; margin: 18px 0 4px; }
+  p, li, td, th { font-size: 15px; }
+  ul { padding-left: 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; }
+  th, td { text-align: left; vertical-align: top; border: 1px solid #e5e7eb; padding: 7px 9px; }
+  th { background: #f3f4f6; }
+  code { font-size: 13px; background: #f3f4f6; padding: 1px 5px; border-radius: 4px; }
+  .muted { color: #6b7280; font-size: 14px; }
+  .box { padding: 12px 14px; border-radius: 10px; background: #eff6ff; border: 1px solid #bfdbfe; }
+  .warn { background: #fff7ed; border-color: #fdba74; }
+  .caps { text-transform: none; font-weight: 600; }
+  a { color: #2563eb; }
+  nav.top { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+  nav.top a[aria-current] { font-weight: 700; color: #111827; text-decoration: none; }
+  nav.toc { font-size: 14px; margin: 14px 0 4px; }
+  nav.toc ol { margin: 4px 0; padding-left: 22px; columns: 2; column-gap: 28px; }
+  footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 13px; color: #6b7280; }
+  @media (max-width: 600px) { nav.toc ol { columns: 1; } h1 { font-size: 24px; } }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0b1220; color: #e5e7eb; } main { background: #111827; }
+    h2, nav.top, footer { border-color: #374151; } th { background: #1f2937; } th, td { border-color: #374151; }
+    code { background: #1f2937; } .muted, footer { color: #9ca3af; } a { color: #60a5fa; } nav.top a[aria-current] { color: #fff; }
+    .box { background: #0f1d36; border-color: #1e3a8a; } .warn { background: #2a1a0b; border-color: #9a3412; }
+  }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← Back to MEH</a></p>
+<nav class="top" aria-label="Legal pages"><a href="terms.html">Terms of Service</a> <a href="privacy.html">Privacy Policy</a> <a href="cookies.html" aria-current="page">Cookies and Storage</a> <a href="guidelines.html">Community Guidelines</a> <a href="copyright.html">Copyright</a></nav>
+<h1>Cookies and Storage</h1>
+<p class="muted">Effective December 10, 2026. Last updated December 10, 2026.</p>
+<nav class="toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#summary">The short version</a></li><li><a href="#cookies">Cookies</a></li><li><a href="#storage">Local storage on your device</a></li><li><a href="#control">Your choices</a></li></ol></nav>
+<h2 id="summary">1. The short version</h2>
+
+<p>MEH uses <b>no advertising or cross-site tracking cookies</b> and no third-party analytics. It uses two small cookies that are needed to sign in, and your browser's local storage to keep your progress and settings on your device. Fonts and images are served from MEH itself, so loading the site doesn't contact Google or other font services.</p>
+
+<h2 id="cookies">2. Cookies</h2>
+
+<table>
+<tr><th>Name</th><th>What it does</th><th>How long</th><th>Type</th></tr>
+<tr><td><code>meh_session</code></td><td>Keeps you signed in. It holds a random code, not your password. Scripts on the page can't read it.</td><td>30 days, or until you sign out</td><td>Strictly necessary, first-party</td></tr>
+<tr><td><code>meh_dstate</code></td><td>Protects the Discord linking step from being faked</td><td>10 minutes, only while linking Discord</td><td>Strictly necessary, first-party</td></tr>
+</table>
+<p>Cloudflare, our host, may set its own strictly necessary security cookies to protect the site from attacks and bots. See Cloudflare's cookie policy for details.</p>
+
+<h2 id="storage">3. Local storage on your device</h2>
+
+<p>MEH saves these in your browser's local storage (and a couple of one-visit flags in session storage). They stay on your device unless you sign in, in which case your progress and settings are also saved to your account.</p>
+<table>
+<tr><th>What</th><th>Why</th></tr>
+<tr><td>Progress: streak, XP, Brots, level, badges, unlocks, stats, pop-ups already seen</td><td>So your progress is there next time</td></tr>
+<tr><td>Profile: display name, @username, picture, published card and MIDI choices</td><td>Your profile</td></tr>
+<tr><td>Settings: theme, font, sound volume, keybinds, profanity filter, inbox and index view choices, training settings</td><td>Remembering how you like MEH</td></tr>
+<tr><td>A random visitor ID, the date of your last visit record, and where you first came from</td><td>Play records (see the <a href="privacy.html">Privacy Policy</a>). Not sent if you opt out or your browser sends Global Privacy Control</td></tr>
+<tr><td>Your play-records opt-out choice, and an age check note</td><td>Remembering your privacy choices</td></tr>
+<tr><td>Sign-in helper flags (session storage)</td><td>Showing the right message after you sign in</td></tr>
+</table>
+
+<h2 id="control">4. Your choices</h2>
+
+<ul>
+<li>Turn off play records in Settings, under Privacy and your data. Global Privacy Control turns them off automatically.</li>
+<li>Use Delete all in Settings, or clear this site's data in your browser, to erase everything stored on your device. This also deletes progress that isn't saved to an account.</li>
+<li>You can block cookies in your browser, but then you won't be able to sign in.</li>
+</ul>
+
+
+<footer>MEH · MyEarHertz is run by Grady MacNaughton in Texas, USA. Questions: <a href="mailto:grady@myearhertz.com">grady@myearhertz.com</a>.<br><a href="terms.html">Terms of Service</a> <a href="privacy.html">Privacy Policy</a> <a href="cookies.html" aria-current="page">Cookies and Storage</a> <a href="guidelines.html">Community Guidelines</a> <a href="copyright.html">Copyright</a></footer>
+</main>
+</body>
+</html>

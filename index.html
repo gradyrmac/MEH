@@ -18,9 +18,7 @@
 <link rel="apple-touch-icon" href="img/meh-logo.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://myearhertz.com/#website","name":"MyEarHertz","alternateName":["MEH","My Ear Hertz","myearhertz.com"],"url":"https://myearhertz.com/","publisher":{"@id":"https://myearhertz.com/#org"}},{"@type":"Organization","@id":"https://myearhertz.com/#org","name":"MyEarHertz","alternateName":["MEH","My Ear Hertz"],"url":"https://myearhertz.com/","logo":"https://myearhertz.com/img/meh-logo.png","sameAs":["https://instagram.com/myearhertz","https://www.tiktok.com/@myearhertz","https://discord.gg/c9HxUCHPkp"]},{"@type":"WebApplication","name":"MyEarHertz","alternateName":"MEH","url":"https://myearhertz.com/","description":"Free ear training and music theory games: intervals, chords, scales, tuning and perfect pitch, plus a tone generator, tuner, metronome and MIDI player.","applicationCategory":"EducationalApplication","operatingSystem":"Any modern web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
 <title>MEH - Music Megatool</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Black+Ops+One&family=Cinzel:wght@600;700&family=Fredoka:wght@500;700&family=Mountains+of+Christmas:wght@700&family=Orbitron:wght@600;800&family=Press+Start+2P&family=Quicksand:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sections.css">
@@ -172,7 +170,7 @@
 <noscript>
   <h1>MEH · MyEarHertz: free music theory and ear training</h1>
   <p>MEH is a free music education site. Practise ear training for intervals, chords and scales, learn music theory, explore tuning and rhythm, and play MIDI files. Everything is a game with levels, scores and rewards. Turn on JavaScript to play.</p>
-  <p><a href="privacy.html">Privacy policy</a></p>
+  <p class="legal-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="cookies.html">Cookies</a> · <a href="guidelines.html">Guidelines</a> · <a href="copyright.html">Copyright</a></p>
 </noscript>
   <!-- Phones: one bar at the bottom to get around (Home is the house picker). -->
   <nav class="mbar" id="mbar" aria-label="Main">
@@ -182,7 +180,7 @@
     <button type="button" data-mnav="social"><span class="ico ico-social" aria-hidden="true"></span><span>Social</span></button>
     <button type="button" data-mnav="shop"><span class="ico ico-shop" aria-hidden="true"></span><span>Shop</span></button>
   </nav>
-  <footer class="site-foot"><b>MyEarHertz</b> (My Ear Hertz) · free ear training, music theory and tone lab · <a href="privacy.html">Privacy</a></footer>
+  <footer class="site-foot"><b>MyEarHertz</b> (My Ear Hertz) · free ear training, music theory and tone lab · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="cookies.html">Cookies</a> · <a href="guidelines.html">Guidelines</a> · <a href="copyright.html">Copyright</a> · © 2026 Grady MacNaughton</footer>
 </div>
 
 <div class="sharebox" id="shareBox" hidden>
@@ -223,7 +221,7 @@
             <p>AI was used to help code this idea into a working site, and to draft some of the copy, placeholder badges and themes. A person is replacing those creative drafts over time. I know that slightly contributes to the dystopian hellscape we're rapidly heading towards, but hey, at least you can learn a little about music on the way down!</p>
             <p>I made this as a middle finger to paywalls that keep people from learning about music. It's free, and it will stay free. We may take voluntary donations later to cover hosting, of course with some sort of cosmetic reward coming with that.</p>
             <p><b>What's new:</b> profile cards, Brots, shop themes, MIDI on your card, the Social room and referrals are in preview. Accounts, friends and guilds come next. Guilds unlock at level 25 for a fee, and a school email makes them free.</p>
-            <p>Your sound stays in your browser. We aren't selling your data to vampires or anything. Recordings aren't stored on a server. The privacy policy says exactly what we collect, and you can opt out of the anonymous statistics.</p>
+            <p>Your sound stays in your browser. We aren't selling your data to vampires or anything. Recordings aren't stored on a server. The privacy policy says exactly what we collect, and you can opt out of the play statistics.</p>
             <p>Check anything important against a teacher or a trusted book before you rely on it for a grade or a performance. It can have mistakes, including in the theory, the maths and the audio.</p>
             <div class="about-sub">
               <b>Credits</b>
@@ -252,27 +250,33 @@
             </details>
           </details>
           <details class="about">
-            <summary>Privacy</summary>
-            <p><a href="privacy.html">Read the full privacy policy</a></p>
+            <summary>Privacy and your data</summary>
+            <p><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a> · <a href="cookies.html">Cookies and storage</a> · <a href="guidelines.html">Community Guidelines</a> · <a href="copyright.html">Copyright</a></p>
             <p><b>Without an account:</b> your streak, points, shop unlocks, profile, keybinds and settings stay in your browser.</p>
             <p><b>With an account:</b> they are saved with your account so they follow you to other devices. Friends you accept see your picture, level and published card. Challenges and their results are kept so the winner can be decided.</p>
             <p><b>Feedback:</b> the feedback form is sent only when you press Send. It goes to Web3Forms, which emails it to us. If you add an email, we get that too.</p>
-            <p><b>Your sound:</b> everything is made in your browser. Files you drop in, such as MIDI or wavetables, are read in your browser and not uploaded.</p>
-            <p><b>Hosting:</b> Cloudflare hosts the site. To keep it running, Cloudflare may keep basic request logs, such as IP addresses. We don't use those logs to track you.</p>
+            <p><b>Your sound:</b> everything is made in your browser. The microphone is only used while a tuner or singing game is listening, and it is never recorded or uploaded. Files you drop in, such as MIDI or wavetables, are read in your browser and not uploaded.</p>
+            <p><b>Hosting:</b> Cloudflare hosts the site. To keep it running, Cloudflare may keep basic request logs, such as IP addresses. We don't use those logs to track you. Fonts are served from MEH itself.</p>
             <p><b>Security:</b> after a failed sign-in or a new account, we keep a scrambled, one-way form of your network address for up to a day, to stop password guessing and spam accounts.</p>
             <p><b>Discord:</b> joining is your choice, and Discord has its own privacy policy.</p>
             <p><b>AI:</b> we don't believe AI should replace art or the people who make it. We see it as a tool, and MEH is a tool too: it helps you train, it doesn't make music for you. We never give your data to train AI.</p>
-            <p>We don't sell data, show ads or track you across sites. We will only share aggregated, anonymous research with universities, and you can opt out.</p>
-            <p><b>Anonymous records:</b> once a day, a visit record (where you came from), and one record for each finished run: its settings, score and accuracy. They are linked to a random ID on your device, and to your account if you sign in. We keep them as long as MEH runs, so trends can be compared over time.</p>
-            <label class="chk"><input type="checkbox" id="statsOptChk"> Do not record my anonymous play on this device</label>
+            <p>We don't sell data, show ads or track you across sites. We only share statistics about groups of players, never one person's records.</p>
+            <p><b>Play records:</b> once a day, a visit record (where you came from), and one record for each finished run: its settings, score and accuracy. They have no name, email or IP address. They are linked to a random ID on your device, and to your account if you sign in. Browsers that send Global Privacy Control are left out automatically.</p>
+            <label class="chk"><input type="checkbox" id="statsOptChk"> Do not record my play on this device</label>
+            <div id="acctData" class="acct-data"></div>
           </details>
         </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="first-notice" id="firstNotice" role="region" aria-label="Notice" hidden>
+  <p><b>Welcome to MEH.</b> Your progress is saved in this browser, and we record basic play stats to improve MEH (no ads, no selling data, no cross-site tracking). <b>Protect your hearing:</b> start with your volume low. By using MEH you agree to the <a href="terms.html">Terms</a>; see the <a href="privacy.html">Privacy Policy</a>.</p>
+  <div class="first-notice-btns"><button class="btn sm go" type="button" data-act="noticeOk">Got it</button><button class="btn sm" type="button" data-act="noticeStats">Turn off play stats</button></div>
+</div>
 
 <script src="js/balance.js"></script>
 <script src="js/core.js"></script>
 <script src="js/sonuscore.js"></script>
 <script src="js/names.js"></script>
+<script src="js/legal.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/theory.js"></script>
 <script src="js/sec-tone.js"></script>

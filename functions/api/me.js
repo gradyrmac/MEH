@@ -1,3 +1,4 @@
+import LEGAL from '../../js/legal.js';
 import { json, currentUser } from './_lib.js';
 
 // Launch event: referrals made before the end of Friday, December 11, 2026 (Central) count toward the Prelude badge.
@@ -35,7 +36,14 @@ export async function onRequestGet({ request, env }) {
     if (d && d.discord_id) discord = { name: d.discord_name || 'Discord', id: String(d.discord_id) };
     discordBonus = !!(d && d.discord_bonus);   // paid once ever; stays after unlinking
   } catch (e) { /* before the migration */ }
+  // Has this account agreed to the current Terms, and told us its age group? If not, the site asks before anything else.
+  let needsTerms = false;
+  try {
+    const t = await env.DB.prepare('SELECT terms_version, age_band FROM users WHERE id = ?').bind(user.id).first();
+    needsTerms = !t || t.terms_version !== LEGAL.TERMS_VERSION || !t.age_band;
+  } catch (e) { /* before the migration */ }
   return json({
+    needsTerms, termsVersion: LEGAL.TERMS_VERSION,
     discord, discordBonus,
     user: { username: user.username, display: user.display, admin: user.username === 'admin', tester: !!row && row.role === 'tester' },
     referral: { referredBy: (row && row.referredBy) || null, referrals: (row && row.referrals) || 0, prelude: (row && row.prelude) || 0 }

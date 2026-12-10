@@ -2,4 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://myearhertz.com/</loc><lastmod>2026-12-06</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://myearhertz.com/privacy.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://myearhertz.com/terms.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://myearhertz.com/cookies.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://myearhertz.com/guidelines.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://myearhertz.com/copyright.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
 </urlset>

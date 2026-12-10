@@ -119,3 +119,9 @@ CREATE TABLE IF NOT EXISTS streak_days (user_id INTEGER NOT NULL, day TEXT NOT N
 
 -- The live streak (24-hour rule): count, the local day and time of the last activity, and the longest ever.
 CREATE TABLE IF NOT EXISTS streak_state (user_id INTEGER PRIMARY KEY, count INTEGER NOT NULL, last_day TEXT NOT NULL, last_at INTEGER NOT NULL, longest INTEGER NOT NULL DEFAULT 0);
+
+-- Round 31: age group and agreement to the Terms (see js/legal.js). Only the age group is kept, never a birth date.
+-- Run once in D1:
+-- ALTER TABLE users ADD COLUMN age_band TEXT;        -- '13-17' or '18+'
+-- ALTER TABLE users ADD COLUMN terms_version TEXT;   -- the Terms version agreed to (js/legal.js TERMS_VERSION)
+-- ALTER TABLE users ADD COLUMN terms_at INTEGER;     -- when

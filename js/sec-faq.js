@@ -7,7 +7,9 @@
 
   /* ---------- anonymous records ---------- */
   const OPT_OUT = 'meh.noStats';
-  const optedOut = () => { try { return localStorage.getItem(OPT_OUT) === '1'; } catch (e) { return false; } };
+  // A browser sending Global Privacy Control counts as opted out, whatever the box says.
+  const gpc = () => { try { return navigator.globalPrivacyControl === true; } catch (e) { return false; } };
+  const optedOut = () => { if (gpc()) return true; try { return localStorage.getItem(OPT_OUT) === '1'; } catch (e) { return false; } };
   AT.setStatsOptOut = (off) => { try { localStorage.setItem(OPT_OUT, off ? '1' : '0'); } catch (e) { /* not saved */ } };
 
   // A random ID kept on this device. It is not your name, email or IP address.
@@ -218,5 +220,37 @@
 
   // The opt-out lives in Settings, under Privacy.
   const optBox = document.getElementById('statsOptChk');
-  if (optBox) { optBox.checked = optedOut(); optBox.addEventListener('change', () => AT.setStatsOptOut(optBox.checked)); }
+  if (optBox) {
+    optBox.checked = optedOut();
+    if (gpc()) { optBox.disabled = true; optBox.parentElement.insertAdjacentHTML('afterend', '<p class="muted">Your browser sends Global Privacy Control, so nothing is recorded from it.</p>'); }
+    else optBox.addEventListener('change', () => AT.setStatsOptOut(optBox.checked));
+  }
+})();
+
+/* First-visit notice (Round 31): what is stored, the play stats, hearing safety, and links to the Terms and Privacy
+   Policy. Shown once per browser. "Turn off play stats" is the same switch as in Settings. */
+(function () {
+  'use strict';
+  const AT = window.AT;
+  const SEEN = 'meh.noticeSeen';
+  const box = document.getElementById('firstNotice');
+  if (!box) return;
+  let seen = false;
+  try { seen = !!localStorage.getItem(SEEN); } catch (e) { seen = true; }
+  if (seen) return;
+  const close = () => { box.hidden = true; try { localStorage.setItem(SEEN, String(Date.now())); } catch (e) { /* storage blocked */ } };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'noticeStats') {
+      if (AT.setStatsOptOut) AT.setStatsOptOut(true);
+      const chk = document.getElementById('statsOptChk'); if (chk) chk.checked = true;
+      if (AT.toast) AT.toast('Play stats are off on this device. You can change it in Settings.');
+    }
+    close();
+  });
+  // Wait until the welcome splash is gone, so the notice is never hidden behind it.
+  const splashUp = () => { const sp = document.getElementById('splash'); return !!sp && !sp.hidden && !sp.classList.contains('out'); };
+  const show = () => { if (splashUp()) { setTimeout(show, 400); return; } box.hidden = false; };
+  show();
 })();

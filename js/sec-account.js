@@ -188,18 +188,44 @@
         ${isSignup ? '<label class="field">Display name <input name="display" maxlength="64" placeholder="How your name shows (up to 20 characters)"></label>' : '<span></span>'}
         <label class="field">Password <input name="password" type="password" minlength="8" maxlength="200" required autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 8 characters' : ''}"></label>
         ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : '<span></span>'}
+        ${isSignup ? birthFields() + agreeBox() : ''}
         <button class="btn go pf-submit" type="submit" ${state.busy ? 'disabled' : ''}>${isSignup ? 'Create account' : 'Sign in'}</button>
       </form>
       ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}`;
   }
 
+  // ---- Age and agreement (Round 31; rules in js/legal.js). A neutral question: nothing hints at the right answer.
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function birthFields() {
+    const y = new Date().getFullYear();
+    let years = '<option value="">Year</option>';
+    for (let v = y; v >= y - 100; v--) years += `<option value="${v}">${v}</option>`;
+    return `<fieldset class="field birth"><legend>Birth month and year</legend>
+      <select name="birthMonth" required aria-label="Birth month"><option value="">Month</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
+      <select name="birthYear" required aria-label="Birth year">${years}</select></fieldset>`;
+  }
+  function agreeBox() {
+    return `<label class="chk agree"><input type="checkbox" name="agree" required><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. If I am under 18, a parent or guardian has agreed too.</span></label>`;
+  }
+  // Someone who answered younger than 13 can't simply try again with another year for a day, and nothing more is
+  // recorded from this device (COPPA).
+  const AGE_BLOCK = 'meh.ageBlock';
+  function ageBlocked() { try { return Date.now() - Number(localStorage.getItem(AGE_BLOCK) || 0) < 864e5; } catch (e) { return false; } }
+  function markUnder13() {
+    try { localStorage.setItem(AGE_BLOCK, String(Date.now())); } catch (e) { /* storage blocked */ }
+    if (AT.setStatsOptOut) AT.setStatsOptOut(true);
+  }
+
   async function signUp(form) {
+    if (ageBlocked()) return "Sorry, you can't make a MEH account right now.";
     const f = new FormData(form);
     const username = String(f.get('username') || '').trim().toLowerCase();
     const display = String(f.get('display') || '').trim() || username;
     const r = await api('signup', 'POST', {
-      username, display, password: String(f.get('password') || ''), email: String(f.get('email') || '').trim()
+      username, display, password: String(f.get('password') || ''), email: String(f.get('email') || '').trim(),
+      birthMonth: Number(f.get('birthMonth')), birthYear: Number(f.get('birthYear')), agree: f.get('agree') ? AT.legal.TERMS_VERSION : ''
     });
+    if (r.data && r.data.under) markUnder13();
     if (!r.ok) return r.data.error || 'Could not create the account.';
     state.user = r.data.user;
     setLocalName(state.user.username, state.user.display);
@@ -294,7 +320,67 @@
     try { if (isAdmin) localStorage.setItem(PREVIEW_KEY, '1'); else localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* storage blocked */ }
     if (wasAdmin !== isAdmin) { location.reload(); return; }
     if (state.user) { startAutoSave(); refreshInbox(); }
+    if (state.user && r.data.needsTerms) termsPrompt();
+    renderDataTools();
     render();
+  }
+
+  // ---- Existing accounts agree to the current Terms and give an age group (Round 31). It can't be skipped: the
+  // other way out is signing out, and the site keeps working without an account.
+  function termsPrompt() {
+    if (document.querySelector('.legal-backdrop')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'legal-backdrop';
+    wrap.innerHTML = `<form class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+      <h2 id="legalTitle">Before you keep going</h2>
+      <p>We've put our Terms of Service and Privacy Policy in place. Please read them, tell us your birth month and year (we keep only your age group, never the date), and agree to keep using your account.</p>
+      ${birthFields()}${agreeBox()}
+      <p class="muted" data-role="legalMsg" role="status"></p>
+      <div class="legal-btns"><button class="btn go" type="submit">Agree and continue</button><button class="btn" type="button" data-act="legalOut">Sign out instead</button></div>
+    </form>`;
+    document.body.appendChild(wrap);
+    const form = wrap.querySelector('form');
+    const msg = wrap.querySelector('[data-role="legalMsg"]');
+    wrap.querySelector('[data-act="legalOut"]').addEventListener('click', async () => { wrap.remove(); await signOut(); render(); renderDataTools(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      msg.textContent = 'Saving...';
+      const r = await api('agree', 'POST', { birthMonth: Number(f.get('birthMonth')), birthYear: Number(f.get('birthYear')), agree: f.get('agree') ? AT.legal.TERMS_VERSION : '' });
+      if (r.ok && r.data.deleted) { markUnder13(); wrap.remove(); state.user = null; alert(r.data.message); location.reload(); return; }
+      if (!r.ok) { msg.textContent = r.data.error || 'Could not save. Try again.'; return; }
+      wrap.remove();
+      AT.toast('Thanks. You are all set.');
+    });
+    const first = form.querySelector('select'); if (first) first.focus();
+  }
+
+  // ---- Your data: download it, or delete the account (Settings, under Privacy).
+  function renderDataTools() {
+    const box = document.getElementById('acctData');
+    if (!box) return;
+    if (!state.user) { box.innerHTML = '<p class="muted">Signed in, you can download or delete your account data here. Without an account, everything is in this browser: clear the site data or use Delete all.</p>'; return; }
+    box.innerHTML = `<p><b>Your account data</b></p>
+      <div class="legal-btns"><a class="btn sm" href="/api/account" download>Download my data</a><button class="btn sm warn" type="button" data-act="delAcct">Delete my account</button></div>
+      <form class="del-acct" data-role="delForm" hidden>
+        <p>This deletes your account, progress saved to it, friends, challenges, inbox and the records linked to it. It can't be undone.</p>
+        <label class="field">Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <label class="field">Type DELETE <input name="confirm" required autocomplete="off"></label>
+        <button class="btn warn" type="submit">Delete forever</button>
+        <p class="muted" data-role="delMsg" role="status"></p>
+      </form>`;
+    box.querySelector('[data-act="delAcct"]').addEventListener('click', () => { const f = box.querySelector('[data-role="delForm"]'); f.hidden = !f.hidden; });
+    box.querySelector('[data-role="delForm"]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const m = box.querySelector('[data-role="delMsg"]');
+      m.textContent = 'Deleting...';
+      const r = await api('account/delete', 'POST', { password: String(f.get('password') || ''), confirm: String(f.get('confirm') || '').trim() });
+      if (!r.ok) { m.textContent = r.data.error || 'Could not delete. Try again.'; return; }
+      state.user = null;
+      alert('Your account is deleted. Progress on this device stays until you clear it (Delete all).');
+      location.reload();
+    });
   }
   function previewFlag() {
     try { return localStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) { return false; }
