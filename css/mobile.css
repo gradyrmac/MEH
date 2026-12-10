@@ -149,3 +149,8 @@
   .mbar { z-index: 95; }
   .gate { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+/* The bar's icons follow their button's colour: dim normally, the theme's main colour when selected. */
+@media (max-width: 720px) {
+  .mbar .ico { color: inherit; background-color: currentColor; }
+  .mbar button.on .ico { background-color: var(--accent); }
+}

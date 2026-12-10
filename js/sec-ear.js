@@ -72,7 +72,7 @@
   // Default keys, in order down the pool. Any of them can be rebound in keyboard mode.
   const DEFAULT_KEYS = 'asdfghjklqwertyuiopzxcvbnm';   // 26 keys: enough for all 20 intervals
 
-  AT.group(GROUP).onHalt = () => { E.run = null; E.q = null; E.queued = null; };
+  AT.group(GROUP).onHalt = () => { if (E.run) clearTimeout(E.run.timer); E.run = null; E.q = null; E.queued = null; };
   // Pop-ups wait until this is false (see sec-popup.js).
   AT.trainingCheck('ear', () => !!E.run);
 
@@ -329,12 +329,13 @@
     const R = E.run, q = E.q;
     clearTimeout(R.timer);
     R.endAt = q.start + (R.budget - R.spent);
-    R.timer = setTimeout(budgetEnd, Math.max(0, R.endAt - performance.now()));
+    R.timer = setTimeout(() => budgetEnd(R), Math.max(0, R.endAt - performance.now()));
   }
 
-  function budgetEnd() {
+  // The timer belongs to one run: if that run was halted or replaced, it does nothing.
+  function budgetEnd(owner) {
     const R = E.run, q = E.q;
-    if (!R || !q || q.answered) return;
+    if (!R || R !== owner || !q || q.answered) return;
     q.answered = true;
     q.ok = false;
     logAnswer('timeout', Math.max(0, R.budget - R.spent));
