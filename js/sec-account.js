@@ -518,9 +518,9 @@
     const today = isoDay();
     const r = count ? await api('streak', 'POST', { day: today }) : await api('streak?day=' + today);
     if (!r.ok || !r.data || typeof r.data.count !== 'number') return null;
-    const yest = isoDay(new Date(Date.now() - 864e5));
-    const last = r.data.activeToday ? today : r.data.count > 0 ? yest : '';
-    try { localStorage.setItem('tonewright.streak', JSON.stringify({ last: last ? plainDay(last) : '', count: r.data.count, longest: r.data.longest || 0 })); } catch (e) { /* blocked */ }
+    // The account's streak (24-hour rule) becomes this device's copy: count, last activity and when it runs out.
+    const s = { last: r.data.activeToday ? plainDay(today) : '', count: r.data.count, longest: r.data.longest || 0, lastAt: r.data.lastAt || 0, expiresAt: r.data.expiresAt || 0 };
+    try { localStorage.setItem('tonewright.streak', JSON.stringify(s)); } catch (e) { /* blocked */ }
     if (AT.renderSplashStreak) AT.renderSplashStreak();
     return r.data;
   };

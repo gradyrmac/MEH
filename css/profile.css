@@ -991,3 +991,12 @@ body.signed-in .pf-signed-only { display: contents; }
 /* The default profile picture is a faded white face, so it reads as "no picture yet". */
 img.pic-default { filter: grayscale(1) brightness(2.4); opacity: .5; }
 img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
+/* Round 30: on PC the row reads Tools, Training, DAW so Training sits in the middle. Phones keep Training first. */
+@media (min-width: 721px) {
+  .gate-main > .g-tools { order: 1; }
+  .gate-main > .g-training { order: 2; }
+  .gate-main > .g-daw { order: 3; }
+  .gate.show .gate-main > .g-tools { animation-name: gateFromLeft; }
+  .gate.show .gate-main > .g-training { animation-name: gateRise; }
+  .gate.show .gate-main > .g-daw { animation-name: gateFromRight; }
+}

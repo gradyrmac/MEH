@@ -116,3 +116,6 @@ CREATE TABLE IF NOT EXISTS discord_rewarded (discord_id TEXT PRIMARY KEY, user_i
 
 -- Day streaks: one row per player per local day they were active. The streak is counted from these (functions/api/streak.js).
 CREATE TABLE IF NOT EXISTS streak_days (user_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+
+-- The live streak (24-hour rule): count, the local day and time of the last activity, and the longest ever.
+CREATE TABLE IF NOT EXISTS streak_state (user_id INTEGER PRIMARY KEY, count INTEGER NOT NULL, last_day TEXT NOT NULL, last_at INTEGER NOT NULL, longest INTEGER NOT NULL DEFAULT 0);

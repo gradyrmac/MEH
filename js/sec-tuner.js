@@ -95,81 +95,61 @@
   }
 
   /* ---------- drawing ---------- */
-  // The MEH face listens: sleepy when nothing plays, leaning and looking left when flat, right when sharp,
-  // and wide awake with a smile when you are in tune. Under it, a fine scale from 50 cents flat to 50 sharp.
+  // A clock face: 0 cents at 12 o'clock, sharp going clockwise and flat going anticlockwise, ±50 cents at 6.
+  // A tick every cent (longer every 5 and 10), the in-tune band in green at the top, and a dot for where you are.
+  const FACES = { idle: 'img/tuner-idle.png', meh: 'img/tuner-meh.png', mad: 'img/tuner-mad.png', happy: 'img/tuner-happy.png' };
+  const angleOf = (c) => (Math.max(-50, Math.min(50, c)) / 50) * Math.PI;   // 0 at the top, clockwise positive
+  const FAR = 15;   // more than this many cents off: the mad face
+  function faceFor(live, abs) { return !live ? 'idle' : abs <= IN_TUNE ? 'happy' : abs <= FAR ? 'meh' : 'mad'; }
+
   function drawTuner(cv, info, c, now) {
     const { g, w, h } = AT.fitCanvas(cv);
-    const p = AT.pal();
     g.clearRect(0, 0, w, h);
     const live = !!(info && TU.listening && c != null);
     const abs = live ? Math.abs(c) : 99;
-    const col = !live ? p.dim : abs <= IN_TUNE ? p.ok : abs <= CLOSE ? p.warn : p.bad;
-    const lean = live ? Math.max(-1, Math.min(1, c / 50)) : 0;
-
-    // Face
-    const fx = w / 2, fy = h * 0.4, R = Math.min(w * 0.2, h * 0.3);
-    g.save();
-    g.translate(fx, fy);
-    g.rotate(lean * 0.35);
-    if (live && abs <= IN_TUNE) {   // a soft pulse while in tune
-      const ph = (now * 1.2) % 1;
-      g.strokeStyle = p.ok; g.globalAlpha = (1 - ph) * 0.5; g.lineWidth = 3;
-      g.beginPath(); g.arc(0, 0, R * (1.05 + ph * 0.35), 0, 2 * Math.PI); g.stroke();
-      g.globalAlpha = 1;
+    const col = !live ? '#7f97b1' : abs <= IN_TUNE ? '#43d17a' : abs <= FAR ? '#f0b429' : '#ff5a4a';
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 14;
+    const pt = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+    // In-tune band
+    g.strokeStyle = '#43d17a'; g.globalAlpha = live && abs <= IN_TUNE ? 0.9 : 0.35; g.lineWidth = 10; g.lineCap = 'round';
+    g.beginPath(); g.arc(cx, cy, R - 4, -Math.PI / 2 + angleOf(-IN_TUNE), -Math.PI / 2 + angleOf(IN_TUNE)); g.stroke();
+    g.globalAlpha = 1; g.lineCap = 'butt';
+    // Ticks
+    for (let ct = -50; ct < 50; ct++) {
+      const big = ct % 10 === 0, mid = ct % 5 === 0;
+      const a = angleOf(ct), len = big ? R * 0.11 : mid ? R * 0.075 : R * 0.04;
+      const [x0, y0] = pt(a, R - 12), [x1, y1] = pt(a, R - 12 - len);
+      g.strokeStyle = big ? '#dbe9f7' : '#7f97b1'; g.globalAlpha = big || mid ? 1 : 0.6; g.lineWidth = big ? 2.5 : 1.2;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
     }
-    const grad = g.createRadialGradient(-R * 0.35, -R * 0.45, R * 0.1, 0, 0, R);
-    grad.addColorStop(0, live && abs <= IN_TUNE ? '#9ff0bc' : '#8fe0ff');
-    grad.addColorStop(1, live && abs <= IN_TUNE ? p.ok : '#1479d8');
-    g.fillStyle = grad;
-    g.beginPath(); g.arc(0, 0, R, 0, 2 * Math.PI); g.fill();
-    // Eyes: half shut and sleepy (MEH) when idle; open, looking toward the way you need to go, when listening.
-    const look = live ? -lean * R * 0.08 : 0;
-    const open = !live ? 0.45 : abs <= IN_TUNE ? 1 : 0.75;
-    g.fillStyle = '#fff';
-    for (const ex of [-0.36, 0.36]) {
-      const ew = R * 0.27, eh = R * 0.27 * open;
+    g.globalAlpha = 1;
+    g.fillStyle = '#9fb6cf'; g.font = `${Math.max(11, R * 0.065)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const ct of [-40, -30, -20, -10, 0, 10, 20, 30, 40]) {
+      const [x, y] = pt(angleOf(ct), R - 12 - R * 0.19);
+      g.fillText(ct === 0 ? '0' : (ct > 0 ? '+' : '−') + Math.abs(ct), x, y);
+    }
+    { const [x, y] = pt(Math.PI, R - 12 - R * 0.19); g.fillText('±50', x, y); }
+    // Where you are: a dot on the ring, with a soft trail back to 0.
+    if (live) {
+      g.strokeStyle = col; g.globalAlpha = 0.35; g.lineWidth = 6; g.lineCap = 'round';
       g.beginPath();
-      // Idle: the MEH half-shut eyes. Listening: open eyes.
-      if (!live) g.ellipse(ex * R, -R * 0.18, ew, Math.max(2, eh), 0, 0, Math.PI);
-      else g.ellipse(ex * R + look, -R * 0.18, ew, eh, 0, 0, 2 * Math.PI);
-      g.fill();
-      if (live) {
-        g.fillStyle = '#0c2a4a';
-        g.beginPath(); g.arc(ex * R + look * 2.2, -R * 0.18, R * 0.08, 0, 2 * Math.PI); g.fill();
-        g.fillStyle = '#fff';
+      const a = angleOf(c);
+      if (a >= 0) g.arc(cx, cy, R + 2, -Math.PI / 2, -Math.PI / 2 + a); else g.arc(cx, cy, R + 2, -Math.PI / 2 + a, -Math.PI / 2);
+      g.stroke(); g.globalAlpha = 1;
+      const [x, y] = pt(a, R + 2);
+      g.fillStyle = col; g.beginPath(); g.arc(x, y, 9, 0, 2 * Math.PI); g.fill();
+      if (abs <= IN_TUNE) {   // a pulse while in tune
+        const ph = (now * 1.1) % 1;
+        g.strokeStyle = '#43d17a'; g.globalAlpha = (1 - ph) * 0.5; g.lineWidth = 3;
+        g.beginPath(); g.arc(cx, cy, R * (0.5 + ph * 0.12), 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
       }
     }
-    // Mouth: flat when idle or off, a smile when in tune, a little slant toward the side you are on otherwise.
-    g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = R * 0.13;
-    g.beginPath();
-    if (live && abs <= IN_TUNE) { g.arc(0, R * 0.22, R * 0.34, 0.15 * Math.PI, 0.85 * Math.PI); }
-    else { const tilt = live ? lean * R * 0.12 : 0; g.moveTo(-R * 0.34, R * 0.42 + tilt); g.lineTo(R * 0.34, R * 0.42 - tilt); }
-    g.stroke();
-    g.restore();
-
-    // Scale: -50 to +50 cents, a tick every cent, longer every 5 and 10, the in-tune band in green.
-    const sx = w * 0.06, sw = w * 0.88, sy = h * 0.86;
-    const xOf = (ct) => sx + ((Math.max(-50, Math.min(50, ct)) + 50) / 100) * sw;
-    g.fillStyle = p.ok; g.globalAlpha = 0.25;
-    g.fillRect(xOf(-IN_TUNE), sy - 22, xOf(IN_TUNE) - xOf(-IN_TUNE), 30);
-    g.globalAlpha = 1;
-    for (let ct = -50; ct <= 50; ct++) {
-      const big = ct % 10 === 0, mid = ct % 5 === 0;
-      g.strokeStyle = big ? '#dbe9f7' : '#7f97b1';
-      g.lineWidth = big ? 2 : 1;
-      g.globalAlpha = big || mid ? 1 : 0.55;
-      const len = big ? 18 : mid ? 12 : 6;
-      g.beginPath(); g.moveTo(xOf(ct), sy); g.lineTo(xOf(ct), sy - len); g.stroke();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = '#9fb6cf'; g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-    for (const ct of [-50, -25, 0, 25, 50]) g.fillText((ct > 0 ? '+' : '') + ct, xOf(ct), sy + 16);
-    // Marker
-    if (live) {
-      const x = xOf(c);
-      g.fillStyle = col;
-      g.beginPath(); g.moveTo(x, sy - 26); g.lineTo(x - 8, sy - 38); g.lineTo(x + 8, sy - 38); g.closePath(); g.fill();
-      g.fillRect(x - 1.5, sy - 26, 3, 30);
+    // The face in the middle turns toward the dot: right of 12 when sharp, left when flat.
+    const face = cv.parentElement && cv.parentElement.querySelector('.tn-face');
+    if (face) {
+      const kind = faceFor(live, abs);
+      if (face.dataset.kind !== kind) { face.dataset.kind = kind; face.src = FACES[kind]; }
+      face.style.transform = `translate(-50%, -50%) rotate(${live ? (angleOf(c) * 180) / Math.PI : 0}deg)`;
     }
   }
 
@@ -217,7 +197,7 @@
 
   function update(root) {
     const lb = root.querySelector('[data-act="listen"]');
-    if (lb) lb.textContent = TU.listening ? 'Stop listening' : 'Listen';
+    if (lb) { lb.textContent = TU.listening ? 'Stop' : 'Listen'; lb.classList.toggle('warn', TU.listening); lb.classList.toggle('go', !TU.listening); }
     const rb = root.querySelector('[data-act="ref"]');
     if (rb) rb.textContent = TU.refOn ? 'Stop reference' : 'Play reference A';
     const sb = root.querySelector('[data-role="strings"]');
@@ -233,33 +213,34 @@
   AT.define({
     id: 'tuner',
     title: 'Tuner',
-    wide: false,
+    wide: true,   // the tuner fills the width: a big clock face
     mount(root) {
       root.innerHTML = `
-        <div class="sx-bar">
-          <button class="btn sm go" data-act="listen">Listen</button>
-          <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
-          <label class="field">Instrument
-            <select class="sel" data-role="preset">
-              ${PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
-            </select></label>
-          <label class="field">A4 = <input type="number" data-role="ref" min="390" max="490" step="0.1" value="${TU.ref}"> Hz</label>
-        </div>
-        <div class="tuner-layout">
-          <div class="tuner-stage">
-            <div class="tuner-readout">
-              <div class="big" data-role="note">Off</div>
-              <div class="tuner-nums"><span class="tuner-cents" data-role="cents">Press Listen to start</span><span class="hz" data-role="hz">— Hz</span><span class="muted" data-role="sub"></span></div>
-            </div>
-            <canvas class="tuner-cv" data-viz="tuner" height="300"></canvas>
+        <div class="tn">
+          <div class="tn-dial">
+            <canvas data-viz="tuner"></canvas>
+            <img class="tn-face" src="img/tuner-idle.png" data-kind="idle" alt="">
           </div>
-          <div class="side-card">
+          <div class="tuner-readout">
+            <div class="big" data-role="note">Off</div>
+            <div class="tuner-nums"><span class="tuner-cents" data-role="cents">Press Listen to start</span><span class="hz" data-role="hz">— Hz</span><span class="muted" data-role="sub"></span></div>
+          </div>
+          <div class="tn-actions">
+            <button class="btn go tn-listen" data-act="listen">Listen</button>
+            <button class="btn tn-gear" data-act="tnSettings" aria-expanded="false" aria-label="Tuner settings" title="Tuner settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
+          </div>
+          <div class="tn-settings" data-role="tnSettings" hidden>
+            <div class="sx-bar">
+              <label class="field">Instrument
+                <select class="sel" data-role="preset">
+                  ${PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
+                </select></label>
+              <label class="field">A4 = <input type="number" data-role="ref" min="390" max="490" step="0.1" value="${TU.ref}"> Hz</label>
+              <button class="btn sm" data-act="ref">Play reference A</button>
+              <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
+            </div>
             <h4>Strings</h4>
             <div class="chips" data-role="strings"></div>
-            <h4>Reference</h4>
-            <div class="row tight">
-              <button class="btn sm" data-act="ref">Play reference A</button>
-            </div>
             <p class="muted" data-role="status"></p>
           </div>
         </div>`;
@@ -268,6 +249,12 @@
         if (!b) return;
         const act = b.dataset.act;
         if (act === 'listen') toggleListen().then(() => AT.refresh());
+        else if (act === 'tnSettings') {
+          const box = root.querySelector('[data-role="tnSettings"]');
+          box.hidden = !box.hidden;
+          b.setAttribute('aria-expanded', String(!box.hidden));
+          b.classList.toggle('on', !box.hidden);
+        }
         else if (act === 'string') {
           const i = +b.dataset.i;
           TU.target = TU.target === i ? -1 : i;

@@ -39,7 +39,23 @@ function fakeD1(db) {
     async run() { const i = st.run(...a); return { meta: { changes: Number(i.changes) } }; }
   }; return api; } };
 }
-test('the endpoint: two devices on the same day count once; GET reads without counting', async () => {
+test('24-hour rule: lasts 24 hours from the last activity, not until midnight; +1 on each new day', () => {
+  const { advance, view, WINDOW } = streak;
+  const h = 3600 * 1000, t0 = Date.UTC(2026, 11, 8, 6);   // Dec 8, 00:00 in Texas
+  let st = advance(null, '2026-12-08', t0 + 23 * h);          // 11 pm Dec 8
+  assert.equal(st.count, 1);
+  st = advance(st, '2026-12-09', t0 + 45 * h);               // 9 pm Dec 9: 22 hours later, a new day
+  assert.equal(st.count, 2);
+  st = advance(st, '2026-12-09', t0 + 46 * h);               // again the same day: no change
+  assert.equal(st.count, 2);
+  assert.equal(view(st, '2026-12-10', t0 + 46 * h + WINDOW - 1).count, 2, 'still alive a minute before 24 hours');
+  assert.equal(view(st, '2026-12-10', t0 + 46 * h + WINDOW + 1).count, 0, 'gone after 24 hours');
+  assert.equal(advance(st, '2026-12-11', t0 + 46 * h + 30 * h).count, 1, 'a 30-hour gap starts over');
+  assert.equal(advance(st, '2026-12-11', t0 + 46 * h + 30 * h).longest, 2);
+  assert.equal(view(st, '2026-12-09', t0 + 46 * h).activeToday, true);
+});
+
+test('the endpoint: phone and PC the same day count once; GET reads without counting', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../functions/schema.sql', import.meta.url), 'utf8'));
   const id = Number(db.prepare("INSERT INTO users (username, display, pass_salt, pass_hash, created) VALUES ('g', 'g', 's', 'h', 0)").run().lastInsertRowid);
@@ -47,12 +63,12 @@ test('the endpoint: two devices on the same day count once; GET reads without co
   const env = { DB: fakeD1(db) };
   const today = new Date().toISOString().slice(0, 10);
   const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  db.prepare('INSERT INTO streak_days (user_id, day) VALUES (?, ?)').run(id, yest);
+  db.prepare('INSERT INTO streak_state (user_id, count, last_day, last_at, longest) VALUES (?, 4, ?, ?, 4)').run(id, yest, Date.now() - 20 * 3600 * 1000);
   const post = () => streak.onRequestPost({ request: new Request('https://x/api/streak', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'meh_session=t' }, body: JSON.stringify({ day: today }) }), env }).then((r) => r.json());
   const get = await (await streak.onRequestGet({ request: new Request('https://x/api/streak?day=' + today, { headers: { cookie: 'meh_session=t' } }), env })).json();
-  assert.deepEqual(get, { count: 1, activeToday: false, longest: 1 });
-  assert.equal((await post()).count, 2);
-  assert.equal((await post()).count, 2, 'phone and PC the same day: still 2');
+  assert.equal(get.count, 4); assert.equal(get.activeToday, false);
+  assert.equal((await post()).count, 5);
+  assert.equal((await post()).count, 5, 'second device the same day');
   const anon = await streak.onRequestPost({ request: new Request('https://x/api/streak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"day":"2026-12-08"}' }), env });
   assert.equal(anon.status, 401);
 });

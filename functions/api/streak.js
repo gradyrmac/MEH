@@ -30,26 +30,42 @@ export function streakFrom(days, today) {
   return { count, activeToday: set.has(today), longest };
 }
 
-async function load(env, uid) {
-  const r = await env.DB.prepare('SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 2000').bind(uid).all();
-  return (r.results || []).map((x) => x.day);
+// The streak itself (since Round 30): it only breaks after 24 hours with no activity, wherever midnight falls.
+// It goes up by one the first time you are active on a new local day, as long as that is within 24 hours
+// of your last activity. streak_days keeps the history of active days (for Longest and for rebuilding).
+export const WINDOW = 24 * 3600 * 1000;
+export function advance(st, day, now) {
+  if (!st || !st.last_at || now - st.last_at > WINDOW) return { count: 1, last_day: day, last_at: now, longest: Math.max(1, (st && st.longest) || 0) };
+  const count = day !== st.last_day ? st.count + 1 : st.count;
+  return { count, last_day: day, last_at: now, longest: Math.max(count, st.longest || 0) };
 }
+export function view(st, day, now) {
+  const alive = !!(st && st.last_at && now - st.last_at <= WINDOW);
+  return { count: alive ? st.count : 0, activeToday: alive && st.last_day === day, longest: (st && st.longest) || 0,
+    lastAt: st ? st.last_at : 0, expiresAt: alive ? st.last_at + WINDOW : 0 };
+}
+const getState = (env, uid) => env.DB.prepare('SELECT count, last_day, last_at, longest FROM streak_state WHERE user_id = ?').bind(uid).first();
 
-// GET /api/streak?day=YYYY-MM-DD: the current streak without counting a new day.
+// GET /api/streak?day=YYYY-MM-DD: the current streak without counting activity.
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) return json({ error: 'Sign in first.' }, 401);
   const day = new URL(request.url).searchParams.get('day');
   if (!plausibleDay(day)) return json({ error: 'Bad day.' }, 400);
-  return json(streakFrom(await load(env, user.id), day));
+  return json(view(await getState(env, user.id), day, Date.now()));
 }
 
-// POST { day }: today counts. Safe to send again: a day is only stored once.
+// POST { day }: you were active just now. Safe to send again.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) return json({ error: 'Sign in first.' }, 401);
   const body = await readJson(request);
   if (!body || !plausibleDay(body.day)) return json({ error: 'Bad day.' }, 400);
+  const now = Date.now();
+  const next = advance(await getState(env, user.id), body.day, now);
+  await env.DB.prepare(`INSERT INTO streak_state (user_id, count, last_day, last_at, longest) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET count = excluded.count, last_day = excluded.last_day, last_at = excluded.last_at, longest = excluded.longest`)
+    .bind(user.id, next.count, next.last_day, next.last_at, next.longest).run();
   await env.DB.prepare('INSERT OR IGNORE INTO streak_days (user_id, day) VALUES (?, ?)').bind(user.id, body.day).run();
-  return json(streakFrom(await load(env, user.id), body.day));
+  return json(view(next, body.day, now));
 }

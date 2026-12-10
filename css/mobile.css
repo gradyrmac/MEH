@@ -112,3 +112,40 @@
 .aero-rows div { padding: 5px 8px; font-size: 12px; min-width: 0; }
 .aero-rows div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aero-rows div:has(> span:only-child), .aero-rows div:last-child { grid-column: 1 / -1; }
+
+/* ---------- Phone navigation (Round 30) ----------
+   One bar at the bottom: Home, Tools, Training, Social, Shop. The header is one slim row:
+   logo and room name on the left; Halt, Inbox, Settings and your picture on the right; the rooms of
+   Tools or Training scroll under it. The old full-width buttons and round shortcuts are hidden. */
+.mbar, .m-only { display: none; }
+@media (max-width: 720px) {
+  .m-only { display: grid; }
+  .menu .m-only { display: inline-flex; }
+  .mbar {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--panel-edge);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, .18);
+  }
+  .mbar button { display: grid; justify-items: center; gap: 3px; padding: 6px 0 4px; min-height: 52px; background: none; border: 0; cursor: pointer;
+    color: var(--text-dim); font: 600 11px var(--font-body, inherit); }
+  .mbar .ico { width: 24px; height: 24px; background-color: currentColor; }
+  .mbar-home { width: 26px; height: 26px; border-radius: 50%; filter: grayscale(1) brightness(1.4); opacity: .75; }
+  .mbar button.on { color: var(--accent); }
+  .mbar button.on .mbar-home { filter: none; opacity: 1; }
+  body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .site-foot { margin-bottom: 8px; }
+
+  .bar { grid-template-columns: minmax(0, 1fr) auto auto !important; grid-template-areas: "brand chips profile" "tabs tabs tabs" !important; row-gap: 10px !important; }
+  .bar .chip-group { grid-area: chips; width: auto !important; gap: 8px !important; }
+  .bar .profile-chip { grid-area: profile; margin: 0 !important; }
+  .bar .profile-chip .chip-name, .bar .tools, #socialBtn, #shopBtn, #indexBtn { display: none !important; }
+  .bar .chip-btn { width: 38px; height: 38px; }
+  .bar .chip-btn .ico { width: 20px; height: 20px; }
+  .bar .chip-av { width: 40px; height: 40px; }
+  .brand .logo-img { width: 44px; height: 44px; }
+  .brand h1 { font-size: 22px; }
+  .bar .tabs .tab[data-room="home"] { display: none; }
+  .halt-sq { width: 12px; height: 12px; border-radius: 2px; background: var(--warnb); display: block; }
+  .mbar { z-index: 95; }
+  .gate { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

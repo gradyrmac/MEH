@@ -308,6 +308,7 @@
   // Accounts made before 2027 get the OG badge, the reef ring and the Christmas theme.
   const isOG = () => joined() < OG_BEFORE;
   function streak() {
+    if (AT.streakNow) return AT.streakNow();   // 0 once 24 hours pass with no activity
     try { return (JSON.parse(localStorage.getItem(STREAK_KEY)) || {}).count || 0; } catch (e) { return 0; }
   }
   const accepted = () => P.friends.filter((f) => !f.pending);

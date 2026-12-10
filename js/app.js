@@ -272,6 +272,28 @@
     } finally { fromHistory = false; }
   });
 
+  // Phone bar: Home opens the house picker; Tools and Training go back to the last room you used there.
+  APP.lastRoom = { tools: null, training: null };
+  function syncBar() {
+    const bar = $('mbar');
+    if (!bar) return;
+    const gateOpen = $('gate') && !$('gate').hidden;
+    const on = gateOpen ? 'home' : APP.room === 'social' || APP.room === 'shop' ? APP.room
+      : APP.room === 'home' || roomMode(APP.room) === 'tools' || roomMode(APP.room) === 'training' ? APP.mode : '';
+    bar.querySelectorAll('[data-mnav]').forEach((b) => b.classList.toggle('on', b.dataset.mnav === on));
+  }
+  AT.syncBar = syncBar;
+  function barGo(where) {
+    if (where === 'home') { showGate(); syncBar(); return; }
+    hideGate();
+    if (where === 'tools' || where === 'training') {
+      APP.mode = where;
+      const first = APP.lastRoom[where] || (where === 'training' && roomById('ear') ? 'ear' : (modeRooms()[0] || {}).id) || 'home';
+      renderRoom(first);
+    } else renderRoom(where);
+    window.scrollTo(0, 0);
+  }
+
   function renderRoom(id) {
     // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
     if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish your challenge run first.'); return; }
@@ -279,7 +301,9 @@
     const matchGame = AT.matchRoom ? AT.matchRoom() : null;
     if (id === 'match' && !matchGame) id = 'social';
     APP.room = id;
+    if (roomMode(id) === 'tools' || roomMode(id) === 'training') APP.lastRoom[roomMode(id)] = id;
     remember({ v: 'room', room: id, mode: APP.mode });
+    syncBar();
     document.body.classList.toggle('in-match', id === 'match');   // the Challenge room hides the tabs and the sound bar
     AT.readPalette();
     AT.clearMounts();
@@ -447,46 +471,52 @@
   // Default sound: Wave or Piano for every section. Changing it clears the sections' own switches.
   // Daily streak: how many days in a row you used a tool or training on this device. Just opening the site does not count.
   const dayKey = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-  function bumpStreak() {
+  // Streak rule (same as the server's): it only breaks after 24 hours with no activity. The first activity
+  // on a new day, within 24 hours of the last one, adds one. Older saved streaks have no time: they count as
+  // last active at the end of their day.
+  const STREAK_WINDOW = 24 * 3600 * 1000;
+  function streakState() {
     let s = { last: '', count: 0 };
-    try { s = Object.assign(s, JSON.parse(localStorage.getItem('tonewright.streak')) || {}); } catch (e) { /* storage blocked: start fresh */ }
-    const today = new Date();
-    const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-    if (s.last !== dayKey(today)) s.count = s.last === dayKey(yest) ? s.count + 1 : 1;
-    s.last = dayKey(today);
+    try { s = Object.assign(s, JSON.parse(localStorage.getItem('tonewright.streak')) || {}); } catch (e) { /* storage blocked */ }
+    if (!s.lastAt && s.last) { const [y, m, d] = s.last.split('-').map(Number); s.lastAt = new Date(y, m - 1, d, 23, 59).getTime(); }
+    return s;
+  }
+  function bumpStreak() {
+    const s = streakState();
+    const now = Date.now(), today = dayKey(new Date());
+    if (!s.lastAt || now - s.lastAt > STREAK_WINDOW) s.count = 1;
+    else if (s.last !== today) s.count += 1;
+    s.last = today; s.lastAt = now; s.expiresAt = now + STREAK_WINDOW;
     try { localStorage.setItem('tonewright.streak', JSON.stringify(s)); } catch (e) { /* not saved, still shown */ }
     return s.count;
   }
 
   // The streak you have. It stays alive through today, so the splash shows yesterday's count until you use something today.
   function shownStreak() {
-    let s = { last: '', count: 0 };
-    try { s = Object.assign(s, JSON.parse(localStorage.getItem('tonewright.streak')) || {}); } catch (e) { /* storage blocked */ }
-    const today = new Date();
-    const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-    return s.last === dayKey(today) || s.last === dayKey(yest) ? s.count : 0;
+    const s = streakState();
+    return s.lastAt && Date.now() - s.lastAt <= STREAK_WINDOW ? s.count : 0;
   }
-  // Like Snapchat's hourglass: a streak that has not been kept today yet says so, until you play something.
+  // Like Snapchat's hourglass: shown when the streak runs out within 6 hours unless you play something.
   function streakAtRisk() {
-    try {
-      const s = JSON.parse(localStorage.getItem('tonewright.streak')) || {};
-      const t = new Date();
-      return s.count > 0 && s.last === dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
-    } catch (e) { return false; }
+    const s = streakState();
+    const left = s.lastAt ? s.lastAt + STREAK_WINDOW - Date.now() : 0;
+    return s.count > 0 && left > 0 && left <= 6 * 3600 * 1000;
   }
   function renderSplashStreak() {
     const line = $('splashStreak');
     if (!line) return;
     const risk = streakAtRisk();
-    line.innerHTML = `<span class="streak-fire${risk ? ' at-risk' : ''}"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`
-      + (risk ? '<small class="streak-risk">⏳ Play anything today to keep it</small>' : '');
+    line.innerHTML = `<span class="streak-fire${risk ? ' at-risk' : ''}"${risk ? ' title="Your streak runs out soon. Play anything to keep it."' : ''}>${risk ? '<span class="streak-hourglass" aria-label="Streak running out">⏳</span>' : ''}<img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
   }
   // Called whenever a tone plays or a mic starts. The first one each day counts the day toward the streak and credits today's XP.
-  let usedDay = '';
+  // Activity is reported at most every 10 minutes (and on each new day), so the 24-hour window always
+  // runs from your latest play, not just the first one of the day.
+  let usedDay = '', usedAt = 0;
   AT.markUse = () => {
     const today = dayKey(new Date());
-    if (usedDay === today) return;
+    if (usedDay === today && Date.now() - usedAt < 10 * 60 * 1000) return;
     usedDay = today;
+    usedAt = Date.now();
     bumpStreak();
     // Signed in: the account's streak (same on every device) replaces this device's count first,
     // so today's XP is credited with the right streak.
@@ -499,6 +529,7 @@
     if (AT.syncStreak) AT.syncStreak(true).then(finish, finish); else finish();
   };
   AT.renderSplashStreak = renderSplashStreak;
+  AT.streakNow = () => shownStreak();
 
   // Hard reset (Settings): drop the cached copies of this site's files, then reload. Progress, account and settings stay on this device.
   async function hardReset() {
@@ -552,6 +583,7 @@
     gate.hidden = false;
     gate.classList.add('show');
     remember({ v: 'gate' });
+    if (AT.syncBar) AT.syncBar();
     gl.classList.add('hold');
     const to = gl.getBoundingClientRect();
     if (from && from.width) flyLogo(from, to, 720);
@@ -559,6 +591,7 @@
   }
   function showGate() { openGate($('brandLogo').getBoundingClientRect()); }
   function hideGate() {
+    setTimeout(() => { if (AT.syncBar) AT.syncBar(); }, 0);
     const gate = $('gate');
     if (!gate) return;
     gate.hidden = true;
@@ -746,6 +779,7 @@
       else if (a === 'enable') enableSound(act);
       else if (a === 'gate') showGate();
       else if (a === 'gatePick') chooseGate(act.dataset.pick);
+      else if (a === 'haltAllM') { const h = $('haltAll'); if (h) h.click(); }
       else if (a === 'roomInfo') {
         const pop = act.parentElement.querySelector(':scope > .info-pop');
         if (pop) { pop.hidden = !pop.hidden; act.setAttribute('aria-expanded', String(!pop.hidden)); act.classList.toggle('on', !pop.hidden); }
@@ -771,6 +805,8 @@
     renderKeys();
     AT.renderChip();
 
+    const mbar = $('mbar');
+    if (mbar) mbar.addEventListener('click', (e) => { const b = e.target.closest('[data-mnav]'); if (b) barGo(b.dataset.mnav); });
     $('enable').addEventListener('click', () => enableSound());
     $('brandLogo').addEventListener('click', () => showGate());
     $('brandLogo').addEventListener('keydown', (e) => { if (e.key === 'Enter') showGate(); });

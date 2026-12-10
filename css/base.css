@@ -527,3 +527,23 @@ details.win > .info-pop:not([hidden]) + .body { border-top-left-radius: 0; borde
 .tuner-stage .hz { font-family: var(--font-mono); color: #9fb6cf; }
 .tuner-stage .muted { color: #9fb6cf; }
 .tuner-cv { display: block; width: 100%; height: 300px; background: transparent; }
+
+/* Tuner (Round 30): an almost full-screen clock face on a dark display, the face in the middle,
+   the note and cents under it, Listen and a settings button, and the settings tucked away. */
+.tn { display: grid; justify-items: center; gap: 10px; padding: 14px 10px 16px; border-radius: var(--radius);
+  background: var(--display, #0c1422); border: 2px solid var(--display-edge, #1c2a3d); }
+.tn-dial { position: relative; width: min(100%, 72vh, 640px); aspect-ratio: 1; }
+.tn-dial canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tn-face { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; object-fit: contain; transform: translate(-50%, -50%);
+  transition: transform .12s linear; pointer-events: none; }
+.tn .tuner-readout { margin: 0; }
+.tn .tuner-readout .big { font-size: clamp(48px, 9vw, 76px); }
+.tn-actions { display: flex; gap: 10px; align-items: center; }
+.tn-listen { min-width: 160px; min-height: 48px; font-size: 18px; justify-content: center; }
+.tn-gear { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; }
+.tn-gear .ico { width: 22px; height: 22px; background-color: currentColor; }
+.tn-gear.on { outline: 2px solid var(--accent); }
+.tn-settings { width: 100%; max-width: 640px; padding: 12px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--panel-edge); color: var(--text); }
+.tn-settings h4 { margin: 10px 0 6px; }
+@media (max-width: 720px) { .tn-dial { width: min(100%, 64vh); } }
+.streak-hourglass { font-size: .9em; margin-right: 4px; }
