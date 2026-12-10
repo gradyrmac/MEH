@@ -111,8 +111,10 @@
     const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 14;
     const pt = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
     // In-tune band
-    g.strokeStyle = '#43d17a'; g.globalAlpha = live && abs <= IN_TUNE ? 0.9 : 0.35; g.lineWidth = 10; g.lineCap = 'round';
-    g.beginPath(); g.arc(cx, cy, R - 4, -Math.PI / 2 + angleOf(-IN_TUNE), -Math.PI / 2 + angleOf(IN_TUNE)); g.stroke();
+    // In-tune band: its own lane just inside the ring, so the trail outside it never covers it.
+    const font = (getComputedStyle(cv).getPropertyValue('--font-head') || '').trim() || 'sans-serif';
+    g.strokeStyle = '#43d17a'; g.globalAlpha = live && abs <= IN_TUNE ? 1 : 0.45; g.lineWidth = 6; g.lineCap = 'butt';
+    g.beginPath(); g.arc(cx, cy, R - 6, -Math.PI / 2 + angleOf(-IN_TUNE), -Math.PI / 2 + angleOf(IN_TUNE)); g.stroke();
     g.globalAlpha = 1; g.lineCap = 'butt';
     // Ticks
     for (let ct = -50; ct < 50; ct++) {
@@ -123,7 +125,7 @@
       g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
     }
     g.globalAlpha = 1;
-    g.fillStyle = '#9fb6cf'; g.font = `${Math.max(11, R * 0.065)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#9fb6cf'; g.font = `600 ${Math.max(11, R * 0.065)}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const ct of [-40, -30, -20, -10, 0, 10, 20, 30, 40]) {
       const [x, y] = pt(angleOf(ct), R - 12 - R * 0.19);
       g.fillText(ct === 0 ? '0' : (ct > 0 ? '+' : '−') + Math.abs(ct), x, y);
@@ -131,13 +133,13 @@
     { const [x, y] = pt(Math.PI, R - 12 - R * 0.19); g.fillText('±50', x, y); }
     // Where you are: a dot on the ring, with a soft trail back to 0.
     if (live) {
-      g.strokeStyle = col; g.globalAlpha = 0.35; g.lineWidth = 6; g.lineCap = 'round';
+      g.strokeStyle = col; g.lineWidth = 6; g.lineCap = 'butt';   // solid trail on the outer lane
       g.beginPath();
       const a = angleOf(c);
-      if (a >= 0) g.arc(cx, cy, R + 2, -Math.PI / 2, -Math.PI / 2 + a); else g.arc(cx, cy, R + 2, -Math.PI / 2 + a, -Math.PI / 2);
+      if (a >= 0) g.arc(cx, cy, R + 4, -Math.PI / 2, -Math.PI / 2 + a); else g.arc(cx, cy, R + 4, -Math.PI / 2 + a, -Math.PI / 2);
       g.stroke(); g.globalAlpha = 1;
-      const [x, y] = pt(a, R + 2);
-      g.fillStyle = col; g.beginPath(); g.arc(x, y, 9, 0, 2 * Math.PI); g.fill();
+      const [x, y] = pt(a, R + 4);
+      g.fillStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 2 * Math.PI); g.fill();
       if (abs <= IN_TUNE) {   // a pulse while in tune
         const ph = (now * 1.1) % 1;
         g.strokeStyle = '#43d17a'; g.globalAlpha = (1 - ph) * 0.5; g.lineWidth = 3;

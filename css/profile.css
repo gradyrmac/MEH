@@ -1000,3 +1000,4 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
   .gate.show .gate-main > .g-training { animation-name: gateRise; }
   .gate.show .gate-main > .g-daw { animation-name: gateFromRight; }
 }
+.ico-home { -webkit-mask-image: url("../img/icon-home.png"); mask-image: url("../img/icon-home.png"); }

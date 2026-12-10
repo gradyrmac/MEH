@@ -547,3 +547,6 @@ details.win > .info-pop:not([hidden]) + .body { border-top-left-radius: 0; borde
 .tn-settings h4 { margin: 10px 0 6px; }
 @media (max-width: 720px) { .tn-dial { width: min(100%, 64vh); } }
 .streak-hourglass { font-size: .9em; margin-right: 4px; }
+/* The tuner's words and numbers use the theme font, not the code font. */
+.tn .tuner-readout, .tn .tuner-readout .big, .tn .tuner-cents, .tn .hz, .tn .tuner-nums, .tn .muted { font-family: var(--font-head); }
+.tn .tuner-cents { font-weight: 700; }
