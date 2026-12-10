@@ -1,4 +1,5 @@
 import { json, readJson, hashPassword, sameText, startSession, LIMITS, clientIp, tooMany, noteAttempt } from './_lib.js';
+import { passwordProblem } from './_password.js';
 
 export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
@@ -13,9 +14,12 @@ export async function onRequestPost({ request, env }) {
     .bind(username).first();
   // Same message whether the username or the password is wrong, so accounts cannot be probed.
   const fail = async () => { await noteAttempt(env, keys.map(([k]) => k)); return json({ error: 'That username and password do not match.' }, 401); };
-  if (!row) return await fail();
+  // A missing account still does the slow password work, so response times don't reveal which usernames exist.
+  if (!row) { await hashPassword(password, 'AAAAAAAAAAAAAAAAAAAAAA=='); return await fail(); }
   const check = await hashPassword(password, row.pass_salt);
   if (!sameText(check.hash, row.pass_hash)) return await fail();
   const cookie = await startSession(env, row.id);
-  return json({ ok: true, user: { username: row.username, display: row.display } }, 200, { 'set-cookie': cookie });
+  // Older accounts may have a password that is now refused: tell the page so it can ask for a new one.
+  const weakPassword = !!passwordProblem(password, row.username);
+  return json({ ok: true, weakPassword, user: { username: row.username, display: row.display } }, 200, { 'set-cookie': cookie });
 }

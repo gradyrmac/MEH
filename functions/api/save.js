@@ -1,4 +1,5 @@
 import { json, readJson, currentUser, SAVE_KEYS, SAVE_MAX } from './_lib.js';
+import { guardSave, maxLevel } from './_guard.js';
 
 // GET returns the saved progress. POST replaces it. Only the MEH progress keys are accepted.
 export async function onRequestGet({ request, env }) {
@@ -17,14 +18,23 @@ export async function onRequestPost({ request, env }) {
   for (const k of SAVE_KEYS) {
     if (typeof body.save[k] === 'string') clean[k] = body.save[k];
   }
-  const text = JSON.stringify(clean);
-  if (text.length > SAVE_MAX) return json({ error: 'Saved progress is too big. Remove a profile MIDI and try again.' }, 413);
+  if (JSON.stringify(clean).length > SAVE_MAX) return json({ error: 'Saved progress is too big. Remove a profile MIDI and try again.' }, 413);
   const now = Date.now();
-  await env.DB.prepare('UPDATE users SET save_json = ?, saved_at = ? WHERE id = ?').bind(text, now, user.id).run();
+  // Check the growth since the last save (functions/api/_guard.js) before keeping it.
+  const row = await env.DB.prepare('SELECT save_json, saved_at, econ_day, econ_gain, discord_bonus FROM users WHERE id = ?').bind(user.id).first();
+  const refs = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM users WHERE referred_by = ?) + (SELECT COUNT(*) FROM users WHERE id = ? AND referred_by IS NOT NULL) AS n').bind(user.id, user.id).first();
+  const ctx = { now, admin: user.username === 'admin', referrals: refs ? refs.n : 0, discordBonus: !!(row && row.discord_bonus), gainDay: row && row.econ_day, gainSoFar: row && row.econ_gain };
+  const old = row && row.save_json ? JSON.parse(row.save_json) : null;
+  const g = guardSave(old, clean, row ? row.saved_at : null, ctx);
+  const text = JSON.stringify(g.save);
+  await env.DB.prepare('UPDATE users SET save_json = ?, saved_at = ?, econ_day = ?, econ_gain = ? WHERE id = ?').bind(text, now, g.gainDay, g.gainSoFar, user.id).run();
   if (body.pub && typeof body.pub === 'object') {
-    await env.DB.prepare('UPDATE users SET public_json = ? WHERE id = ?').bind(JSON.stringify(cleanPublic(body.pub)), user.id).run();
+    const pub = cleanPublic(body.pub);
+    pub.level = Math.min(pub.level, maxLevel(g.save, ctx));   // friends never see a level the checked progress can't reach
+    await env.DB.prepare('UPDATE users SET public_json = ? WHERE id = ?').bind(JSON.stringify(pub), user.id).run();
   }
-  return json({ ok: true, savedAt: now });
+  // When something was held back, send the checked copy so the device uses it too.
+  return json(g.clamped.length ? { ok: true, savedAt: now, clamped: g.clamped, save: g.save } : { ok: true, savedAt: now });
 }
 
 // What friends may see: a picture, a level, a name, and the card only when it is published. Anything else is dropped.

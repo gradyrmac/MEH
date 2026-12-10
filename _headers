@@ -5,6 +5,7 @@
   X-Frame-Options: DENY
   Permissions-Policy: microphone=(self), camera=(), geolocation=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.web3forms.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # The piano sample never changes, so let browsers keep it.
 /audio/*

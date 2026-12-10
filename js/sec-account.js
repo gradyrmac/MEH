@@ -73,6 +73,16 @@
     if (canon(merged) !== canon(server || {}) || pubChanged) {
       const r = await api('save', 'POST', { save: merged, pub });
       if (!r.ok) return false;
+      // The server held back progress that grew faster than play allows: use its checked copy here too.
+      if (r.data.clamped && r.data.save) {
+        applySave(r.data.save);
+        try { localStorage.setItem(BASE_KEY, JSON.stringify(r.data.save)); } catch (e) { /* blocked */ }
+        state.lastSaved = JSON.stringify(r.data.save);
+        localStorage.setItem('meh.pubSent', pubJson);
+        // Reload once so every part of the page shows the checked numbers (never twice in one visit, so a mismatch can't loop).
+        if (!sessionStorage.getItem('meh.clampReload')) { sessionStorage.setItem('meh.clampReload', '1'); location.reload(); }
+        return true;
+      }
       state.lastSaved = JSON.stringify(merged);
       localStorage.setItem('meh.pubSent', pubJson);
     }
@@ -243,6 +253,8 @@
     });
     if (!r.ok) return r.data.error || 'Could not sign in.';
     state.user = r.data.user;
+    // A password that is now too common: ask for a new one once the page settles (it may reload first).
+    try { if (r.data.weakPassword) sessionStorage.setItem('meh.weakPw', '1'); } catch (e) { /* blocked */ }
     const got = await api('save');
     const saved = got.ok && got.data.save;
     if (saved) {
@@ -321,6 +333,7 @@
     if (wasAdmin !== isAdmin) { location.reload(); return; }
     if (state.user) { startAutoSave(); refreshInbox(); }
     if (state.user && r.data.needsTerms) termsPrompt();
+    if (state.user) { let w = null; try { w = sessionStorage.getItem('meh.weakPw'); } catch (e) { /* blocked */ } if (w) passwordPrompt(); }
     renderDataTools();
     render();
   }
@@ -355,13 +368,52 @@
     const first = form.querySelector('select'); if (first) first.focus();
   }
 
+  // ---- Change password. The form is shared by Settings and the weak-password prompt.
+  function passwordForm(note) {
+    return `<form class="pw-form" data-role="pwForm">
+      ${note ? `<p>${note}</p>` : ''}
+      <label class="field">Current password <input name="current" type="password" required autocomplete="current-password"></label>
+      <label class="field">New password <input name="next" type="password" minlength="8" maxlength="200" required autocomplete="new-password" placeholder="At least 8 characters, not a common one"></label>
+      <div class="legal-btns"><button class="btn go" type="submit">Change password</button>${note ? '<button class="btn" type="button" data-act="pwLater">Later</button>' : ''}</div>
+      <p class="muted" data-role="pwMsg" role="status"></p>
+    </form>`;
+  }
+  function wirePasswordForm(form, done) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const m = form.querySelector('[data-role="pwMsg"]');
+      m.textContent = 'Saving...';
+      const r = await api('account/password', 'POST', { current: String(f.get('current') || ''), next: String(f.get('next') || '') });
+      if (!r.ok) { m.textContent = r.data.error || 'Could not change it. Try again.'; return; }
+      try { sessionStorage.removeItem('meh.weakPw'); } catch (err) { /* blocked */ }
+      form.reset();
+      m.textContent = 'Password changed. Other devices were signed out.';
+      if (done) done();
+    });
+  }
+  function passwordPrompt() {
+    if (document.querySelector('.legal-backdrop')) { setTimeout(passwordPrompt, 800); return; }
+    const wrap = document.createElement('div');
+    wrap.className = 'legal-backdrop';
+    wrap.innerHTML = `<div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="pwTitle"><h2 id="pwTitle">Time for a stronger password</h2>
+      ${passwordForm('Your password is one of the most common passwords, so it is easy for others to guess. Please pick a new one.')}</div>`;
+    document.body.appendChild(wrap);
+    const form = wrap.querySelector('form');
+    const close = () => { try { sessionStorage.removeItem('meh.weakPw'); } catch (e) { /* blocked */ } wrap.remove(); };
+    wrap.querySelector('[data-act="pwLater"]').addEventListener('click', close);
+    wirePasswordForm(form, () => { setTimeout(() => { wrap.remove(); AT.toast('Password changed.'); }, 900); });
+    form.querySelector('input').focus();
+  }
+
   // ---- Your data: download it, or delete the account (Settings, under Privacy).
   function renderDataTools() {
     const box = document.getElementById('acctData');
     if (!box) return;
     if (!state.user) { box.innerHTML = '<p class="muted">Signed in, you can download or delete your account data here. Without an account, everything is in this browser: clear the site data or use Delete all.</p>'; return; }
     box.innerHTML = `<p><b>Your account data</b></p>
-      <div class="legal-btns"><a class="btn sm" href="/api/account" download>Download my data</a><button class="btn sm warn" type="button" data-act="delAcct">Delete my account</button></div>
+      <div class="legal-btns"><a class="btn sm" href="/api/account" download>Download my data</a><button class="btn sm" type="button" data-act="pwAcct">Change password</button><button class="btn sm warn" type="button" data-act="delAcct">Delete my account</button></div>
+      <div data-role="pwBox" hidden>${passwordForm('')}</div>
       <form class="del-acct" data-role="delForm" hidden>
         <p>This deletes your account, progress saved to it, friends, challenges, inbox and the records linked to it. It can't be undone.</p>
         <label class="field">Password <input name="password" type="password" required autocomplete="current-password"></label>
@@ -369,6 +421,8 @@
         <button class="btn warn" type="submit">Delete forever</button>
         <p class="muted" data-role="delMsg" role="status"></p>
       </form>`;
+    box.querySelector('[data-act="pwAcct"]').addEventListener('click', () => { const b = box.querySelector('[data-role="pwBox"]'); b.hidden = !b.hidden; });
+    wirePasswordForm(box.querySelector('[data-role="pwForm"]'));
     box.querySelector('[data-act="delAcct"]').addEventListener('click', () => { const f = box.querySelector('[data-role="delForm"]'); f.hidden = !f.hidden; });
     box.querySelector('[data-role="delForm"]').addEventListener('submit', async (e) => {
       e.preventDefault();

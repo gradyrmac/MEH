@@ -581,3 +581,6 @@ fieldset.birth select { flex: 1 1 120px; min-width: 0; }
 .del-acct { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-xs); border: 1px solid var(--panel-edge); }
 .del-acct[hidden] { display: none; }
 .legal-links a { margin: 0 2px; }
+.pw-form { display: grid; gap: 8px; }
+.pw-form p { margin: 0; }
+[data-role="pwBox"][hidden] { display: none; }

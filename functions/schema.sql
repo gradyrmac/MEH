@@ -125,3 +125,7 @@ CREATE TABLE IF NOT EXISTS streak_state (user_id INTEGER PRIMARY KEY, count INTE
 -- ALTER TABLE users ADD COLUMN age_band TEXT;        -- '13-17' or '18+'
 -- ALTER TABLE users ADD COLUMN terms_version TEXT;   -- the Terms version agreed to (js/legal.js TERMS_VERSION)
 -- ALTER TABLE users ADD COLUMN terms_at INTEGER;     -- when
+
+-- Round 32: today's summed-Sonuscore growth, for the daily limit in functions/api/_guard.js.
+-- ALTER TABLE users ADD COLUMN econ_day TEXT;
+-- ALTER TABLE users ADD COLUMN econ_gain REAL;

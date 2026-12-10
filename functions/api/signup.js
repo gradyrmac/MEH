@@ -1,5 +1,6 @@
 import NAMES from '../../js/names.js';
 import LEGAL from '../../js/legal.js';
+import { passwordProblem } from './_password.js';
 import { json, readJson, hashPassword, startSession, LIMITS, clientIp, tooMany, noteAttempt } from './_lib.js';
 
 export async function onRequestPost({ request, env }) {
@@ -14,7 +15,8 @@ export async function onRequestPost({ request, env }) {
   const email = body.email ? String(body.email).trim().toLowerCase().slice(0, 254) : null;
   if (!NAMES.checkUsername(username)) return json({ error: 'Username: 3 to 20 letters, numbers or _.' }, 400);
   if (NAMES.reserved(username)) return json({ error: 'That username is taken.' }, 409);
-  if (password.length < 8 || password.length > 200) return json({ error: 'Password needs 8 or more characters.' }, 400);
+  const weak = passwordProblem(password, username);
+  if (weak) return json({ error: weak }, 400);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'That email does not look right.' }, 400);
   // Age and agreement (Terms of Service, Privacy Policy). Only the age group is kept, never the birth date.
   const band = LEGAL.ageBand(body.birthYear, body.birthMonth);
