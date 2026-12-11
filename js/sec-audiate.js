@@ -253,8 +253,8 @@
           <div class="aud-target" data-role="target">—</div>
           <p class="aud-status" data-role="status"></p>
           <p class="aud-live muted" data-role="live"></p>
-          <p class="muted">Concert pitch is the default. Pick Bb, Eb or F to see the note as you would read it on a transposing instrument. The check is always against the sounding pitch. The note name appears when the countdown ends. Sing or play it within a quarter tone.</p>
-          <p class="muted">The ceiling is 600 on the default settings. No reference and a 1-second countdown raise it to 1000, so a 1000 needs the hardest settings and near-perfect matches.</p>
+          <p class="muted">Bb, Eb and F show the note as written for that instrument. Sing or play it within a quarter tone.</p>
+          <p class="muted">Max 600 here. No reference and a 1 s countdown: max 1000.</p>
         </div>`;
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-act]');

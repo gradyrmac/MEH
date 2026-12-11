@@ -984,7 +984,7 @@
         <button class="btn sm" data-act="saveProfile">Save name</button>
         <p class="muted" data-role="userHint"></p>
       </div>
-      <p class="muted pe-how">Tap a tile to put a copy on your card, or drag it onto a slot. Tap a placed tile to take it off. ${slotN()} stats, ${slotN()} badges.</p></div>
+      <p class="muted pe-how">Tap or drag a tile onto a slot. Tap it again to remove. ${slotN()} stats, ${slotN()} badges.</p></div>
       <div class="pe-stage" data-role="stage"></div>
       <div class="pe-tray">
         <h5>Stats</h5>
@@ -1242,7 +1242,7 @@
         <input data-role="addUser" placeholder="@username" aria-label="Friend's @username" maxlength="21">
         <button class="btn sm go" type="submit">Send request</button>
       </form>
-      <p class="muted">Tap a name to see their card. Challenge lets you pick the game, the pool and every setting, then sends the request and waits for their answer.</p>
+      <p class="muted">Tap a name to see their card.</p>
       <div class="pf-friends" data-role="friends"></div>
     </div>`;
   }

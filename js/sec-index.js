@@ -53,7 +53,7 @@
     const groups = AT.indexSkins();
     const all = groups.reduce((n, g) => n + g.items.length, 0);
     const got = groups.reduce((n, g) => n + g.items.filter((i) => i.ok).length, 0);
-    const head = `<p class="muted ix-count">${got} of ${all} themes owned. Buy themes in the Shop. The rest are earned, as the notes say.</p>`;
+    const head = `<p class="muted ix-count">${got} of ${all} themes owned.</p>`;
     const foot = (i) => i.price ? brots(i.price) : '';
     // Sorted: one list across the groups, each block noting its group. Unsorted: the groups as they are.
     if (sorting()) {
@@ -71,7 +71,7 @@
 
   function soundsHTML() {
     const list = AT.indexSounds();
-    return `<p class="muted ix-count">Pick a sound with the Wave, Piano and Meow switch in each section, or as the default in Settings.</p>
+    return `<p class="muted ix-count">Change sounds in each section or in Settings.</p>
       <div class="ix-grid">${arrange(list).map((s) => tile(s.name, s.ok, s.how)).join('')}</div>`;
   }
 

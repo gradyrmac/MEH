@@ -410,7 +410,7 @@
   function renderDataTools() {
     const box = document.getElementById('acctData');
     if (!box) return;
-    if (!state.user) { box.innerHTML = '<p class="muted">Signed in, you can download or delete your account data here. Without an account, everything is in this browser: clear the site data or use Delete all.</p>'; return; }
+    if (!state.user) { box.innerHTML = '<p class="muted">Without an account, your data stays in this browser.</p>'; return; }
     box.innerHTML = `<p><b>Your account data</b></p>
       <div class="legal-btns"><a class="btn sm" href="/api/account" download>Download my data</a><button class="btn sm" type="button" data-act="pwAcct">Change password</button><button class="btn sm warn" type="button" data-act="delAcct">Delete my account</button></div>
       <div data-role="pwBox" hidden>${passwordForm('')}</div>

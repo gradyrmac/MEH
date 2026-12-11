@@ -191,7 +191,7 @@
   /* ---------- section ---------- */
   function stringsHTML() {
     const preset = PRESETS.find((p) => p.id === TU.preset);
-    if (!preset || !preset.strings) return '<p class="muted">Chromatic reads the nearest note. Pick an instrument to tune to its strings.</p>';
+    if (!preset || !preset.strings) return '<p class="muted">Chromatic, or pick an instrument.</p>';
     return preset.strings.map(([label, midi], i) => (
       `<button class="chip${i === TU.target ? ' on' : ''}" data-act="string" data-i="${i}" title="${esc(label)}">${esc(label)} · ${AT.hzFromMidi(midi, TU.ref).toFixed(1)} Hz</button>`
     )).join('');

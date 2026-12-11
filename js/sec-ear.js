@@ -663,7 +663,7 @@
     const waiting = E.listen && E.listen.cat === E.cat ? items.find((x) => x.id === E.listen.id) : null;
     const hint = waiting
       ? `<p class="muted">Press a key for <b>${esc(waiting.label)}</b>. Esc cancels.</p>`
-      : '<p class="muted">Click an answer, then press the key you want for it. Two answers can\'t share a key.</p>';
+      : '<p class="muted">Click an answer, then press its key.</p>';
     const chips = items.map((x) => {
       const on = waiting && waiting.id === x.id;
       return `<button class="chip${on ? ' on' : ''}" data-act="bind" data-id="${x.id}"><kbd>${keyLabel(keyFor(x.id))}</kbd> ${esc(x.label)}</button>`;
@@ -680,16 +680,16 @@
   function poolHTML() {
     if (E.cat === 'tuning') {
       return '<div class="seg ear-cents">' + CENT_OPTS.map(([v, l]) => `<button class="${v === E.cents ? 'on' : ''}" data-act="cents" data-v="${v}">${l}</button>`).join('') + '</div>'
-        + '<p class="muted">How far off a flat or sharp note is. Fewer cents is harder and scores higher.</p>'
+        + '<p class="muted">Fewer cents: harder, more points.</p>'
         + '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.tuneOctaves.has(o) ? ' on' : ''}" data-act="tuneOctave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div>'
-        + '<p class="muted">The first note comes from the octaves you pick. Octave 2 is harder to hear and counts as a hard setting.</p>';
+        + '<p class="muted">Octave 2 counts as hard.</p>';
     }
     if (E.cat === 'pitch') {
       const names = E.flats ? T.FLAT : T.SHARP;
       return '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.octaves.has(o) ? ' on' : ''}" data-act="octave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div>'
-        + '<p class="muted">Each question plays one note from the octaves you pick.</p>'
+        + ''
         + '<div class="note-chips">' + AT.sonu.lists.NOTES.map((n) => `<button class="chip${E.notes.has(n) ? ' on' : ''}${[1, 3, 6, 8, 10].includes(n) ? ' black' : ''}" data-act="pitchNote" data-id="${n}">${names[n]}</button>`).join('') + '</div>'
-        + `<p class="muted">Which notes can be asked. Fewer notes is easier, so each answer is worth less: the Sonuscore counts the information in an answer, which grows with the number of notes (${E.notes.size} notes: ${Math.log2(E.notes.size).toFixed(2)} bits, all 12: 3.58).</p>`;
+        + `<p class="muted">Fewer notes, lower score.</p>`;
     }
     const rows = (list, chip) => list.map((row) => (
       `<div class="pair-chips${row.length === 1 ? ' single' : ''}">${row.map(chip).join('')}</div>`
@@ -799,7 +799,7 @@
     const options = q1('[data-role="options"]');
     const feedback = q1('[data-role="feedback"]');
     if (!E.run || !E.q) {
-      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Your card is below.' : 'Pick a category and press <b>Start</b>.';
+      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Your card is below.' : 'Press <b>Start</b>.';
       if (options) options.innerHTML = '';
       if (feedback) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
       return;

@@ -20,7 +20,7 @@
           <div class="lvl-meter"><i data-role="bar"></i></div>
           <div class="lvl-row"><span>Peak <b data-role="peak">−∞</b> dBFS</span>
             <button class="btn sm" data-act="resetPeak">Reset peak</button></div>
-          <p class="muted hint">0 dBFS is the loudest the browser can send. This reads MEH's output only, not your phone's volume or the speaker's real loudness.</p>
+          <p class="muted hint">Measures MEH's output, not your speaker.</p>
         </div>`;
       root.addEventListener('click', (e) => {
         if (e.target.closest('[data-act="resetPeak"]')) L.peak = -Infinity;
