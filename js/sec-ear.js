@@ -686,15 +686,9 @@
     }
     if (E.cat === 'pitch') {
       const names = E.flats ? T.FLAT : T.SHARP;
-      const all = E.notes.size === 12;
       return '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.octaves.has(o) ? ' on' : ''}" data-act="octave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div>'
         + '<p class="muted">Each question plays one note from the octaves you pick.</p>'
         + '<div class="note-chips">' + AT.sonu.lists.NOTES.map((n) => `<button class="chip${E.notes.has(n) ? ' on' : ''}${[1, 3, 6, 8, 10].includes(n) ? ' black' : ''}" data-act="pitchNote" data-id="${n}">${names[n]}</button>`).join('') + '</div>'
-        + '<div class="chips note-sets">'
-        + `<button class="chip${all ? ' on' : ''}" data-act="pitchSet" data-id="all">All 12</button>`
-        + `<button class="chip${!all && [0, 2, 4, 5, 7, 9, 11].every((n) => E.notes.has(n)) && E.notes.size === 7 ? ' on' : ''}" data-act="pitchSet" data-id="white">White keys</button>`
-        + `<button class="chip${!all && [1, 3, 6, 8, 10].every((n) => E.notes.has(n)) && E.notes.size === 5 ? ' on' : ''}" data-act="pitchSet" data-id="black">Black keys</button>`
-        + '</div>'
         + `<p class="muted">Which notes can be asked. Fewer notes is easier, so each answer is worth less: the Sonuscore counts the information in an answer, which grows with the number of notes (${E.notes.size} notes: ${Math.log2(E.notes.size).toFixed(2)} bits, all 12: 3.58).</p>`;
     }
     const rows = (list, chip) => list.map((row) => (
@@ -898,10 +892,6 @@
         const n = +b.dataset.id;
         if (E.notes.has(n)) { if (E.notes.size > 2) E.notes.delete(n); else AT.toast('Keep at least two notes'); }
         else E.notes.add(n);
-        E.queued = null;
-      } else if (act === 'pitchSet') {
-        const sets = { all: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], white: [0, 2, 4, 5, 7, 9, 11], black: [1, 3, 6, 8, 10] };
-        E.notes = new Set(sets[b.dataset.id] || sets.all);
         E.queued = null;
       }
       else if (act === 'octave') {
