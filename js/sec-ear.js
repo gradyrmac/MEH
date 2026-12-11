@@ -48,6 +48,7 @@
     cat: 'intervals', mode: 'quiz', len: 60, count: 25, just: false, melodic: true, arp: false,
     gap: 0.4, next: 0,
     octaves: new Set([3, 4, 5]),   // perfect pitch: which octaves the notes come from (C4 is octave 4)
+    notes: new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),   // perfect pitch: which notes can be asked (0 = C)
     tuneOctaves: new Set([3, 4, 5]),   // tuning: which octaves the first note comes from
     cents: 20,                     // tuning: how far off a flat or sharp second note is
     root: null,                    // lock root: null for a random root each question, or a pitch class (0 = C)
@@ -126,7 +127,10 @@
     if (E.root != null && cat !== 'pitch') out.root = E.root;   // lock root (perfect pitch has no root)
     if (E.inv && INV_KINDS.includes(cat)) out.inv = true;        // inverted (raises the difficulty)
     if (cat === 'chords') { const v = [...E.invs].sort((a, b) => a - b); if (v.length && !(v.length === 1 && v[0] === 0)) out.invs = v; }
-    if (cat === 'pitch') out.octaves = AT.sonu.canonPool('pitch', Array.from(E.octaves));
+    if (cat === 'pitch') {
+      out.octaves = AT.sonu.canonPool('pitch', Array.from(E.octaves));
+      if (E.notes.size < 12) out.notes = [...E.notes].sort((a, b) => a - b);   // all 12 is left out (the default)
+    }
     else if (cat === 'tuning') { out.octaves = AT.sonu.canonPool('tuning', Array.from(E.tuneOctaves)); out.cents = E.cents; }
     else out.pool = AT.sonu.canonPool(cat, Array.from(E.pools[cat]));
     return out;
@@ -250,7 +254,7 @@
       const midi = d.midi;
       return {
         answer: d.answer,
-        options: T.SHARP.map((n, i) => ({ id: i, label: n })),
+        options: (cfg.notes || AT.sonu.lists.NOTES).map((i) => ({ id: i, label: T.SHARP[i] })),   // only the notes in the pool
         play: () => { const t = AT.ensureAudio().currentTime + 0.05; AT.voice(GROUP, AT.hzFromMidi(midi), t, 2.0, 0.18); return t; }
       };
     }
@@ -434,7 +438,7 @@
     if (cfg.cat === 'intervals') return cfg.pool.length + ' intervals';
     if (cfg.cat === 'chords') return cfg.pool.length + ' chords';
     if (cfg.cat === 'scales') return cfg.pool.length + ' scales';
-    if (cfg.cat === 'pitch') return cfg.octaves.length + ' octaves';
+    if (cfg.cat === 'pitch') return (cfg.notes ? cfg.notes.length + ' notes · ' : '') + cfg.octaves.length + (cfg.octaves.length === 1 ? ' octave' : ' octaves');
     if (cfg.cat === 'tuning') return cfg.cents + ' cents · ' + cfg.octaves.length + ' octaves';
     return 'any octave';
   }
@@ -680,7 +684,19 @@
         + '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.tuneOctaves.has(o) ? ' on' : ''}" data-act="tuneOctave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div>'
         + '<p class="muted">The first note comes from the octaves you pick. Octave 2 is harder to hear and counts as a hard setting.</p>';
     }
-    if (E.cat === 'pitch') return '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.octaves.has(o) ? ' on' : ''}" data-act="octave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div><p class="muted">Each question plays one note from the octaves you pick.</p>';
+    if (E.cat === 'pitch') {
+      const names = E.flats ? T.FLAT : T.SHARP;
+      const all = E.notes.size === 12;
+      return '<div class="pair-chips">' + [2, 3, 4, 5, 6].map((o) => `<button class="chip${E.octaves.has(o) ? ' on' : ''}" data-act="octave" data-id="${o}">Octave ${o} (C${o} to B${o})</button>`).join('') + '</div>'
+        + '<p class="muted">Each question plays one note from the octaves you pick.</p>'
+        + '<div class="note-chips">' + AT.sonu.lists.NOTES.map((n) => `<button class="chip${E.notes.has(n) ? ' on' : ''}${[1, 3, 6, 8, 10].includes(n) ? ' black' : ''}" data-act="pitchNote" data-id="${n}">${names[n]}</button>`).join('') + '</div>'
+        + '<div class="chips note-sets">'
+        + `<button class="chip${all ? ' on' : ''}" data-act="pitchSet" data-id="all">All 12</button>`
+        + `<button class="chip${!all && [0, 2, 4, 5, 7, 9, 11].every((n) => E.notes.has(n)) && E.notes.size === 7 ? ' on' : ''}" data-act="pitchSet" data-id="white">White keys</button>`
+        + `<button class="chip${!all && [1, 3, 6, 8, 10].every((n) => E.notes.has(n)) && E.notes.size === 5 ? ' on' : ''}" data-act="pitchSet" data-id="black">Black keys</button>`
+        + '</div>'
+        + `<p class="muted">Which notes can be asked. Fewer notes is easier, so each answer is worth less: the Sonuscore counts the information in an answer, which grows with the number of notes (${E.notes.size} notes: ${Math.log2(E.notes.size).toFixed(2)} bits, all 12: 3.58).</p>`;
+    }
     const rows = (list, chip) => list.map((row) => (
       `<div class="pair-chips${row.length === 1 ? ' single' : ''}">${row.map(chip).join('')}</div>`
     )).join('');
@@ -816,6 +832,7 @@
       // Buttons stay big unless the pool reaches above the octave, then they shrink to fit the phone.
       options.classList.toggle('compact', E.cat === 'intervals' && q.options.some((o) => o.id > 12));
       options.classList.toggle('pitch', E.cat === 'pitch');   // the twelve notes sit 4 across and 3 down
+      options.style.setProperty('--pcols', String(Math.min(4, q.options.length)));   // a smaller note pool: up to 4 across
       options.classList.toggle('tuning', E.cat === 'tuning');  // flat, tuned and sharp sit in one row
       if (rowsFor) {
         options.innerHTML = rowsFor.map((row) => {
@@ -875,6 +892,16 @@
         const o = +b.dataset.id;
         if (E.tuneOctaves.has(o)) { if (E.tuneOctaves.size > 1) E.tuneOctaves.delete(o); else AT.toast('Keep at least one octave'); }
         else E.tuneOctaves.add(o);
+        E.queued = null;
+      }
+      else if (act === 'pitchNote') {
+        const n = +b.dataset.id;
+        if (E.notes.has(n)) { if (E.notes.size > 2) E.notes.delete(n); else AT.toast('Keep at least two notes'); }
+        else E.notes.add(n);
+        E.queued = null;
+      } else if (act === 'pitchSet') {
+        const sets = { all: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], white: [0, 2, 4, 5, 7, 9, 11], black: [1, 3, 6, 8, 10] };
+        E.notes = new Set(sets[b.dataset.id] || sets.all);
         E.queued = null;
       }
       else if (act === 'octave') {
@@ -972,6 +999,8 @@
     AT.instr[GROUP] = o.instr === 'piano' || (o.instr === 'meow' && AT.soundUnlocked('meow')) ? o.instr : 'wave';
     const octs = (o.octaves || []).map(Number).filter((n) => n >= 2 && n <= 6);
     if (octs.length) E.octaves = new Set(octs);
+    const notes = Array.isArray(o.notes) ? [...new Set(o.notes.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 11))] : [];
+    E.notes = new Set(notes.length >= 2 ? notes : AT.sonu.lists.NOTES);
     const tOcts = (o.tuneOctaves || []).map(Number).filter((n) => n >= 2 && n <= 6);
     if (tOcts.length) E.tuneOctaves = new Set(tOcts);
     if (CENT_OPTS.some(([v]) => v === +o.cents)) E.cents = +o.cents;
@@ -990,7 +1019,7 @@
   function currentState() {
     return {
       cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
-      instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves),
+      instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves), notes: [...E.notes],
       tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv, invs: [...E.invs],
       intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
     };
@@ -1006,6 +1035,7 @@
         cat: match.cfg.cat, mode: 'speed', len: match.cfg.len, just: match.cfg.just, melodic: match.cfg.melodic, arp: match.cfg.arp,
         gap: match.cfg.gap, next: match.cfg.next, instr: match.cfg.instr,
         octaves: match.cfg.cat === 'pitch' ? match.cfg.octaves : Array.from(E.octaves),
+        notes: match.cfg.cat === 'pitch' ? (match.cfg.notes || AT.sonu.lists.NOTES) : [...E.notes],
         tuneOctaves: match.cfg.cat === 'tuning' ? match.cfg.octaves : Array.from(E.tuneOctaves),
         cents: match.cfg.cat === 'tuning' ? match.cfg.cents : E.cents,
         root: match.cfg.root != null ? match.cfg.root : null,
@@ -1102,7 +1132,7 @@
             <div class="aero-step"><b>Difficulty</b><span>Harder settings raise it, from 1 up to 2.5 times. In Tuning, fewer cents multiply it further.</span></div>
           </div>
           <p class="formula">Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</p>
-          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of your pool.</p>
+          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Its note pool sets how much each answer is worth: with fewer notes a right answer carries less information (all 12 notes 3.58 bits, the 7 white keys 2.81, three notes 1.58), so a smaller pool scores lower for the same pace. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of your pool.</p>
         </details>
           </div>
         </details>
@@ -1130,7 +1160,7 @@
     reset() {
       AT.halt(GROUP);
       E.cat = 'intervals'; E.mode = 'quiz'; E.len = 60; E.count = 25; E.just = false; E.melodic = true; E.arp = false; E.gap = 0.4; E.next = 0;
-      E.octaves = new Set([3, 4, 5]);
+      E.octaves = new Set([3, 4, 5]); E.notes = new Set(AT.sonu.lists.NOTES);
       E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null; E.inv = false; E.invs = new Set([0]);
       E.pools.intervals = new Set(BASE_SEMIS);
       E.pools.chords = new Set(T.CHORDS.map((c) => c.id));

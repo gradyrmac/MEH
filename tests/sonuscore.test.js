@@ -416,3 +416,31 @@ test('inverted and inversions: downward for intervals and scales; chords take an
     assert.ok(d.answer === 'maj7' ? [1, 3].includes(d.inv) : d.inv === 1);
   }
 });
+
+test('perfect pitch note pool: only pool notes are drawn and accepted, and fewer notes score lower', () => {
+  const S2 = S;
+  const base = { game: 'ear', mode: 'speed', len: 60, cat: 'pitch', instr: 'wave', melodic: true, arp: false, just: false, gap: 0.4, next: 0, octaves: [3, 4, 5], seed: 77 };
+  assert.equal(S2.checkConfig(base), null);
+  const three = { ...base, notes: [0, 4, 7] };
+  assert.equal(S2.checkConfig(three), null);
+  for (const bad of [[0], [4, 0], [0, 0, 4], [0, 12], Array.from({ length: 12 }, (_, i) => i)]) assert.ok(S2.checkConfig({ ...base, notes: bad }), String(bad));
+  assert.ok(S2.checkConfig({ ...base, cat: 'intervals', pool: [3, 4], octaves: undefined, notes: [0, 4] }));
+  // all 12 left out: exactly the same questions as before
+  const r1 = S2.rng(5), r2 = S2.rng(5);
+  for (let i = 0; i < 50; i++) assert.deepEqual(S2.draw(base, r1), S2.draw({ ...base }, r2));
+  const r = S2.rng(9), seen = new Set();
+  for (let i = 0; i < 300; i++) { const d = S2.draw(three, r); seen.add(d.answer); assert.equal(d.midi % 12, d.answer); }
+  assert.deepEqual([...seen].sort((a, b) => a - b), [0, 4, 7]);
+  assert.equal(S2.optionCount(three), 3);
+  // A perfect run at the same pace: 3 notes is worth log2(3)/log2(12) of the information, so a lower Sonuscore.
+  const run = (cfg) => {
+    const rr = S2.rng(cfg.seed); const log = [];
+    for (let i = 0, t = 0; t < 60000; i++) { const d = S2.draw(cfg, rr); log.push({ i, o: 'ok', ch: d.answer, ms: 1500 }); t += 1500; }
+    return S2.scoreSpeed(cfg, log);
+  };
+  const full = run(base), small = run(three);
+  assert.ok(full.ok && small.ok, (full.error || '') + (small.error || ''));
+  assert.ok(small.score < full.score, `${small.score} < ${full.score}`);
+  const two = run({ ...base, notes: [0, 6] });
+  assert.ok(two.score < small.score);
+});

@@ -30,6 +30,7 @@
   const CHORDS = ['maj', 'min', 'dim', 'aug', 'sus2', 'sus4', 'maj7', 'dom7', 'min7', 'dim7', 'hdim7'];
   const SCALES = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'minor', 'locrian', 'harmonic', 'melodic', 'blues', 'majpent', 'minpent', 'whole', 'chromatic'];
   const OCTAVES = [2, 3, 4, 5, 6];
+  const NOTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];   // perfect pitch note pool: pitch classes, 0 = C
   // Tuning: the second note is flat, tuned (the same) or sharp by this many cents (a hundredth of a semitone).
   const TUNE_SHAPES = ['flat', 'tuned', 'sharp'];
   const CENTS = [40, 20, 10, 5];
@@ -89,6 +90,9 @@
 
   const listOf = (cat) => (cat === 'intervals' ? SEMIS : cat === 'chords' ? CHORDS : cat === 'scales' ? SCALES : cat === 'pitch' || cat === 'tuning' ? OCTAVES : null);
   const octavePool = (cat) => cat === 'pitch' || cat === 'tuning';
+  // Perfect pitch can ask about only some notes (cfg.notes: 2 to 11 pitch classes, in order). Left out means all 12,
+  // and then every question is drawn exactly as before.
+  const pitchNotes = (cfg) => (cfg.cat === 'pitch' && Array.isArray(cfg.notes) ? cfg.notes : null);
   const lockedRoot = (cfg) => cfg.root != null;
   const invertedOn = (cfg) => cfg.inv === true && !!INVERTED[cfg.cat];
   const chordInvs = (cfg) => (cfg.cat === 'chords' && Array.isArray(cfg.invs) ? cfg.invs : null);
@@ -126,7 +130,8 @@
     }
     if (cfg.cat === 'pitch') {
       const octave = cfg.octaves[pick(r, cfg.octaves.length)];
-      const pc = pick(r, 12);
+      const notes = pitchNotes(cfg);
+      const pc = notes ? notes[pick(r, notes.length)] : pick(r, 12);
       return { answer: pc, midi: (octave + 1) * 12 + pc };
     }
     const item = cfg.pool[pick(r, cfg.pool.length)];
@@ -144,9 +149,9 @@
   // Auditation draws one target note per round.
   function audTarget(r) { return AUD_LOW + pick(r, AUD_HIGH - AUD_LOW + 1); }
 
-  function optionCount(cfg) { return cfg.cat === 'pitch' ? 12 : cfg.cat === 'tuning' ? 3 : Array.isArray(cfg.pool) ? cfg.pool.length : 0; }
+  function optionCount(cfg) { return cfg.cat === 'pitch' ? (pitchNotes(cfg) || NOTES).length : cfg.cat === 'tuning' ? 3 : Array.isArray(cfg.pool) ? cfg.pool.length : 0; }
   function optionOk(cfg, ch) {
-    if (cfg.cat === 'pitch') return Number.isInteger(ch) && ch >= 0 && ch < 12;
+    if (cfg.cat === 'pitch') return Number.isInteger(ch) && (pitchNotes(cfg) || NOTES).includes(ch);
     if (cfg.cat === 'tuning') return TUNE_SHAPES.includes(ch);
     return Array.isArray(cfg.pool) && cfg.pool.includes(ch);
   }
@@ -234,6 +239,7 @@
     if (!GAPS.includes(cfg.gap) || !NEXTS.includes(cfg.next)) return 'bad timing';
     if (!Number.isInteger(cfg.seed) || cfg.seed < 0 || cfg.seed > 0xffffffff) return 'bad seed';
     if (cfg.root != null && (cfg.cat === 'pitch' || !Number.isInteger(cfg.root) || cfg.root < 0 || cfg.root > 11)) return 'bad root';
+    if (cfg.notes != null && cfg.cat !== 'pitch') return 'bad notes';
     if (cfg.inv != null && (typeof cfg.inv !== 'boolean' || !INVERTED[cfg.cat])) return 'bad inversion';
     if (cfg.invs != null) {
       const v = cfg.invs;
@@ -246,6 +252,11 @@
       const octs = canonPool(cfg.cat, cfg.octaves);
       if (!octs || !octs.length || !same(octs, cfg.octaves)) return 'bad octaves';
       if (cfg.cat === 'tuning' && !CENTS.includes(cfg.cents)) return 'bad cents';
+      if (cfg.notes != null) {
+        const v = cfg.notes;
+        if (cfg.cat !== 'pitch' || !Array.isArray(v) || v.length < 2 || v.length > 11) return 'bad notes';
+        if (!v.every((n, i) => NOTES.includes(n) && (i === 0 || n > v[i - 1]))) return 'bad notes';
+      }
       return null;
     }
     const pool = canonPool(cfg.cat, cfg.pool);
@@ -381,7 +392,7 @@
     hardSettings, difficultyOf, bitsPerAnswer, scoreSpeed,
     audHardness, audCeiling, roundScore, scoreAud,
     chordInvFactor, chordSize,
-    lists: { SEVENTHS, INV_POSITIONS, TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
+    lists: { NOTES, SEVENTHS, INV_POSITIONS, TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
     limits: { LOCKED_ROOT, INVERTED, INV_EACH, INV_MIX, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
   };
 
