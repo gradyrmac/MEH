@@ -44,12 +44,12 @@
 <p><a href="./">← Back to MEH</a></p>
 <nav class="top" aria-label="Legal pages"><a href="terms.html">Terms of Service</a> <a href="privacy.html" aria-current="page">Privacy Policy</a> <a href="cookies.html">Cookies and Storage</a> <a href="guidelines.html">Community Guidelines</a> <a href="copyright.html">Copyright</a></nav>
 <h1>Privacy Policy</h1>
-<p class="muted">Effective December 10, 2026. Last updated December 10, 2026.</p>
+<p class="muted">Effective December 10, 2026. Last updated December 11, 2026.</p>
 <nav class="toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#who">Who we are</a></li><li><a href="#device">What stays on your device</a></li><li><a href="#collect">What we collect</a></li><li><a href="#use">How we use it</a></li><li><a href="#share">Who we share it with</a></li><li><a href="#keep">How long we keep it</a></li><li><a href="#choices">Your choices and rights</a></li><li><a href="#kids">Children and teens</a></li><li><a href="#security">Security</a></li><li><a href="#intl">Visitors outside the United States</a></li><li><a href="#dnt">Do Not Track and Global Privacy Control</a></li><li><a href="#changes">Changes to this policy</a></li></ol></nav>
 <h2 id="who">1. Who we are</h2>
 
 <p>MEH · MyEarHertz ("MEH", "we", "us") is a free music-learning site at myearhertz.com, run by Grady MacNaughton in Texas, USA. This policy explains what information MEH collects, why, who it goes to, how long we keep it and the choices you have. It covers the website, accounts, the MEH Discord server and the MEH Discord bot. Contact: <a href="mailto:grady@myearhertz.com">grady@myearhertz.com</a>.</p>
-<div class="box"><b>The short version:</b> no ads, no selling data, no tracking you across other sites, no AI training on your data. Most of MEH works without an account, and your progress then stays in your browser. Sound and microphone processing happens on your device and is never recorded or uploaded. You can download or delete your account data at any time in Settings.</div>
+<div class="box"><b>The short version:</b> no ads, no selling data, no tracking you across other sites, no AI training on your data. Play stats and crash reports are sent by our server to PostHog and Sentry, without your IP address or name. Most of MEH works without an account, and your progress then stays in your browser. Sound and microphone processing happens on your device and is never recorded or uploaded. You can download or delete your account data at any time in Settings.</div>
 
 <h2 id="device">2. What stays on your device</h2>
 
@@ -67,6 +67,8 @@
 <tr><td><b>Streak history:</b> the days you were active and the time of your last activity</td><td>You're signed in and play</td><td>To count your streak</td></tr>
 <tr><td><b>Discord link:</b> your Discord user ID and username</td><td>You choose to link Discord</td><td>To show it, set your server roles, run the bot's commands and pay the one-time bonus</td></tr>
 <tr><td><b>Play records:</b> once a day a visit record (where you came from: a link tag, the site that linked to MEH, or direct), and for each finished training run its mode, category, length, number of questions, score, accuracy, average answer time, which harder settings were on, and whether a skip, jump or bot check happened. Linked to a random ID stored on your device and, if you are signed in, your account ID. No name, email or IP address is stored in them</td><td>You use MEH, unless you opt out or your browser sends Global Privacy Control</td><td>To learn what helps people learn, improve MEH and build group statistics</td></tr>
+<tr><td><b>Room records:</b> which rooms you open (for example Ear Training or the Shop), once per room per visit, with the same random ID</td><td>You use MEH, with the same opt-outs as play records</td><td>To see which parts of MEH people use</td></tr>
+<tr><td><b>Crash reports:</b> when something breaks, the error message, where in MEH's code it happened, the page address without anything after a "?", your browser type and MEH's version. No account, name, IP address or anything you typed</td><td>An error happens on the site or our server</td><td>To find and fix bugs</td></tr>
 <tr><td><b>Security records:</b> a scrambled, one-way code made from your network address and the date (not the address itself)</td><td>A failed sign-in, a new account or a play record</td><td>To stop password guessing, spam accounts and flooding</td></tr>
 <tr><td><b>Feedback:</b> your message, and your email if you add one</td><td>You press Send in the feedback form</td><td>To read and answer it</td></tr>
 <tr><td><b>Emails you send us</b></td><td>You write to us</td><td>To reply and keep a record</td></tr>
@@ -90,7 +92,7 @@
 <p><b>We do not sell or rent your personal information, and we don't share it for targeted advertising.</b> We share it only like this:</p>
 <ul>
 <li><b>Other players, as the features need.</b> Your @username and display name are seen by people you add or challenge. Friends you accept see your picture, level and published card. Challenge opponents see the result. If you link Discord and publish your card, your display name and published stats can appear in the MEH Discord bot's /stats and /top commands.</li>
-<li><b>Service providers</b> that run parts of MEH for us and may use the data only to provide their service: Cloudflare (hosting, database, server code, security), Discord (account linking, the server and the bot, if you use them) and Web3Forms (delivering feedback messages by email).</li>
+<li><b>Service providers</b> that run parts of MEH for us and may use the data only to provide their service: Cloudflare (hosting, database, server code, security), Discord (account linking, the server and the bot, if you use them), Web3Forms (delivering feedback messages by email), PostHog (charts of play and room records) and Sentry (crash reports). MEH's own server sends records to PostHog and crash reports to Sentry, so your browser never contacts them, and they never receive your IP address, name, email or username: only the random ID (or "u" and your account number if you're signed in) and the record or report itself. They keep this data for us, don't sell it, and their staff may see it only to provide or support their service.</li>
 <li><b>Researchers.</b> We may share statistics about groups of players with universities and education researchers. These never include one person's records, names, emails or account IDs, and we ask recipients in writing not to try to identify anyone.</li>
 <li><b>Legal reasons.</b> If required by law, or if we believe in good faith it is needed to protect someone's safety, prevent fraud or abuse, or protect our rights.</li>
 <li><b>If MEH changes hands,</b> for example if it becomes a company or gets a new owner, your information may move with it, and this policy will still protect it unless you're told otherwise and given a choice.</li>
@@ -103,6 +105,7 @@
 <li><b>Account data, saved progress, friends, challenges, streak history and Discord link:</b> until you delete them or your account.</li>
 <li><b>Sign-in sessions:</b> up to 30 days, or until you sign out.</li>
 <li><b>Security records:</b> about one day.</li>
+<li><b>Copies at PostHog and Sentry:</b> play and room records at PostHog are kept up to 1 year; crash reports at Sentry are kept up to 90 days, under each service's own retention.</li>
 <li><b>Play records:</b> those linked to your account are deleted with your account. Records not linked to any account are kept for up to five years to compare trends over time, then deleted or stripped of their random ID. Statistics already combined into totals can't be taken apart, so they stay.</li>
 <li><b>Feedback and emails:</b> as long as needed to handle them, then deleted.</li>
 <li><b>Discord bonus record:</b> if you claimed the one-time Discord bonus, we keep your Discord ID and when it was paid, even after you delete your account, only so the bonus can't be claimed again.</li>

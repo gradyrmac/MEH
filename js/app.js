@@ -294,7 +294,11 @@
     window.scrollTo(0, 0);
   }
 
+  // One 'room opened' play record per room per visit (Round 35), so the stats show which rooms people use.
+  const roomsSeen = new Set();
+  function noteRoom(id) { if (roomsSeen.has(id)) return; roomsSeen.add(id); if (AT.trackEvent) AT.trackEvent('room', { room: id }); }
   function renderRoom(id) {
+    try { noteRoom(id); } catch (e) { /* stats never break the page */ }
     // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
     if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish your challenge run first.'); return; }
     // The Challenge room only exists while a challenge is on (or its result is still up).

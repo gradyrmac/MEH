@@ -82,7 +82,8 @@ export const LIMITS = {
   LOGIN_USER: { max: 5, windowMs: 15 * 60 * 1000 },     // wrong passwords for one username: 5 tries, then a 15-minute wait
   LOGIN_IP: { max: 30, windowMs: 15 * 60 * 1000 },      // wrong passwords from one address, across usernames
   SIGNUP_IP: { max: 5, windowMs: 60 * 60 * 1000 },      // new accounts from one address
-  EVENT_IP: { max: 300, windowMs: 60 * 60 * 1000 }      // anonymous analytics records from one address
+  EVENT_IP: { max: 300, windowMs: 60 * 60 * 1000 },     // anonymous analytics records from one address
+  ERR_IP: { max: 40, windowMs: 60 * 60 * 1000 }         // crash reports from one address
 };
 const rawIp = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for') || 'unknown';
 // The address is never stored as it is: only a one-way scramble that changes every day, kept at most a day.

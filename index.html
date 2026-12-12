@@ -261,6 +261,7 @@
             <p><b>Discord:</b> joining is your choice, and Discord has its own privacy policy.</p>
             <p><b>AI:</b> we don't believe AI should replace art or the people who make it. We see it as a tool, and MEH is a tool too: it helps you train, it doesn't make music for you. We never give your data to train AI.</p>
             <p>We don't sell data, show ads or track you across sites. We only share statistics about groups of players, never one person's records.</p>
+            <p><b>Stats and crashes:</b> our server passes play records, which rooms you open and crash reports to PostHog (charts) and Sentry (bug reports). They never get your IP address, name or email, and your browser never contacts them.</p>
             <p><b>Play records:</b> once a day, a visit record (where you came from), and one record for each finished run: its settings, score and accuracy. They have no name, email or IP address. They are linked to a random ID on your device, and to your account if you sign in. Browsers that send Global Privacy Control are left out automatically.</p>
             <label class="chk"><input type="checkbox" id="statsOptChk"> Do not record my play on this device</label>
             <div id="acctData" class="acct-data"></div>
@@ -272,6 +273,7 @@
   <div class="first-notice-btns"><button class="btn sm go" type="button" data-act="noticeOk">Got it</button><button class="btn sm" type="button" data-act="noticeStats">Turn off play stats</button></div>
 </div>
 
+<script src="js/errors.js"></script>
 <script src="js/balance.js"></script>
 <script src="js/core.js"></script>
 <script src="js/sonuscore.js"></script>
