@@ -506,7 +506,8 @@
     const line = $('splashStreak');
     if (!line) return;
     const risk = streakAtRisk();
-    line.innerHTML = `<span class="streak-fire${risk ? ' at-risk' : ''}"${risk ? ' title="Your streak runs out soon. Play anything to keep it."' : ''}>${risk ? '<span class="streak-hourglass" aria-label="Streak running out">⏳</span>' : ''}<img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
+    line.innerHTML = (risk ? '<span class="streak-hourglass" role="img" aria-label="Streak running out" title="Your streak runs out soon. Play anything to keep it.">⏳</span>' : '')
+      + `<span class="streak-fire${risk ? ' at-risk' : ''}"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
   }
   // Called whenever a tone plays or a mic starts. The first one each day counts the day toward the streak and credits today's XP.
   // Activity is reported at most every 10 minutes (and on each new day), so the 24-hour window always

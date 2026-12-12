@@ -36,7 +36,8 @@ export function streakFrom(days, today) {
 export const WINDOW = 24 * 3600 * 1000;
 export function advance(st, day, now) {
   if (!st || !st.last_at || now - st.last_at > WINDOW) return { count: 1, last_day: day, last_at: now, longest: Math.max(1, (st && st.longest) || 0) };
-  const count = day !== st.last_day ? st.count + 1 : st.count;
+  const count = day > st.last_day ? st.count + 1 : st.count;   // only a later day adds one (a device a time zone behind can't)
+  if (day < st.last_day) day = st.last_day;
   return { count, last_day: day, last_at: now, longest: Math.max(count, st.longest || 0) };
 }
 export function view(st, day, now) {

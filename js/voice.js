@@ -121,6 +121,7 @@
 
   // Plays one note from a named sample ('piano' or 'meow'). Queues it if the sample is still loading.
   function sampleNote(name, key, freq, when, dur, level) {
+    if (AT.markUse) AT.markUse(); // Piano and Meow notes count for the streak too, like Wave notes
     const c = AT.ensureAudio();
     const t = when == null ? c.currentTime : when;
     loadSample(name);
