@@ -93,7 +93,7 @@
   --btn: #ffffff;
   --btn-text: #111827; --btn-edge: #d0d5dd; --btn-shine: 0;
   --go: #2563eb; --go-edge: #1d4ed8; --go-text: #ffffff;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #fef7c3; --note-text: #713b12; --note-edge: #fde272;
   --field: #ffffff; --field-edge: #d0d5dd; --field-text: #111827;
@@ -307,7 +307,7 @@
   --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
   --btn: #1d2230; --btn-text: #e5e7eb; --btn-edge: #353d4d; --btn-shine: 0;
   --go: #3b82f6; --go-edge: #2563eb; --go-text: #ffffff;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
   --field: #0f1218; --field-edge: #353d4d; --field-text: #e5e7eb;
@@ -487,7 +487,7 @@
   --btn: #ffffff;
   --btn-text: #111827; --btn-edge: #d0d5dd; --btn-shine: 0;
   --go: #c81e1e; --go-edge: #991b1b; --go-text: #ffffff;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #fef7c3; --note-text: #713b12; --note-edge: #fde272;
   --field: #ffffff; --field-edge: #d0d5dd; --field-text: #111827;
@@ -523,7 +523,7 @@
   --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
   --btn: #1d1743; --btn-text: #f3eeff; --btn-edge: #3b3170; --btn-shine: 0;
   --go: #7c3aed; --go-edge: #5b21b6; --go-text: #ffffff;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
   --field: #100c26; --field-edge: #3b3170; --field-text: #f3eeff;
@@ -554,7 +554,7 @@
   --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
   --btn: #3a1b5c; --btn-text: #ffe9a6; --btn-edge: #d4a017; --btn-shine: 0;
   --go: #e8b923; --go-edge: #b8860b; --go-text: #2a0b4d;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
   --field: #1e0c36; --field-edge: #b8860b; --field-text: #fff7e0;
@@ -585,7 +585,7 @@
   --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
   --btn: #4a1410; --btn-text: #fff4e6; --btn-edge: #c2410c; --btn-shine: 0;
   --go: #ff7a00; --go-edge: #c2410c; --go-text: #2a0a00;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
   --field: #220a08; --field-edge: #9a3412; --field-text: #fff4e6;
@@ -616,7 +616,7 @@
   --bar: #14171f; --bar-text: #e5e7eb; --bar-edge: #2a303c;
   --btn: #ffffff; --btn-text: #0b2e4f; --btn-edge: #8cc4f5; --btn-shine: 0;
   --go: #2b7bd6; --go-edge: #1d5fa8; --go-text: #ffffff;
-  --warnb: #ea580c; --warnb-edge: #c2410c; --warnb-text: #ffffff;
+  --warnb: #c2410c; --warnb-edge: #9a3412; --warnb-text: #ffffff;
   --danger: #dc2626; --danger-edge: #991b1b; --danger-text: #ffffff;
   --note: #facc15; --note-text: #422006; --note-edge: #ca8a04;
   --field: #ffffff; --field-edge: #8cc4f5; --field-text: #0b2e4f;

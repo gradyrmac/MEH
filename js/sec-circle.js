@@ -90,7 +90,7 @@
       return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
     };
     const parts = [];
-    parts.push(`<svg viewBox="0 0 400 400" class="cof" role="img" aria-label="Circle of fifths">`);
+    parts.push(`<svg viewBox="0 0 400 400" class="cof" role="group" aria-label="Circle of fifths">`);
     parts.push(`<circle cx="${cx}" cy="${cy}" r="${R + 36}" style="fill:var(--accent-soft, rgba(37,99,235,.08))"/>`);
     if (C.wheel) {
       for (let p = 0; p < 12; p++) {
