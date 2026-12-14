@@ -533,6 +533,18 @@
     };
     if (AT.syncStreak) AT.syncStreak(true).then(finish, finish); else finish();
   };
+  // One-time streak reset (Dec 14, 2026): every player who had a streak starts again at 12, with 24 hours from
+  // their next visit. Accounts were reset on the server; this does the same for players without one.
+  (function resetTo12() {
+    try {
+      if (localStorage.getItem('meh.streakReset12')) return;
+      localStorage.setItem('meh.streakReset12', '1');
+      const s = JSON.parse(localStorage.getItem('tonewright.streak') || 'null');
+      if (!s || !(s.count > 0 || s.lastAt || s.last)) return;   // never played: nothing to reset
+      const now = Date.now();
+      localStorage.setItem('tonewright.streak', JSON.stringify({ ...s, count: 12, longest: Math.max(12, s.longest || 0), last: dayKey(new Date()), lastAt: now, expiresAt: now + STREAK_WINDOW }));
+    } catch (e) { /* storage blocked */ }
+  })();
   AT.renderSplashStreak = renderSplashStreak;
   AT.streakNow = () => shownStreak();
 

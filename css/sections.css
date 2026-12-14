@@ -304,3 +304,10 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 .step .sx-dim { color: inherit; opacity: .85; }
 .ix-tile.own .ix-foot { color: var(--text); }
 input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Round 38: text in card-style tiles is centred: stats and badges on the profile and cards, Ear stats, and every
+   tile in the Index. Wide strips that hold controls (symbol stats with an icon) keep their layout. */
+.pf-tile, .pf-stat:not(.sym), .ear-stats .stat, .ix-tile { text-align: center; }
+.pf-tile, .ix-tile { justify-items: center; }
+.ix-tile .ix-top { justify-content: center; }
+.ix-tile .ix-foot { justify-self: center; }

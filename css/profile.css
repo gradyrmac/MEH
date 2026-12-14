@@ -1014,3 +1014,25 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
   .gate-main .gate-btn b { font-size: 20px; }
   .gate-logo { margin-top: -28px; margin-bottom: 14px; }
 }
+
+/* Round 38: on a wide card (desktop), the picture is big on the left with the name under it, and the stats and
+   badges fill the right, top-down. Leaves room for picture rings. Narrow cards (phones, small panels) keep the row
+   layout. */
+/* The card's holder is the container (a container query can't restyle the container itself). */
+:has(> .card-live) { container-type: inline-size; }
+.card-live { position: relative; }
+@container (min-width: 640px) {
+  .card-live > .cl-head { display: contents; }
+  .card-live { grid-template-columns: 176px minmax(0, 1fr); column-gap: 22px; align-content: start; justify-items: stretch; }
+  .card-live > .cl-banner { grid-column: 1 / -1; grid-row: 1; }
+  .card-live .cl-av { grid-column: 1; grid-row: 1 / span 2; width: 156px; height: 156px; font-size: 56px; justify-self: center; align-self: start; }
+  .card-live .cl-id { grid-column: 1; grid-row: 3 / span 3; text-align: center; align-self: start; }
+  .card-live.has-banner .cl-av { grid-row: 2 / span 2; }
+  .card-live.has-banner .cl-id { grid-row: 4 / span 3; }
+  .card-live .cl-id b { font-size: 24px; overflow-wrap: anywhere; }
+  .card-live .cl-actions { position: absolute; top: 14px; right: 14px; margin: 0; }
+  .card-live > .cl-midi, .card-live > .cl-stats, .card-live > .cl-badges, .card-live > .cl-note { grid-column: 2; justify-self: stretch; align-self: start; }
+  .card-live.has-actions > :is(.cl-stats, .cl-badges, .cl-midi, .cl-note):first-of-type { margin-top: 52px; }
+}
+/* Text inside small card tiles is centred (stats, badges). */
+.cl-stat, .cl-badge { text-align: center; justify-items: center; }

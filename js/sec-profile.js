@@ -760,7 +760,7 @@
         aria-label="Open ${esc(who.discordName || 'their')} Discord profile" title="Add ${esc(who.discordName || 'them')} on Discord"><img src="img/discord-96.png" alt=""></a>` : '';
     const actions = discordBtn + (who.actions || '');
     const banner = p.banner ? `<img class="cl-banner" src="${esc(p.banner)}" alt="">` : '';
-    return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}" data-theme="${esc(cardThemeOf(p, who.level) || currentTheme())}">
+    return `<div class="card-live${p.frame === 'frame' ? ' framed' : ''}${banner ? ' has-banner' : ''}${actions ? ' has-actions' : ''}" data-theme="${esc(cardThemeOf(p, who.level) || currentTheme())}">
       ${banner}
       <div class="cl-head">
         <div class="pf-avatar cl-av ring-${esc(p.ring)}">${picHTML(who.pfp)}</div>
