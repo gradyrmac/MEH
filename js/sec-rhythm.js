@@ -66,8 +66,7 @@ ${beatDiagram()}
   function beatsSkeleton(root) {
     root.innerHTML = `
       <div class="sx-bar">
-        <button class="btn sm go" data-act="bStart">Start</button>
-        <button class="btn sm warn" data-halt="${BEAT}">Halt</button>
+        <button class="btn sm go" data-act="bStart" data-run="${BEAT}">Start</button>
         <span class="sx-pill" data-role="bRate"></span>
       </div>
       <div class="sx-grid2">
@@ -232,163 +231,143 @@ ${beatDiagram()}
   /* =========================================================
      POLYRHYTHM
      ========================================================= */
+  // Built for drummers: "3 over 2" means 3 even hits (the top) against 2 beats (the bottom).
+  // The tempo is the bottom beat, so one cycle (one bar of the pattern) lasts b beats.
+  // Each cycle reads the settings when it starts, so changes land cleanly on the next downbeat
+  // and the picture never drifts away from the sound.
   const P = {
-    a: 2, b: 3, cycle: 2, mult: 1,
-    running: false, origin: 0, st: null,
+    a: 3, b: 2, bpm: 90, hear: 'both', grid: false,
+    running: false, cycles: [], taps: [],
     sounds: { A: null, B: null }
   };
-  AT.group(POLY).onHalt = () => { P.running = false; P.st = null; };
-  const HEAR_HZ = 20;
+  const POLY_PRESETS = [[3, 2], [4, 3], [5, 4], [5, 3], [7, 4], [5, 2], [7, 8], [9, 8]];
+  // Phrases drummers say to feel the pattern. One syllable per grid step that has a hit.
+  const POLY_SAY = { '3:2': 'Hot cup of tea', '2:3': 'Hot cup of tea', '4:3': 'Pass the golden butter', '3:4': 'Pass the golden butter' };
+  AT.group(POLY).onHalt = () => { P.running = false; P.cycles = []; };
 
-  function polyRates() {
-    return { A: (P.a * P.mult) / P.cycle, B: (P.b * P.mult) / P.cycle };
+  const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+  const polyGrid = (a, b) => (a * b) / gcd(a, b);           // the smallest count both voices fit on
+  const cycleLen = (b, bpm) => (b * 60) / bpm;              // seconds for one cycle
+
+  function stepperHTML(key, label) {
+    return `<div class="pr-step pr-${key}"><span>${label}</span>
+      <button class="btn sm" data-act="pDec" data-k="${key}" aria-label="Fewer ${label.toLowerCase()} hits">−</button>
+      <b data-role="pv-${key}">${P[key]}</b>
+      <button class="btn sm" data-act="pInc" data-k="${key}" aria-label="More ${label.toLowerCase()} hits">+</button></div>`;
   }
 
   function polySkeleton(root) {
     root.innerHTML = `
       <div class="sx-bar">
-        <button class="btn sm go" data-act="pStart">Start</button>
-        <button class="btn sm warn" data-halt="${POLY}">Halt</button>
-        <span class="sx-pill" data-role="pSpeed"></span>
-        <button class="btn sm" data-act="pDouble">Double ×2</button>
-        <button class="btn sm" data-act="pHalve">Half ÷2</button>
-        <button class="btn sm" data-act="pReset">Reset speed</button>
+        <button class="btn sm go" data-act="pToggle" data-role="pToggle">Start</button>
+        <button class="btn sm" data-act="pTap">Tap tempo</button>
       </div>
-      <div class="sx-split">
-        <div class="sx-main">
-          <canvas class="disp" data-viz="poly" height="300"></canvas>
-          <div class="sx-readout" data-role="pRead"></div>
+      <canvas class="disp pr-grid" data-viz="poly" height="170"></canvas>
+      <div class="sx-readout" data-role="pRead"></div>
+      <div class="pr-ratio">${stepperHTML('a', 'Top')}<span class="pr-over">over</span>${stepperHTML('b', 'Beat')}</div>
+      <div class="chips pr-presets" data-role="pPresets"></div>
+      <div class="row">${pairHTML('pbpm', 30, 240, 1, P.bpm, 'Tempo (beats per minute)')}</div>
+      <div class="row tight"><span class="muted">Hear</span><div class="seg pr-hear" data-role="pHear"></div></div>
+      <label class="chk"><input type="checkbox" data-role="pGrid" ${P.grid ? 'checked' : ''}> Count clicks on every grid step</label>
+      <details class="ear-box pr-sounds"><summary>Your own sounds</summary>
+        <div class="sx-drops">
+          <div class="drop" data-role="dropA">Sound for the top. Drop a file or click.</div>
+          <input type="file" data-role="fileA" accept="audio/*" hidden>
+          <div class="muted" data-role="nameA"></div>
+          <div class="drop" data-role="dropB">Sound for the beat. Drop a file or click.</div>
+          <input type="file" data-role="fileB" accept="audio/*" hidden>
+          <div class="muted" data-role="nameB"></div>
+          <button class="btn sm" data-act="pDefaultSounds">Back to the default sounds</button>
         </div>
-        <div class="sx-side">
-          <div class="row">${pairHTML('a', 1, 12, 1, P.a, 'Voice A hits')}</div>
-          <div class="row">${pairHTML('b', 1, 12, 1, P.b, 'Voice B hits')}</div>
-          <div class="row">${pairHTML('cycle', 0.5, 10, 0.01, P.cycle, 'Cycle (seconds)')}</div>
-          <div class="sx-drops">
-            <div class="drop" data-role="dropA">Sound for voice A. Drop a file or click. Any length works.</div>
-            <input type="file" data-role="fileA" accept="audio/*" hidden>
-            <div class="muted" data-role="nameA"></div>
-            <div class="drop" data-role="dropB">Sound for voice B. Drop a file or click.</div>
-            <input type="file" data-role="fileB" accept="audio/*" hidden>
-            <div class="muted" data-role="nameB"></div>
-            <button class="btn sm" data-act="pDefaultSounds">Use default sounds</button>
-          </div>
-        </div>
-      </div>
-      <div class="explain-row"><details class="math"><summary>The math</summary>
-        <div class="mathbox">
-          <p>Hits per second: A = a × speed ÷ cycle, B = b × speed ÷ cycle</p>
-          <p>The two rates have the ratio a : b. Doubling the speed doubles both rates.</p>
-          <p>Above about 20 hits per second the ear stops hearing separate hits and hears a pitch.</p>
-        </div>
-      </details><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is this?</h4>
-<p>A polyrhythm plays two rhythms at once, with different numbers of hits, like 3 against 2. The two parts fight for attention, then line up again at the start of each cycle.</p>
-<h4>How fast is each part?</h4>
-<p>Hits per second = the number of hits × speed ÷ the cycle length. Doubling the speed doubles both parts.</p>
-<h4>Try this</h4>
-<ol><li>Set the parts to 3 and 2.</li><li>Count one-two-three in one hand and one-two in the other.</li><li>Listen for the moment both hit together. That is the start of the cycle.</li></ol>
-<p>Past about 20 hits per second, your ear stops hearing separate hits and hears a pitch. That is how rhythm and pitch are really the same thing.</p></div></details></div>`;
+      </details>
+      <div class="explain-row"><details class="teach"><summary>Teach me</summary><div class="teachbox"><h4>What is "3 over 2"?</h4>
+<p>Two even rhythms in the same space: 3 hits on top, spread evenly across 2 beats. Both land together on the first hit of every cycle.</p>
+<h4>How to count it</h4>
+<p>Multiply the two numbers (or find the smallest number both divide into) and count that many even steps. For 3 over 2, count 1 2 3 4 5 6. The top plays on 1, 3 and 5. The beat plays on 1 and 4. The grid above shows exactly that.</p>
+<h4>Practise it</h4>
+<ol><li>Start slow. Set Hear to Beat only and play the top yourself, one hand.</li><li>Swap: Top only, and you play the beat.</li><li>Then both hands with both voices, then turn the voices off one at a time and keep going.</li><li>Speed up only when it feels easy.</li></ol></div></details></div>`;
+  }
+
+  // The cycle the clock is in now (or the next one, just before it starts).
+  function cycleAt(now) {
+    for (let i = P.cycles.length - 1; i >= 0; i--) if (P.cycles[i].t0 <= now) return P.cycles[i];
+    return null;
   }
 
   function polyUpdate(root) {
-    const r = polyRates();
-    const pill = root.querySelector('[data-role="pSpeed"]');
-    if (pill) pill.textContent = 'Speed ×' + P.mult;
+    ['a', 'b'].forEach((k) => { const el = root.querySelector('[data-role="pv-' + k + '"]'); if (el) el.textContent = P[k]; });
+    const tg = root.querySelector('[data-role="pToggle"]');
+    if (tg) { tg.textContent = P.running ? 'Stop' : 'Start'; tg.classList.toggle('go', !P.running); tg.classList.toggle('warn', P.running); }
+    const pre = root.querySelector('[data-role="pPresets"]');
+    if (pre) pre.innerHTML = POLY_PRESETS.map(([x, y]) => `<button class="chip${x === P.a && y === P.b ? ' on' : ''}" data-act="pPreset" data-v="${x}:${y}">${x}:${y}</button>`).join('');
+    const hear = root.querySelector('[data-role="pHear"]');
+    if (hear) hear.innerHTML = [['both', 'Both'], ['a', 'Top only'], ['b', 'Beat only']].map(([v, l]) => `<button class="${P.hear === v ? 'on' : ''}" data-act="pHear" data-v="${v}">${l}</button>`).join('');
     const read = root.querySelector('[data-role="pRead"]');
     if (read) {
-      const name = T.describeRatio(P.a, P.b);
-      read.innerHTML = `
-        <p class="sx-big">${P.a} : ${P.b} <span>${esc(name)}</span></p>
-        <p class="muted">Voice A ${r.A.toFixed(2)} hits per second · Voice B ${r.B.toFixed(2)} hits per second</p>`;
+      const L = polyGrid(P.a, P.b);
+      const say = POLY_SAY[P.a + ':' + P.b];
+      read.innerHTML = `<p class="sx-big">${P.a} over ${P.b}</p>
+        <p class="muted">Count ${L} steps per bar${say ? ' · say “' + say + '”' : ''} · one bar is ${cycleLen(P.b, P.bpm).toFixed(2)} s</p>`;
     }
     const na = root.querySelector('[data-role="nameA"]');
-    if (na) na.textContent = P.sounds.A ? 'Using: ' + P.sounds.A.name : 'Default: click';
+    if (na) na.textContent = P.sounds.A ? 'Using: ' + P.sounds.A.name : 'Default: high wood click';
     const nb = root.querySelector('[data-role="nameB"]');
-    if (nb) nb.textContent = P.sounds.B ? 'Using: ' + P.sounds.B.name : 'Default: click';
+    if (nb) nb.textContent = P.sounds.B ? 'Using: ' + P.sounds.B.name : 'Default: low click';
     const cv = root.querySelector('[data-viz="poly"]');
     if (cv) drawPoly(cv, AT.ctx ? AT.ctx.currentTime : 0);
   }
 
-  // Each hit is one click on the rings. The hand shows where the cycle is now.
+  // A step grid, like a drum machine: the count on top, then a row for the top voice and a row for the beat.
   function drawPoly(cv, now) {
     const { g, w, h } = AT.fitCanvas(cv);
     const p = AT.pal();
     g.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.4;
-    const running = P.running && P.st;
-    const pos = running ? ((now - P.origin) * P.mult) / P.cycle : 0;
-    const frac = pos - Math.floor(pos);
-
-    g.strokeStyle = p.line; g.lineWidth = 1.2;
-    [{ n: P.a, r: R, col: p.accent, key: 'A' }, { n: P.b, r: R * 0.6, col: p.accent2, key: 'B' }].forEach((rg) => {
-      g.beginPath(); g.arc(cx, cy, rg.r, 0, 2 * Math.PI); g.stroke();
-      for (let k = 0; k < rg.n; k++) {
-        const pt = k / rg.n;
-        const ang = -Math.PI / 2 + pt * 2 * Math.PI;
-        const x = cx + Math.cos(ang) * rg.r, y = cy + Math.sin(ang) * rg.r;
-        let lit = 0;
-        if (running) {
-          const since = (((frac - pt) % 1) + 1) % 1;
-          lit = Math.max(0, 1 - since / 0.08);
-        }
-        g.fillStyle = rg.col;
-        g.globalAlpha = 0.35 + 0.65 * lit;
-        g.beginPath(); g.arc(x, y, 5.5 + 5 * lit, 0, 2 * Math.PI); g.fill();
-        g.globalAlpha = 1;
-      }
-    });
-
-    if (running) {
-      const ang = -Math.PI / 2 + frac * 2 * Math.PI;
-      g.strokeStyle = p.warn; g.lineWidth = 2.4;
-      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ang) * (R + 14), cy + Math.sin(ang) * (R + 14)); g.stroke();
-    }
-
+    const cyc = P.running ? cycleAt(now) : null;
+    const a = cyc ? cyc.a : P.a, b = cyc ? cyc.b : P.b;
+    const L = polyGrid(a, b);
+    const pad = 8, cw = (w - pad * 2) / L;
+    const frac = cyc ? Math.min(0.9999, (now - cyc.t0) / cyc.len) : -1;
+    const cur = frac >= 0 ? Math.floor(frac * L) : -1;
+    const rows = [{ n: a, col: p.accent, y: 52, label: 'Top' }, { n: b, col: p.accent2, y: 112, label: 'Beat' }];
+    const rh = 44, gap = Math.min(4, cw * 0.15);
     g.textAlign = 'center';
-    g.font = '700 18px system-ui, sans-serif';
-    g.fillStyle = p.text;
-    g.fillText(P.a + ' : ' + P.b, cx, cy + 6);
+    g.font = '600 ' + Math.max(9, Math.min(13, cw * 0.55)) + 'px system-ui, sans-serif';
+    for (let k = 0; k < L; k++) {
+      const x = pad + k * cw;
+      if (cw >= 11 || k % Math.ceil(11 / cw) === 0) { g.fillStyle = k === cur ? p.text : p.dim; g.fillText(String(k + 1), x + cw / 2, 30); }
+      rows.forEach((r) => {
+        const hit = k % (L / r.n) === 0;
+        g.globalAlpha = hit ? (k === cur ? 1 : 0.72) : (k === cur ? 0.3 : 0.12);
+        g.fillStyle = hit ? r.col : p.line;
+        const rr = Math.min(8, cw / 3);
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x + gap / 2, r.y, cw - gap, rh, rr); else g.rect(x + gap / 2, r.y, cw - gap, rh);
+        g.fill();
+        g.globalAlpha = 1;
+      });
+    }
+    if (frac >= 0) {
+      const x = pad + frac * (w - pad * 2);
+      g.strokeStyle = p.warn; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(x, 40); g.lineTo(x, 160); g.stroke();
+    }
     g.textAlign = 'left';
   }
 
-  // Lookahead scheduler: each voice places its hits on the context clock.
-  function polyTick() {
+  function polyClick(key, t, accent, quiet) {
     const c = AT.ctx;
-    if (!P.running || !c || !P.st) return;
-    const horizon = c.currentTime + 0.12;
-    P.st.forEach((s) => {
-      const n = s.key === 'A' ? P.a : P.b;
-      const iv = P.cycle / (P.mult * n);
-      if (s.next < c.currentTime - 0.02) s.next = c.currentTime + 0.01;
-      while (s.next < horizon) {
-        polyHit(s, s.next);
-        s.next += iv;
-      }
-    });
-  }
-
-  // One hit. A new hit cuts the previous sound from the same voice, so long clips never overlap.
-  function polyHit(s, t) {
-    const c = AT.ctx;
-    s.lastHit = t;
-    if (s.lastSrc) {
-      try {
-        const gp = s.lastGain.gain;
-        gp.cancelScheduledValues(t);
-        gp.setValueAtTime(gp.value, t);
-        gp.linearRampToValueAtTime(0, t + 0.008);
-        s.lastSrc.stop(t + 0.01);
-      } catch (e) { /* already finished */ }
-    }
     const g = c.createGain();
-    const sound = P.sounds[s.key];
+    const sound = quiet ? null : P.sounds[key];
     let src, dur = 0;
     if (sound) {
       src = c.createBufferSource();
       src.buffer = sound.buffer;
-      g.gain.value = 0.9;
+      g.gain.value = accent ? 1 : 0.75;
     } else {
-      src = AT.makeOsc('triangle', 1800);
-      g.gain.setValueAtTime(0.25, t);
+      const f = quiet ? 3000 : key === 'A' ? 1900 : 900;
+      src = AT.makeOsc(quiet ? 'sine' : 'triangle', accent ? f * 1.12 : f);
+      const lvl = quiet ? 0.05 : (accent ? 0.42 : 0.26);
+      g.gain.setValueAtTime(lvl, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
       dur = 0.06;
     }
@@ -397,20 +376,57 @@ ${beatDiagram()}
     AT.track(POLY, src);
     src.start(t);
     if (dur) src.stop(t + dur);
-    s.lastSrc = src;
-    s.lastGain = g;
+  }
+
+  // Schedules every hit of a cycle when it is within reach, then queues the next cycle with the settings as they are then.
+  function polyTick() {
+    const c = AT.ctx;
+    if (!P.running || !c) return;
+    const horizon = c.currentTime + 0.15;
+    let last = P.cycles[P.cycles.length - 1];
+    if (last && last.t0 + last.len < c.currentTime - 0.5) {   // the tab slept: start fresh instead of firing a backlog
+      P.cycles = [];
+      last = null;
+    }
+    if (!last) { last = { t0: c.currentTime + 0.05, len: cycleLen(P.b, P.bpm), a: P.a, b: P.b, done: false }; P.cycles.push(last); }
+    while (last.t0 < horizon) {
+      if (!last.done) {
+        const L = polyGrid(last.a, last.b);
+        for (let k = 0; k < L; k++) {
+          const t = last.t0 + (k * last.len) / L;
+          const onA = k % (L / last.a) === 0, onB = k % (L / last.b) === 0;
+          if (onA && P.hear !== 'b') polyClick('A', t, k === 0);
+          if (onB && P.hear !== 'a') polyClick('B', t, k === 0);
+          if (P.grid && !(onA && P.hear !== 'b') && !(onB && P.hear !== 'a')) polyClick('G', t, false, true);
+        }
+        last.done = true;
+      }
+      const next = { t0: last.t0 + last.len, len: cycleLen(P.b, P.bpm), a: P.a, b: P.b, done: false };
+      P.cycles.push(next);
+      if (P.cycles.length > 4) P.cycles.shift();
+      last = next;
+    }
   }
 
   function polyStart() {
-    const c = AT.ensureAudio();
+    AT.ensureAudio();
     AT.halt(POLY);
     P.running = true;
-    P.origin = c.currentTime + 0.05;
-    P.st = [
-      { key: 'A', next: P.origin, lastHit: -9, lastSrc: null, lastGain: null },
-      { key: 'B', next: P.origin, lastHit: -9, lastSrc: null, lastGain: null }
-    ];
+    P.cycles = [];
+    polyTick();
     AT.every(POLY, 25, polyTick);
+  }
+
+  function polyTap() {
+    const now = performance.now();
+    if (P.taps.length && now - P.taps[P.taps.length - 1] > 2500) P.taps = [];
+    P.taps.push(now);
+    if (P.taps.length > 6) P.taps.shift();
+    if (P.taps.length >= 2) {
+      let sum = 0;
+      for (let i = 1; i < P.taps.length; i++) sum += P.taps[i] - P.taps[i - 1];
+      P.bpm = Math.min(240, Math.max(30, Math.round(60000 / (sum / (P.taps.length - 1)))));
+    }
   }
 
   async function importSound(key, file) {
@@ -435,21 +451,22 @@ ${beatDiagram()}
         const b = e.target.closest('[data-act]');
         if (!b) return;
         const act = b.dataset.act;
-        if (act === 'pStart') polyStart();
-        else if (act === 'pDouble') P.mult = Math.min(1024, P.mult * 2);
-        else if (act === 'pHalve') P.mult = Math.max(1 / 64, P.mult / 2);
-        else if (act === 'pReset') P.mult = 1;
+        if (act === 'pToggle') { if (P.running) { AT.halt(POLY); return; } polyStart(); }
+        else if (act === 'pTap') { polyTap(); syncPair(root, 'pbpm', P.bpm, null); }
+        else if (act === 'pInc' || act === 'pDec') { const k = b.dataset.k; P[k] = Math.min(12, Math.max(1, P[k] + (act === 'pInc' ? 1 : -1))); }
+        else if (act === 'pPreset') { const [x, y] = b.dataset.v.split(':').map(Number); P.a = x; P.b = y; }
+        else if (act === 'pHear') P.hear = b.dataset.v;
         else if (act === 'pDefaultSounds') P.sounds = { A: null, B: null };
+        else return;
         AT.refresh();
       });
+      root.addEventListener('change', (e) => { if (e.target.dataset.role === 'pGrid') P.grid = e.target.checked; });
       root.addEventListener('input', (e) => {
-        const key = e.target.dataset.pair;
-        if (!key) return;
-        const v = +e.target.value;
-        if (key === 'cycle') { if (v >= 0.5 && v <= 10) P.cycle = v; }
-        else if (key === 'a' || key === 'b') { if (v >= 1 && v <= 12) P[key] = Math.round(v); }
-        else return;
-        syncPair(root, key, key === 'cycle' ? P.cycle : P[key], e.target);
+        if (e.target.dataset.pair !== 'pbpm') return;
+        const v = Math.round(+e.target.value);
+        if (!(v >= 30 && v <= 240)) return;
+        P.bpm = v;
+        syncPair(root, 'pbpm', v, e.target);
         polyUpdate(root);
       });
       const bindDrop = (key, zoneRole, fileRole) => {
@@ -462,19 +479,23 @@ ${beatDiagram()}
       polyUpdate(root);
     },
     update: polyUpdate,
-    serialize() { return { a: P.a, b: P.b, cycle: P.cycle, mult: P.mult }; },
+    serialize() { return { a: P.a, b: P.b, bpm: P.bpm, hear: P.hear, grid: P.grid }; },
     restore(o) {
       if (!o) return;
       AT.halt(POLY);
-      const a = Math.round(+o.a), b = Math.round(+o.b), c = +o.cycle, m = +o.mult;
-      P.a = a >= 1 && a <= 12 ? a : 2;
-      P.b = b >= 1 && b <= 12 ? b : 3;
-      P.cycle = c >= 0.5 && c <= 10 ? c : 2;
-      P.mult = m > 0 && m <= 1024 ? m : 1;
+      const a = Math.round(+o.a), b = Math.round(+o.b);
+      P.a = a >= 1 && a <= 12 ? a : 3;
+      P.b = b >= 1 && b <= 12 ? b : 2;
+      // Older saves kept a cycle length in seconds instead of a tempo.
+      let bpm = Math.round(+o.bpm);
+      if (!(bpm >= 30 && bpm <= 240) && +o.cycle > 0) bpm = Math.round((P.b * 60) / +o.cycle);
+      P.bpm = bpm >= 30 && bpm <= 240 ? bpm : 90;
+      P.hear = ['both', 'a', 'b'].includes(o.hear) ? o.hear : 'both';
+      P.grid = o.grid === true;
     },
     reset() {
       AT.halt(POLY);
-      P.a = 2; P.b = 3; P.cycle = 2; P.mult = 1;
+      P.a = 3; P.b = 2; P.bpm = 90; P.hear = 'both'; P.grid = false; P.taps = [];
       P.sounds = { A: null, B: null };
     }
   });
@@ -497,8 +518,7 @@ ${beatDiagram()}
   function metroSkeleton(root) {
     root.innerHTML = `
       <div class="sx-bar">
-        <button class="btn sm go" data-act="mStart">Start</button>
-        <button class="btn sm warn" data-halt="${METRO}">Halt</button>
+        <button class="btn sm go" data-act="mStart" data-run="${METRO}">Start</button>
         <button class="btn sm" data-act="tap">Tap tempo</button>
       </div>
       <div class="sx-split">
@@ -509,9 +529,9 @@ ${beatDiagram()}
         <div class="sx-side">
           <div class="row">${pairHTML('bpm', 30, 300, 1, M.bpm, 'Tempo (BPM)')}</div>
           <div class="row tight"><span class="muted">Beats per bar (top number)</span>
-            <div class="chips" data-role="bpb"></div></div>
+            <div class="chips notes" data-role="bpb"></div></div>
           <div class="row tight"><span class="muted">Beat unit (bottom number)</span>
-            <div class="chips" data-role="den"></div></div>
+            <div class="chips notes" data-role="den"></div></div>
           <div class="row tight"><span class="muted">Subdivide</span>
             <div class="chips" data-role="sub"></div></div>
         </div>

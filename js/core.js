@@ -106,6 +106,32 @@
   // A challenge run is not stopped by a halt. It runs out on its own (see sec-match.js).
   AT.haltAll = () => { if (AT.matchLocked && AT.matchLocked()) return; Object.keys(groups).forEach((k) => AT.halt(k)); };
 
+  // True while a group is making sound or has playback queued.
+  AT.groupBusy = (key) => { const g = groups[key]; return !!g && (g.nodes.size + g.intervals.size + g.timers.size) > 0; };
+  // One button per tool: a button marked data-run="group" starts it, reads Stop while it plays, and stops it when pressed again.
+  // data-stop sets the Stop label (default "Stop").
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-run]');
+    if (!b || !AT.groupBusy(b.dataset.run)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    AT.halt(b.dataset.run);
+  }, true);
+  AT.paintRunButtons = () => {
+    // "Halt all" in the header only shows while something is playing.
+    const ha = document.getElementById('haltAll');
+    if (ha) { const any = Object.keys(groups).some((k) => AT.groupBusy(k)); if (ha.hidden === any) ha.hidden = !any; }
+    document.querySelectorAll('[data-run]').forEach((b) => {
+      const on = AT.groupBusy(b.dataset.run);
+      if (b.dataset.busy === String(on)) return;
+      if (b.dataset.label == null) { b.dataset.label = b.textContent; b.dataset.wasGo = b.classList.contains('go') ? '1' : ''; }
+      b.textContent = on ? (b.dataset.stop || 'Stop') : b.dataset.label;
+      b.classList.toggle('warn', on);
+      b.classList.toggle('go', !on && b.dataset.wasGo === '1');
+      b.dataset.busy = String(on);
+    });
+  };
+
   /* ---------- oscillators and one-shot notes ---------- */
   AT.makeOsc = (type, freq) => {
     AT.ensureAudio();
@@ -179,6 +205,7 @@
   AT.onFrame = (fn) => { hooks.add(fn); };
   setInterval(() => {
     AT.frameN++;
+    if (AT.frameN % 3 === 0 && AT.paintRunButtons) AT.paintRunButtons();
     const now = performance.now() / 1000;
     hooks.forEach((fn) => {
       let keep = true;

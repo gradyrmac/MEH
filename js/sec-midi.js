@@ -377,7 +377,6 @@
         <div class="sx-bar">
           <button class="btn sm go" data-act="play">Play</button>
           <button class="btn sm" data-act="restart">Restart</button>
-          <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
           <label class="field">Speed
             <select class="sel" data-role="speed">
               ${[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => `<option value="${s}"${s === MD.speed ? ' selected' : ''}>${Math.round(s * 100)}%</option>`).join('')}

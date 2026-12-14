@@ -180,7 +180,7 @@
     } else {
       big.textContent = TU.listening ? '–' : 'Off';
       hz.textContent = '— Hz';
-      cents.textContent = TU.listening ? 'Play one note' : 'Press Listen to start';
+      cents.textContent = TU.listening ? 'Play one note' : '';
       cents.dataset.state = '';
       if (sub) sub.textContent = '';
     }
@@ -225,7 +225,7 @@
           </div>
           <div class="tuner-readout">
             <div class="big" data-role="note">Off</div>
-            <div class="tuner-nums"><span class="tuner-cents" data-role="cents">Press Listen to start</span><span class="hz" data-role="hz">— Hz</span><span class="muted" data-role="sub"></span></div>
+            <div class="tuner-nums"><span class="tuner-cents" data-role="cents"></span><span class="hz" data-role="hz">— Hz</span><span class="muted" data-role="sub"></span></div>
           </div>
           <div class="tn-actions">
             <button class="btn go tn-listen" data-act="listen">Listen</button>
@@ -239,10 +239,9 @@
                 </select></label>
               <label class="field">A4 = <input type="number" data-role="ref" min="390" max="490" step="0.1" value="${TU.ref}"> Hz</label>
               <button class="btn sm" data-act="ref">Play reference A</button>
-              <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
             </div>
             <h4>Strings</h4>
-            <div class="chips" data-role="strings"></div>
+            <div class="chips notes" data-role="strings"></div>
             <p class="muted" data-role="status"></p>
           </div>
         </div>`;

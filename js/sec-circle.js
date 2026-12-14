@@ -165,7 +165,7 @@
         <h4>Shapes</h4>
         <div class="chips">${shapeChips}</div>
         <h4>Root</h4>
-        <div class="chips">${rootChips}</div>
+        <div class="chips notes">${rootChips}</div>
         <div class="row tight">
           <button class="btn sm${C.wheel ? ' on' : ''}" data-act="wheel">${C.wheel ? 'Hide' : 'Show'} colour wheel</button>
           <button class="btn sm" data-act="flats">${C.flats ? 'Use sharps' : 'Use flats'}</button>
@@ -221,9 +221,8 @@
     mount(root) {
       root.innerHTML = `
         <div class="sx-bar">
-          <button class="btn sm go" data-act="play">Play</button>
+          <button class="btn sm go" data-act="play" data-run="${GROUP}">Play</button>
           <button class="btn sm" data-act="arp">Arpeggio</button>
-          <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
           <div class="seg">
             <button data-act="just" class="${C.just ? 'on' : ''}">Just</button>
             <button data-act="equal" class="${C.just ? '' : 'on'}">Equal</button>

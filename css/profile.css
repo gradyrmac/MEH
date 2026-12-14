@@ -1032,7 +1032,9 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
   .card-live .cl-id b { font-size: 24px; overflow-wrap: anywhere; }
   .card-live .cl-actions { position: absolute; top: 14px; right: 14px; margin: 0; }
   .card-live > .cl-midi, .card-live > .cl-stats, .card-live > .cl-badges, .card-live > .cl-note { grid-column: 2; justify-self: stretch; align-self: start; }
-  .card-live.has-actions > :is(.cl-stats, .cl-badges, .cl-midi, .cl-note):first-of-type { margin-top: 52px; }
+  /* Buttons get their own row at the top of the right column, so they never cover a stat. */
+  .card-live.has-actions .cl-actions { position: static; grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+  .card-live.has-actions.has-banner .cl-actions { grid-row: 2; }
 }
 /* Text inside small card tiles is centred (stats, badges). */
 .cl-stat, .cl-badge { text-align: center; justify-items: center; }
@@ -1041,7 +1043,14 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
 .ico-chords { -webkit-mask-image: url("../img/icon-chords.png"); mask-image: url("../img/icon-chords.png"); }
 .ico-scales { -webkit-mask-image: url("../img/icon-scales.png"); mask-image: url("../img/icon-scales.png"); }
 .ico-pitch { -webkit-mask-image: url("../img/icon-pitch.png"); mask-image: url("../img/icon-pitch.png"); }
+.ico-ear { -webkit-mask-image: url("../img/icon-ear.png"); mask-image: url("../img/icon-ear.png"); }
+.ico-stats { -webkit-mask-image: url("../img/icon-stats.png"); mask-image: url("../img/icon-stats.png"); }
 .ico-tuner { -webkit-mask-image: url("../img/icon-tuner.png"); mask-image: url("../img/icon-tuner.png"); }
 .ico-audiation { -webkit-mask-image: url("../img/icon-audiation.png"); mask-image: url("../img/icon-audiation.png"); }
 .ico-pinpoint { -webkit-mask-image: url("../img/icon-pinpoint.png"); mask-image: url("../img/icon-pinpoint.png"); }
 .ico-metronome { -webkit-mask-image: url("../img/icon-metronome.png"); mask-image: url("../img/icon-metronome.png"); }
+
+/* The stats icon in front of "Your stats" headings. */
+summary .sum-ico { width: 1.1em; height: 1.1em; margin-right: 8px; vertical-align: -0.15em; display: inline-block; background-color: var(--accent); }
+.pf-unpub { margin: 6px 2px 0; font-size: 13px; text-align: center; }
+#haltAll[hidden] { display: none !important; }

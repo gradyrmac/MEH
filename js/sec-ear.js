@@ -710,7 +710,7 @@
       const on = waiting && waiting.id === x.id;
       return `<button class="chip${on ? ' on' : ''}" data-act="bind" data-id="${x.id}"><kbd>${keyLabel(keyFor(x.id))}</kbd> ${esc(x.label)}</button>`;
     }).join('');
-    return `<div class="ear-keymap-head"><b>Keys</b></div>${hint}<div class="chips ear-keys">${chips}</div>`;
+    return `<div class="ear-keymap-head"><b>Keys</b></div>${hint}<div class="chips notes ear-keys">${chips}</div>`;
   }
 
   function promptText() {
@@ -866,7 +866,7 @@
     const count = q1('[data-role="poolCount"]'); if (count) count.textContent = poolCount();
     const sum = q1('[data-role="poolSum"]'); if (sum) sum.textContent = '· ' + poolCount();
     const start = q1('[data-role="startBtn"]');
-    if (start) { start.textContent = E.run ? 'Stop' : 'Start'; start.disabled = !!(E.run && E.run.match); }
+    if (start) { start.textContent = E.run ? 'Stop' : 'Start'; start.disabled = !!(E.run && E.run.match); start.classList.toggle('go', !E.run); start.classList.toggle('warn', !!E.run); }
     const banner = q1('[data-role="matchBanner"]');
     if (banner) { banner.style.display = E.run && E.run.match ? '' : 'none'; banner.textContent = E.run && E.run.match ? E.run.match.label : ''; }
     const stats = q1('[data-role="stats"]'); if (stats) stats.innerHTML = statsHTML();
@@ -1235,7 +1235,7 @@
             </div>
             <div data-role="result">${cardHTML()}</div>
           </div>
-          <details class="ear-box ear-statbox" data-role="statsBox"><summary>Your stats</summary>
+          <details class="ear-box ear-statbox" data-role="statsBox"><summary><span class="ico ico-stats sum-ico" aria-hidden="true"></span>Your stats</summary>
             <div class="ear-stats" data-role="stats"></div>
           </details>
         </div>`;

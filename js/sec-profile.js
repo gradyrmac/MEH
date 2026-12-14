@@ -861,7 +861,12 @@
     const track = pq('[data-role="track"]');
     if (track) { track.hidden = !trackOpen; if (trackOpen) track.innerHTML = trackHTML(); }
     const live = pq('[data-role="live"]');
-    if (live) live.innerHTML = P.published ? `<h4>On your profile</h4>${cardHTML(pub(), ownWho())}` : '';
+    if (live) {
+      // Your one profile card: what others see, with the edit button on it. Before you publish, it is a preview only you see.
+      const edit = '<button class="btn sm go" data-act="editPublic">Edit profile</button>';
+      live.innerHTML = cardHTML(pub(), Object.assign(ownWho(), { actions: edit }))
+        + (P.published ? '' : '<p class="muted pf-unpub">Only you see this until you publish it.</p>');
+    }
   }
 
   function trackHTML() {
@@ -884,15 +889,7 @@
         <div class="pf">
           <div class="pf-account" data-role="account"></div>
           <div class="pf-signed-only">
-          <div class="pf-card">
-            <div class="pf-avatar" data-role="avatar"></div>
-            <div class="pf-id">
-              <h3 data-role="display"></h3>
-              <small class="pf-user" data-role="user"></small>
-              <p class="muted pf-joined" data-role="joined"></p>
-            </div>
-            <button class="btn pf-public-btn" data-room="social">Public profile</button>
-          </div>
+          <div class="pf-live" data-role="live"></div>
           <div class="pf-level">
             <div class="pf-lvl-head">
               <b class="pf-lvl-name" data-role="lvlName"></b>
@@ -904,10 +901,9 @@
           </div>
           <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
           <details class="bubble" open>
-            <summary>Your stats and badges</summary>
+            <summary><span class="ico ico-stats sum-ico" aria-hidden="true"></span>Your stats and badges</summary>
             <div class="bubble-body" data-role="allStats"></div>
           </details>
-          <div class="pf-live" data-role="live"></div>
           <div class="pf-refer">
             <b>Refer a friend</b>
             <span>When your friend makes an account, they enter your @username. You both get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, and you get a referral point in your stats every time it works.</span>
@@ -933,7 +929,7 @@
         else if (b.dataset.act === 'linkDiscord') location.href = '/api/discord/start';
         else if (b.dataset.act === 'unlinkDiscord') unlinkDiscord();
         else if (b.dataset.act === 'schoolSoon') AT.toast('School email checks need the server.');
-        else if (b.dataset.act === 'editPublic') { if (AT.openRoom) AT.openRoom('social'); }
+        else if (b.dataset.act === 'editPublic') { if (AT.editPublicProfile) AT.editPublicProfile(); }
         else if (b.dataset.act === 'playMidi') playMidi(midiFor(b.dataset.user), b.dataset.user);
         else if (b.dataset.act === 'stopMidi') stopMidi();
       });
@@ -1188,6 +1184,19 @@
     window.addEventListener('pointercancel', end);
   }
 
+  // Opens the public profile editor (from Social, or from the card in the Profile tab).
+  function openPublicEditor() {
+    editing = true;
+    draft = pub();
+    socUpdate();
+    const ed = sq('[data-role="editor"]');
+    if (ed) ed.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  AT.editPublicProfile = () => {
+    if (AT.openRoom) AT.openRoom('social');
+    requestAnimationFrame(openPublicEditor);
+  };
+
   // What the Public profile bubble shows: the card, or the editor while you are editing it.
   function publicBodyHTML() {
     const p = pub();
@@ -1323,8 +1332,10 @@
       tuneOctaves: new Set(own('tuning').octaves || [3, 4, 5]),
       cents: own('tuning').cents || 20,
       root: own('intervals').root != null ? own('intervals').root : null,   // lock root: null is random
-      ref: aud0.ref, count: aud0.count
+      ref: aud0.ref, count: aud0.count,
+      pin: false, degs: Array.isArray(own('chords').degs) && own('chords').degs.length >= 2 ? own('chords').degs.slice() : [0, 3, 4]
     };
+    const pinOk = (g) => g === 'intervals' || g === 'chords';
     const seg = (key, items, cur) => `<div class="seg ch-seg">${items.map(([v, l]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
     const row = (label, inner, hint) => `<div class="ch-row"><span class="ch-label">${label}</span>${inner}${hint ? `<small class="muted">${hint}</small>` : ''}</div>`;
     const cfgNow = () => {
@@ -1337,11 +1348,18 @@
       if (st.root != null && cat !== 'pitch') c.root = st.root;   // lock root
       if (st.inv && (cat === 'intervals' || cat === 'scales')) c.inv = true;   // played downward
       if (cat === 'chords' && st.invs && !(st.invs.length === 1 && st.invs[0] === 0)) c.invs = st.invs.slice();   // inversion pool
+      // Pinpoint: tap the second note (intervals) or the chord's root by scale degree (chords).
+      if (st.pin && pinOk(cat)) {
+        c.pin = true;
+        if (cat === 'chords') { c.degs = st.degs.slice().sort((a, b) => a - b); delete c.invs; }
+      }
       return c;
     };
     const problem = (c) => {
       if (c.game === 'aud') return '';
       if (c.cat === 'pitch' || c.cat === 'tuning') return c.octaves.length ? '' : 'Pick at least one octave.';
+      if (c.pin && c.cat === 'chords') return c.degs.length >= 2 ? '' : 'Pick at least two degrees.';
+      if (c.pin) { const err = AT.sonu.checkConfig(c); if (err) return 'Pick intervals that land on at least two different notes.'; }
       return c.pool.length >= 2 ? '' : 'Pick at least two.';
     };
     const back = document.createElement('div');
@@ -1365,18 +1383,22 @@
         html += row('Reference', seg('ref', AUD_REFS, st.ref));
         html += row('Countdown', seg('count', AUD_COUNTS, st.count), '10 rounds. Sing or play the note when the countdown ends.');
       } else {
+        if (pinOk(g)) html += row('Play', seg('pin', [[0, 'Name it'], [1, 'Pinpoint']], st.pin ? 1 : 0),
+          st.pin ? (g === 'chords' ? 'Hear the key, then a chord. Tap its root. Pinpoint is 1.2× harder.' : 'Told the first note, tap the second. Pinpoint is 1.2× harder.') : '');
+        const chordPin = st.pin && g === 'chords';
+        if (chordPin) html += row('Degrees', `<div class="chips">${AT.sonu.lists.DEG_NAME.map((n, i) => `<button type="button" class="chip${st.degs.includes(i) ? ' on' : ''}" data-k="deg" data-v="${i}">${esc(n)}</button>`).join('')}</div>`);
         html += row('Length', seg('len', C.lengths.map((v) => [v, v + ' s']), st.len));
         const items = C.items[g];
         const on = g === 'pitch' ? st.octaves : g === 'tuning' ? st.tuneOctaves : st.pools[g];
         if (g === 'tuning') html += row('Cents', seg('cents', C.cents, st.cents), 'How far off a flat or sharp note is. Fewer is harder.');
         const chips = items.map((it) => `<button type="button" class="chip${on.has(it.id) ? ' on' : ''}${it.ext ? ' ext' : ''}" data-k="pool" data-v="${esc(String(it.id))}"${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`).join('');
         const quick = g === 'pitch' || g === 'tuning' ? '' : `<div class="ch-quick"><button type="button" class="chip" data-k="all">All</button>${g === 'intervals' ? '<button type="button" class="chip" data-k="basic">Up to the octave</button>' : ''}<button type="button" class="chip" data-k="none">None</button></div>`;
-        html += row(g === 'pitch' || g === 'tuning' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
+        if (!chordPin) html += row(g === 'pitch' || g === 'tuning' ? 'Octaves' : 'Pool', `<div class="chips ch-pool">${chips}</div>${quick}`);
         if (g === 'intervals') html += row('Notes', seg('melodic', [[1, 'One after another'], [0, 'Together']], st.melodic ? 1 : 0));
         if (g === 'chords') html += row('Chords', seg('arp', [[0, 'Together'], [1, 'Arpeggiated']], st.arp ? 1 : 0));
         if (g === 'intervals' || g === 'scales') html += row('Inverted', seg('inv', [[0, 'Off'], [1, 'On']], st.inv ? 1 : 0),
           st.inv ? 'Played downward. Harder, so it raises the difficulty.' : '');
-        if (g === 'chords') html += row('Inversions', `<div class="chips">${['Root', '1st', '2nd', '3rd'].map((n, i) => `<button type="button" class="chip${st.invs.includes(i) ? ' on' : ''}" data-k="invs" data-v="${i}">${n}</button>`).join('')}</div>`,
+        if (g === 'chords' && !chordPin) html += row('Inversions', `<div class="chips">${['Root', '1st', '2nd', '3rd'].map((n, i) => `<button type="button" class="chip${st.invs.includes(i) ? ' on' : ''}" data-k="invs" data-v="${i}">${n}</button>`).join('')}</div>`,
           'Each question uses one of these. More, and more of a mix, raises the difficulty.');
         if ((g === 'intervals' && st.melodic) || (g === 'chords' && st.arp) || g === 'scales' || g === 'tuning') html += row('Gap between notes', seg('gap', C.gaps, st.gap));
         if (g !== 'pitch' && g !== 'tuning') html += row('Tuning', seg('just', [[0, 'Equal'], [1, 'Just']], st.just ? 1 : 0));
@@ -1408,6 +1430,8 @@
       const pool = g === 'pitch' ? st.octaves : g === 'tuning' ? st.tuneOctaves : st.pools[g];
       const idOf = (x) => (g === 'intervals' || g === 'pitch' || g === 'tuning' ? Number(x) : x);
       if (k === 'game') st.game = v;
+      else if (k === 'pin') st.pin = v === '1';
+      else if (k === 'deg') { const i = Number(v); if (st.degs.includes(i)) st.degs = st.degs.filter((x) => x !== i); else st.degs = st.degs.concat([i]); }
       else if (k === 'len') st.len = Number(v);
       else if (k === 'ref') st.ref = v;
       else if (k === 'count') st.count = Number(v);
@@ -1445,7 +1469,7 @@
       if (problem(c)) return;
       const aud = c.game === 'aud';
       const config = aud ? { ref: c.ref, count: c.count, instr: c.instr }
-        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves, cents: c.cents, root: c.root, inv: c.inv === true, invs: Array.isArray(c.invs) ? c.invs : [0] };
+        : { cat: c.cat, len: c.len, instr: c.instr, just: c.just, melodic: c.melodic, arp: c.arp, gap: c.gap, next: c.next, pool: c.pool, octaves: c.octaves, cents: c.cents, root: c.root, inv: c.inv === true, invs: Array.isArray(c.invs) ? c.invs : [0], pin: c.pin === true, degs: c.degs };
       err.hidden = true;
       sendBtn.disabled = true;
       const r = await AT.challenge.act({ action: 'create', to: f.user, game: aud ? 'aud' : 'ear', mode: st.mode, config });
@@ -1480,13 +1504,7 @@
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
-      if (act === 'editPublic') {
-        editing = true;
-        draft = pub();
-        socUpdate();
-        const ed = sq('[data-role="editor"]');
-        if (ed) ed.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (act === 'closeEditor') {
+      if (act === 'editPublic') openPublicEditor(); else if (act === 'closeEditor') {
         editing = false;
         socUpdate();
       } else if (act === 'discard') {

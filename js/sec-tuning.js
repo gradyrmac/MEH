@@ -33,9 +33,8 @@
         </div>
         <label class="field">Root (Hz)
           <input type="number" data-role="root" value="${I.root}" min="20" max="5000" step="0.01"></label>
-        <button class="btn sm" data-act="ladder">Play ladder</button>
+        <button class="btn sm go" data-act="ladder" data-run="${G_INT}">Play ladder</button>
         ${AT.instrSeg(G_INT)}
-        <button class="btn sm warn" data-halt="${G_INT}">Halt</button>
       </div>
       <canvas class="disp" data-role="ladder" height="320"></canvas>
       <div class="sx-cards" data-role="cards"></div>
@@ -182,9 +181,8 @@
         <label class="field">Start (Hz)
           <input type="number" data-role="start" min="20" max="5000" step="0.01" value="${E.start}"></label>
         <button class="btn sm" data-act="edoAuto">Auto 440</button>
-        <button class="btn sm go" data-act="edoPlay">Play octave</button>
+        <button class="btn sm go" data-act="edoPlay" data-run="${G_EDO}">Play octave</button>
         ${AT.instrSeg(G_EDO)}
-        <button class="btn sm warn" data-halt="${G_EDO}">Halt</button>
       </div>
       <div class="sx-slide">
         <span class="muted">Slide the start by steps</span>
@@ -323,9 +321,8 @@
       <div class="sx-bar">
         <label class="field">Mode
           <select class="sel" data-role="mode">${opts}</select></label>
-        <button class="btn sm go" data-act="modePlay">Play up</button>
+        <button class="btn sm go" data-act="modePlay" data-run="${G_MODE}">Play up</button>
         ${AT.instrSeg(G_MODE)}
-        <button class="btn sm warn" data-halt="${G_MODE}">Halt</button>
       </div>
       <div class="chips" data-role="roots"></div>
       <div class="sx-formula" data-role="formula"></div>

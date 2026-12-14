@@ -247,8 +247,7 @@
     )).join('');
     root.innerHTML = `
       <div class="sx-bar">
-        <button class="btn sm go" data-act="startAll">Start all</button>
-        <button class="btn sm warn" data-halt="${GROUP}">Halt</button>
+        <button class="btn sm go" data-act="startAll" data-run="${GROUP}" data-stop="Stop all">Start all</button>
         <button class="btn sm" data-act="clearVoices">Clear voices</button>
       </div>
       <div class="chips" data-role="waves"></div>
@@ -342,7 +341,7 @@
     list.innerHTML = S.voices.map((v) => {
       const isRoot = v.id === S.rootId;
       const chips = isRoot
-        ? '<div class="chips"><span class="muted">Add above, ' + (S.stackJust ? 'just' : 'equal') + ':</span>' +
+        ? '<div class="chips flow"><span class="muted">Add above, ' + (S.stackJust ? 'just' : 'equal') + ':</span>' +
           T.JUST.slice(1).map((e) => (
             `<button class="chip" data-act="above" data-id="${v.id}" data-semi="${e.semi}" title="${e.name}">+${e.short}</button>`
           )).join('') + '</div>'

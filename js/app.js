@@ -37,7 +37,7 @@
       id: 'practice', name: 'Practice',
       blurb: 'Tune up, keep time, try polyrhythms.',
       sections: ['tuner', 'metro', 'poly', 'visuals', 'level'],
-      guide: 'The tuner needs microphone access, so allow it when your browser asks. The dial shows cents, and the needle glows when you are in tune. The polyrhythm doubles its speed each time you press Double. Above about 20 hits per second the two voices start to blend into a pitch.'
+      guide: 'The tuner needs microphone access, so allow it when your browser asks. The dial shows cents, and the needle glows when you are in tune. Polyrhythm plays the top number evenly over the beat, at your tempo. Changes land on the next bar.'
     },
     {
       id: 'ear', name: 'Ear Training',
@@ -101,7 +101,7 @@
   const roomMode = (id) => MODE_OF[id] || 'both';
   // Profile, Shop and Social are not in the house tiles: they have their own buttons at the top right.
   const modeRooms = () => ROOMS.filter((r) => roomMode(r.id) !== 'both' && (!APP.mode || roomMode(r.id) === APP.mode));
-  const ICON = { sound: 'ico-sound', theory: 'ico-theory', midi: 'ico-midi', custom: 'ico-custom', practice: 'ico-practice', ear: 'ico-training' };
+  const ICON = { sound: 'ico-sound', theory: 'ico-theory', midi: 'ico-midi', custom: 'ico-custom', practice: 'ico-practice', ear: 'ico-ear' };
 
   const $ = (id) => document.getElementById(id);
   const roomById = (id) => ROOMS.find((r) => r.id === id);

@@ -317,6 +317,15 @@ function buildConfig(game, input) {
     const invs = [...new Set(input.invs.filter((i) => Number.isInteger(i)))].sort((a, b) => a - b);
     if (invs.length && !(invs.length === 1 && invs[0] === 0)) cfg.invs = invs;
   }
+  // Pinpoint: tap the second note (intervals) or the chord's root by scale degree (chords). The shared rules check the rest.
+  if (input.pin === true && (cat === 'intervals' || cat === 'chords')) {
+    cfg.pin = true;
+    if (cat === 'chords') {
+      cfg.degs = [...new Set((Array.isArray(input.degs) ? input.degs : []).map(Number).filter((d) => Number.isInteger(d)))].sort((a, b) => a - b);
+      delete cfg.invs;
+      if (cfg.degs.length < 2) return { error: 'Pick at least two degrees.' };
+    }
+  }
   // Lock root: the same root note (0 = C) for every question. Perfect pitch has no root.
   if (input.root != null && input.root !== '' && cat !== 'pitch') {
     cfg.root = Number(input.root);
@@ -345,7 +354,7 @@ function settingsLabel(game, cfg) {
   const lock = (cfg.inv ? ' · downward' : '') + (cfg.invs ? ' · inversions: ' + cfg.invs.map((i) => INV_NAMES[i]).join(', ') : '') + (cfg.root != null ? ` · root locked on ${ROOT_NAMES[cfg.root]}` : '');
   if (cfg.cat === 'tuning') return `Tuning speedrun · ${cfg.len} s · ${cfg.cents} cents · ${cfg.octaves.length} octaves · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${lock}`;
   const tuning = cfg.cat === 'pitch' ? '' : ` · ${cfg.just ? 'just tuning' : 'equal tuning'}`;
-  return `${kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}${lock}`;
+  return `${cfg.pin ? 'Pinpoint ' + kind.toLowerCase() : kind} speedrun · ${cfg.len} s · ${n} options · ${cfg.instr === 'piano' ? 'Piano' : 'Wave'}${tuning}${lock}`;
 }
 
 // The longest a run may take on the server's clock, from its start to its result. Only answer time counts toward a
