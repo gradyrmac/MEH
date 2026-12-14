@@ -419,25 +419,31 @@ canvas.disp.pr-grid { width: 100%; height: 170px; }
 .ear-headpad { width: 44px; }
 .ear-back { display: inline-flex; align-items: center; gap: 6px; }
 .ear-back .back-arrow { font-size: 22px; line-height: 1; }
-.ear-back .back-ico { width: 22px; height: 22px; background-color: var(--accent); display: none; }
+.ear-back .back-ico { width: 22px; height: 22px; background-color: currentColor; display: none; }
 @media (max-width: 720px) {
   .ear-back .back-word { display: none; }
   .ear-back .back-ico { display: inline-block; }
   .ear-back { min-width: 64px; justify-content: center; }
 }
-.ear-play .seg { min-height: 40px; border-color: var(--panel-edge); }
-.ear-play .seg > button { min-height: 40px; font-size: 15px; }
-.ear-play .seg > button.on { background: var(--accent-soft, rgba(59,130,246,.18)); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
 .ear-play .ear-lengthrow { display: block; }
 .ear-play > * + * { margin-top: 10px; }
 .ear-tools { display: flex; justify-content: center; gap: 14px; padding-top: 6px; }
 .ear-tools[hidden], .ear-statpanel[hidden] { display: none !important; }
 .ear-tool { width: 52px; height: 52px; display: inline-grid; place-items: center; }
 .ear-tool .ico { width: 24px; height: 24px; }
-.ear-tool .ico-stats { background-color: var(--accent); }
+.ear-tool .ico { background-color: currentColor; }
 .ear-tool.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .ear-statpanel, .ear-setpanel { border-top: 1px solid var(--panel-edge); padding-top: 10px; }
 details.win > summary { font-size: 22px; }
 .ear-modes[hidden], .ear-play .seg[hidden] { display: none !important; }
 .ear-feedback:empty { min-height: 0; margin-top: 0; }
 .ear-play .ear-tools { margin-top: 4px; }
+
+/* Index: the four tabs share one row. */
+.win .ix-top .ix-tabs.chips { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.win .ix-top .ix-tabs.chips > button { width: 100%; padding-left: 2px !important; padding-right: 2px !important; text-overflow: clip; }
+@media (max-width: 720px) { .win .ix-top .ix-tabs.chips > button { font-size: 14px; } }
+.win.has-info .ix-top { padding-right: 34px; }
+/* Pinpoint: the given note, large and centred. */
+.ear-prompt .pin-note { display: block; text-align: center; font-family: var(--font-head); font-size: 56px; line-height: 1.1; }
+.ear-prompt .pin-note small { display: block; font-size: 15px; font-weight: 500; color: var(--text-dim); }

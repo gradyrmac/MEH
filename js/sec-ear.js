@@ -716,8 +716,8 @@
   function promptText() {
     const q = E.q;
     if (q && q.pin) {
-      if (q.pin.kind === 'intervals') return `First note <b>${noteName(q.pin.first)}</b>. Tap the ${q.pin.down ? 'note below' : 'second note'}.`;
-      return `Key of <b>${noteName(q.pin.key)}</b> major. Tap the chord's root.`;
+      if (q.pin.kind === 'intervals') return `<span class="pin-note">${noteName(q.pin.first)}${q.pin.down ? '<small>going down</small>' : ''}</span>`;
+      return `<span class="pin-note">${noteName(q.pin.key)}<small>major key</small></span>`;
     }
     const names = { intervals: 'Name the interval', chords: 'Name the chord', scales: 'Name the scale', pitch: 'Name the note', tuning: 'Is the second note flat, tuned or sharp?' };
     const how = E.cat === 'intervals' && E.melodic ? ' (played one after another)' : E.cat === 'intervals' ? ' (played together)' : '';
@@ -1222,6 +1222,10 @@
             </div>
             <div data-role="result">${cardHTML()}</div>
           </div>
+          <div class="ear-tools" data-role="tools">
+            <button class="chip-btn ear-tool" data-act="statsT" data-role="statsBtn" aria-label="Stats" aria-expanded="false" title="Stats"><span class="ico ico-stats" aria-hidden="true"></span></button>
+            <button class="chip-btn ear-tool" data-act="gear" data-role="gearBtn" aria-label="Settings" aria-expanded="false" title="Settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
+          </div>
           <div class="ear-setpanel" data-role="setpanel" hidden>
             <h4 class="ear-group">Pool · <span data-role="poolCount"></span></h4>
             <div class="chips ear-pool" data-role="pool"></div>
@@ -1250,10 +1254,6 @@
         </details>
           </div>
           <div class="ear-statpanel" data-role="statpanel" hidden><div class="ear-stats" data-role="stats"></div></div>
-          <div class="ear-tools" data-role="tools">
-            <button class="chip-btn ear-tool" data-act="statsT" data-role="statsBtn" aria-label="Stats" aria-expanded="false" title="Stats"><span class="ico ico-stats" aria-hidden="true"></span></button>
-            <button class="chip-btn ear-tool" data-act="gear" data-role="gearBtn" aria-label="Settings" aria-expanded="false" title="Settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
-          </div>
         </div>`;
       bind(el);
       render(el);
