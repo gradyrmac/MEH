@@ -1001,3 +1001,16 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
   .gate.show .gate-main > .g-daw { animation-name: gateFromRight; }
 }
 .ico-home { -webkit-mask-image: url("../img/icon-home.png"); mask-image: url("../img/icon-home.png"); }
+
+/* Round 37: the DAW tile is gone until work on it starts, so Workshop is two tiles: Tools, then Training on PC.
+   On phones they are two squares side by side, symbol on top and the name under it, and the face sits a little
+   higher with more room under it. */
+.gate-main { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (max-width: 720px) {
+  .gate-main { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
+  .gate-main .gate-btn { aspect-ratio: 1 / 1; min-height: 0 !important; grid-auto-flow: row; grid-template-columns: none;
+    justify-items: center; justify-content: center; align-content: center; gap: 12px; padding: 12px; text-align: center; }
+  .gate-main .gate-btn .ico { width: 64px; height: 64px; }
+  .gate-main .gate-btn b { font-size: 20px; }
+  .gate-logo { margin-top: -28px; margin-bottom: 14px; }
+}

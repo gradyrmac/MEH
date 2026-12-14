@@ -861,7 +861,7 @@
   let soundOn = false;
   function setSound(on) {
     if (on) {
-      AT.ensureAudio();
+      AT.ensureAudio({ quiet: true });
       if (AT.ctx && AT.ctx.state === 'suspended') AT.ctx.resume();
       AT.preload && AT.preload();   // fetch the piano now, so the first note is never late
     } else {

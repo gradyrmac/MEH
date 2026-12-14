@@ -90,12 +90,12 @@
     AT.samples[name] = { loading: true };
     fetch(info.url)
       .then((r) => r.arrayBuffer())
-      .then((b) => AT.ensureAudio().decodeAudioData(b))
+      .then((b) => AT.ensureAudio({ quiet: true }).decodeAudioData(b))   // loading a sound isn't playing
       .then((buf) => {
         let clean = buf;
         try { clean = cleanStart(buf); } catch (e) { /* an old browser without AudioBuffer(): play it as recorded */ }
         AT.samples[name] = { buffer: clean, hz: info.hz };
-        const c = AT.ensureAudio();
+        const c = AT.ensureAudio({ quiet: true });
         const waiting = AT.pianoQueue.filter((it) => it.name === name);
         AT.pianoQueue = AT.pianoQueue.filter((it) => it.name !== name);
         waiting.forEach((it) => playSample(AT.samples[name], it.key, it.freq, c.currentTime + 0.05, it.dur, it.level));

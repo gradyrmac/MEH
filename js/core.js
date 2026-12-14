@@ -30,7 +30,10 @@
     return groups[key];
   };
 
-  AT.ensureAudio = function () {
+  // Any sound or listening counts for the streak (Round 37): every tool, game and the microphone start here.
+  // Only the Enable sound switch passes { quiet: true }, since turning sound on isn't playing.
+  AT.ensureAudio = function (opts) {
+    if (!(opts && opts.quiet) && AT.markUse) { try { AT.markUse(); } catch (e) { /* never block sound */ } }
     if (!AT.ctx) {
       const Ctor = window.AudioContext || window.webkitAudioContext;
       AT.ctx = new Ctor();
