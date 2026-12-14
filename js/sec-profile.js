@@ -908,7 +908,7 @@
           </div>
           <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
           <details class="bubble" open>
-            <summary>Stats and badges</summary>
+            <summary class="icon-sum" aria-label="Stats and badges" title="Stats and badges"><span class="ico ico-stats" aria-hidden="true"></span></summary>
             <div class="bubble-body" data-role="allStats"></div>
           </details>
           <div class="pf-refer">
@@ -1390,7 +1390,7 @@
         html += row('Reference', seg('ref', AUD_REFS, st.ref));
         html += row('Countdown', seg('count', AUD_COUNTS, st.count), '10 rounds. Sing or play the note when the countdown ends.');
       } else {
-        if (pinOk(g)) html += row('Play', seg('pin', [[0, 'Name it'], [1, 'Pinpoint']], st.pin ? 1 : 0),
+        if (pinOk(g)) html += row('Play', seg('pin', [[0, 'Label'], [1, 'Pinpoint']], st.pin ? 1 : 0),
           st.pin ? (g === 'chords' ? 'Hear the key, then a chord. Tap its root. Pinpoint is 1.2× harder.' : 'Told the first note, tap the second. Pinpoint is 1.2× harder.') : '');
         const chordPin = st.pin && g === 'chords';
         if (chordPin) html += row('Degrees', `<div class="chips">${AT.sonu.lists.DEG_NAME.map((n, i) => `<button type="button" class="chip${st.degs.includes(i) ? ' on' : ''}" data-k="deg" data-v="${i}">${esc(n)}</button>`).join('')}</div>`);

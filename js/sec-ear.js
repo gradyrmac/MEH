@@ -794,7 +794,7 @@
     const game = q1('[data-role="game"]');
     if (game) {
       game.hidden = !PIN_KINDS.includes(E.cat) || running;
-      game.innerHTML = [['name', 'Name it', ''], ['pin', 'Pinpoint', 'pinpoint']].map(([id, l, ico]) => `<button class="${(id === 'pin') === pinNow() ? 'on' : ''}" data-act="game" data-id="${id}">${ico ? `<span class="ico ico-${ico}" aria-hidden="true"></span>` : ''}${l}</button>`).join('');
+      game.innerHTML = [['name', 'Label', 'label'], ['pin', 'Pinpoint', 'pinpoint']].map(([id, l, ico]) => `<button class="${(id === 'pin') === pinNow() ? 'on' : ''}" data-act="game" data-id="${id}">${ico ? `<span class="ico ico-${ico}" aria-hidden="true"></span>` : ''}${l}</button>`).join('');
     }
     vis('replayBtn', !!E.run);
     vis('skipBtn', !!E.run);
@@ -1168,7 +1168,7 @@
     busy() { return !!(E.run && E.run.match); },
     // The settings a challenge uses for one kind, taken from the player's own ear settings. The server checks them.
     setup(cat) {
-      return { cat, ...kindSettings(cat, { noPin: true }) };   // challenges are Name it for now
+      return { cat, ...kindSettings(cat, { noPin: true }) };   // the challenge form picks Label or Pinpoint itself
     },
     // True while a practice run is on (a challenge can't start over it).
     practising() { return !!E.run && !E.run.match; },

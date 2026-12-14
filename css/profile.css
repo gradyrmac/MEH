@@ -1044,6 +1044,7 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
 .ico-scales { -webkit-mask-image: url("../img/icon-scales.png"); mask-image: url("../img/icon-scales.png"); }
 .ico-pitch { -webkit-mask-image: url("../img/icon-pitch.png"); mask-image: url("../img/icon-pitch.png"); }
 .ico-ear { -webkit-mask-image: url("../img/icon-ear.png"); mask-image: url("../img/icon-ear.png"); }
+.ico-label { -webkit-mask-image: url("../img/icon-label.png"); mask-image: url("../img/icon-label.png"); }
 .ico-stats { -webkit-mask-image: url("../img/icon-stats.png"); mask-image: url("../img/icon-stats.png"); }
 .ico-tuner { -webkit-mask-image: url("../img/icon-tuner.png"); mask-image: url("../img/icon-tuner.png"); }
 .ico-audiation { -webkit-mask-image: url("../img/icon-audiation.png"); mask-image: url("../img/icon-audiation.png"); }
@@ -1062,3 +1063,10 @@ summary .sum-ico { width: 1.1em; height: 1.1em; margin-right: 8px; vertical-alig
 .card-live.has-actions .cl-id { flex: 1 1 auto; min-width: 0; }
 .card-live.has-actions .cl-id b, .card-live.has-actions .cl-id small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-actions .cl-edit { min-height: 36px; padding: 6px 16px; }
+
+/* Stats and badges opens from its icon alone. */
+details > summary.icon-sum, .bubble > summary.icon-sum { display: flex !important; justify-content: center !important; align-items: center; min-height: 52px; list-style: none; }
+summary.icon-sum::-webkit-details-marker { display: none; }
+summary.icon-sum::before, summary.icon-sum::after { display: none !important; }
+summary.icon-sum .ico { width: 30px; height: 30px; background-color: var(--accent); }
+details[open] > summary.icon-sum { border-bottom: 1px solid var(--panel-edge); }
