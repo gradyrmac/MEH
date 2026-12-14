@@ -269,7 +269,7 @@ ${beatDiagram()}
       <div class="row">${pairHTML('pbpm', 30, 240, 1, P.bpm, 'Tempo (beats per minute)')}</div>
       <div class="row tight"><span class="muted">Hear</span><div class="seg pr-hear" data-role="pHear"></div></div>
       <label class="chk"><input type="checkbox" data-role="pGrid" ${P.grid ? 'checked' : ''}> Count clicks on every grid step</label>
-      <details class="ear-box pr-sounds"><summary>Your own sounds</summary>
+      <details class="ear-box pr-sounds"><summary>Custom sounds</summary>
         <div class="sx-drops">
           <div class="drop" data-role="dropA">Sound for the top. Drop a file or click.</div>
           <input type="file" data-role="fileA" accept="audio/*" hidden>

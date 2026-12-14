@@ -75,15 +75,15 @@
 
       <details class="faq-item" open>
         <summary>What is the difference between XP and Brots?</summary>
-        <p><b>XP</b> decides your level. Going from level L to L + 1 costs ${R.LEVEL_BASE_XP} + ${R.LEVEL_STEP_XP} × L² XP, so each step costs more than the last. That is ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
-        <p><b>Brots</b> are the Shop currency. From play they come at ${R.BROT_SHARE_TEXT} of your XP: a run with Sonuscore 500 gives ${n(500 / R.RUN_XP_DIVISOR)} XP and ${n(500 / R.RUN_BROTS_DIVISOR)} Brots. Levels on the track with no named reward pay Brots too: ${R.BROT_TIERS.map((t) => n(t.brots) + ' from level ' + t.from).join(', ')}. Badges pay what the badge list says, and each referral pays both people ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots. Buying a theme spends Brots, and spending never lowers your XP or your level.</p>
+        <p><b>XP</b> decides the level. Going from level L to L + 1 costs ${R.LEVEL_BASE_XP} + ${R.LEVEL_STEP_XP} × L² XP, so each step costs more than the last. That is ${n(AT.levelCost(1))} XP for level 2, ${n(AT.levelCost(99))} XP for the step to level ${R.MAX_LEVEL}, and ${n(AT.xpForLevel(R.MAX_LEVEL))} XP in total to reach level ${R.MAX_LEVEL}.</p>
+        <p><b>Brots</b> are the Shop currency. From play they come at ${R.BROT_SHARE_TEXT} of XP: a run with Sonuscore 500 gives ${n(500 / R.RUN_XP_DIVISOR)} XP and ${n(500 / R.RUN_BROTS_DIVISOR)} Brots. Levels on the track with no named reward pay Brots too: ${R.BROT_TIERS.map((t) => n(t.brots) + ' from level ' + t.from).join(', ')}. Badges pay what the badge list says, and each referral pays both people ${n(R.REFERRAL_XP)} XP and ${n(R.REFERRAL_BROTS)} Brots. Buying a theme spends Brots, and spending never lowers XP or level.</p>
       </details>
 
       <details class="faq-item">
         <summary>How do I get XP?</summary>
         <ul>
-          <li><b>Opening MEH:</b> ${n(R.DAILY_XP_BASE)} XP a day on your streak, plus ${n(R.DAILY_XP_PER_WEEK)} more for each full week of streak. There is no cap.</li>
-          <li><b>Speedruns, quizzes and streaks:</b> your Sonuscore ÷ ${R.RUN_XP_DIVISOR}. Endless training gives none.</li>
+          <li><b>Opening MEH:</b> ${n(R.DAILY_XP_BASE)} XP a day on a streak, plus ${n(R.DAILY_XP_PER_WEEK)} more for each full week of streak. There is no cap.</li>
+          <li><b>Speedruns, quizzes and streaks:</b> Sonuscore ÷ ${R.RUN_XP_DIVISOR}. Endless training gives none.</li>
           <li><b>Badges:</b> ${n(R.BADGE_XP)} XP for each badge you hold.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_XP)} XP when you refer someone, and ${n(R.REFERRAL_XP)} XP when someone refers you.</li>
         </ul>
@@ -92,12 +92,12 @@
       <details class="faq-item">
         <summary>How do I get Brots?</summary>
         <ul>
-          <li><b>Opening MEH:</b> ${R.BROT_SHARE_TEXT} of your daily XP, so ${n(R.DAILY_XP_BASE / R.BROT_DIVISOR)} Brots a day at first. There is no cap.</li>
-          <li><b>Speedruns, quizzes and streaks:</b> your Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all your runs, so short runs count too.</li>
+          <li><b>Opening MEH:</b> ${R.BROT_SHARE_TEXT} of daily XP, so ${n(R.DAILY_XP_BASE / R.BROT_DIVISOR)} Brots a day at first. There is no cap.</li>
+          <li><b>Speedruns, quizzes and streaks:</b> Sonuscore ÷ ${R.RUN_BROTS_DIVISOR}, added up over all runs, so short runs count too.</li>
           <li><b>Badges:</b> each badge pays ${n(R.BADGE_BROTS)} Brots once. Discord Linked pays ${n(R.DISCORD_BROTS)} Brots instead, once ever: unlinking keeps them, and relinking never pays again. The full list is below.</li>
           <li><b>Referrals:</b> ${n(R.REFERRAL_BROTS)} Brots when you refer someone, and ${n(R.REFERRAL_BROTS)} Brots when someone refers you.</li>
         </ul>
-        <p>There is no daily cap. Every run and every day adds to your totals, so playing more always pays more, but progress still takes time. Referrals pay Brots and XP to both people.</p>
+        <p>There is no daily cap. Every run and every day adds to the totals, so playing more always pays more, but progress still takes time. Referrals pay Brots and XP to both people.</p>
       </details>
 
       <details class="faq-item">
@@ -118,10 +118,10 @@
         <ul>
           <li>A run with under 30 seconds of answering is timed as 30 seconds, so a few quick answers can't spike the score.</li>
           <li>A quiz has to be finished to score. Stopping early leaves it unranked.</li>
-          <li>A streak ends on your first miss. If you stop it yourself, the stop counts as that miss at your average answer time, so stopping never scores better than missing.</li>
+          <li>A streak ends on the first miss. If you stop it yourself, the stop counts as that miss at the average answer time, so stopping never scores better than missing.</li>
           <li>Endless training has no Sonuscore.</li>
         </ul>
-        <p>Quizzes still give a letter grade from your accuracy, next to the Sonuscore.</p>
+        <p>Quizzes still give a letter grade from accuracy, next to the Sonuscore.</p>
       </details>
 
       <details class="faq-item">
@@ -156,7 +156,7 @@
         <p>When the question can first be answered. You can't answer before then, so that time never counts against you.</p>
         <ul>
           <li><b>Intervals:</b> when the second note plays (or both, played together).</li>
-          <li><b>Scales and arpeggiated chords:</b> at the first note that tells the answer apart from everything else in your pool. Major and minor differ at the 3rd note, but dorian and natural minor only at the 6th, so a bigger pool can mean a later start.</li>
+          <li><b>Scales and arpeggiated chords:</b> at the first note that tells the answer apart from everything else in the pool. Major and minor differ at the 3rd note, but dorian and natural minor only at the 6th, so a bigger pool can mean a later start.</li>
           <li><b>Block chords and perfect pitch:</b> when the sound starts.</li>
           <li><b>Tuning:</b> when the second note starts.</li>
         </ul>
@@ -165,12 +165,12 @@
 
       <details class="faq-item">
         <summary>What is the bot check?</summary>
-        <p>If 10 or more of your correct answers in one run all land within 0.05 seconds of each other, MEH asks you to confirm you are a person. Passing earns the Verified Human badge. Until you pass, that run's score does not count toward your best Sonuscore.</p>
+        <p>If 10 or more correct answers in one run all land within 0.05 seconds of each other, MEH asks you to confirm you are a person. Passing earns the Verified Human badge. Until you pass, that run's score does not count toward the best Sonuscore.</p>
       </details>
 
       <details class="faq-item">
         <summary>What do streaks count?</summary>
-        <p>Your streak is how many days in a row you have opened MEH on this device. Miss a day and it starts again at 1. Longest answer streak is different: it is the longest run of correct answers you have had inside one run.</p>
+        <p>The day streak is how many days in a row you have opened MEH on this device. Miss a day and it starts again at 1. Longest answer streak is different: it is the longest run of correct answers you have had inside one run.</p>
       </details>
 
       <details class="faq-item">
@@ -180,7 +180,7 @@
 
       <details class="faq-item">
         <summary>How do levels and the Shop work?</summary>
-        <p>Your level goes up as your total XP passes each level's cost, up to level ${R.MAX_LEVEL}. Open the Shop from the gate, and buy a theme with Brots. Once bought, it stays yours, and you pick it under Use this theme.</p>
+        <p>The level goes up as total XP passes each level's cost, up to level ${R.MAX_LEVEL}. Open the Shop from the gate, and buy a theme with Brots. Once bought, it stays yours, and you pick it under Use this theme.</p>
       </details>
 
       <details class="faq-item">
@@ -194,7 +194,7 @@
           <thead><tr><th scope="col">Badge</th><th scope="col">How to earn it</th><th scope="col">Reward</th></tr></thead>
           <tbody>${badgeRows()}</tbody>
         </table>
-        <p>Bread, Bakery and I'm Better are status badges. They come from your totals, so they do not pay extra.</p>
+        <p>Bread, Bakery and I'm Better are status badges. They come from totals, so they do not pay extra.</p>
       </details>
 
       <details class="faq-item">
@@ -202,9 +202,9 @@
         <ul>
           <li><b>Once a day:</b> a visit record, with where you came from (a link tag, the site that linked to MEH, or direct).</li>
           <li><b>Each finished run:</b> its mode, category, length, number of questions, score, accuracy, average answer time, and whether a bot check or a jump happened.</li>
-          <li><b>Linked to:</b> a random ID kept on this device, and your account ID if you are signed in. We do not store your name, email or IP address in these records.</li>
+          <li><b>Linked to:</b> a random ID kept on this device, and the account ID when signed in. We do not store names, emails or IP addresses in these records.</li>
         </ul>
-        <p>These records feed the statistics in the <a href="privacy.html">privacy policy</a>. You can turn them off in Settings, under Privacy. Your own stats and progress stay on this device either way.</p>
+        <p>These records feed the statistics in the <a href="privacy.html">privacy policy</a>. You can turn them off in Settings, under Privacy. Stats and progress stay on this device either way.</p>
       </details>
     </div>`;
   }
@@ -222,7 +222,7 @@
   const optBox = document.getElementById('statsOptChk');
   if (optBox) {
     optBox.checked = optedOut();
-    if (gpc()) { optBox.disabled = true; optBox.parentElement.insertAdjacentHTML('afterend', '<p class="muted">Your browser sends Global Privacy Control, so nothing is recorded from it.</p>'); }
+    if (gpc()) { optBox.disabled = true; optBox.parentElement.insertAdjacentHTML('afterend', '<p class="muted">This browser sends Global Privacy Control, so nothing is recorded from it.</p>'); }
     else optBox.addEventListener('change', () => AT.setStatsOptOut(optBox.checked));
   }
 })();

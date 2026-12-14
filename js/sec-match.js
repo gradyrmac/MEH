@@ -15,7 +15,7 @@
   const LATE_MS = 25000;              // a live countdown stops trying to begin this long after its start
   const INVITE_MS = 60000;            // an invite waits a minute (the server's rule)
   const CHALLENGE_NOTES = ['challenge', 'challenge_accepted', 'challenge_declined', 'challenge_expired', 'challenge_turn', 'challenge_result'];
-  const PRACTICE_MSG = 'Finish your practice run first. Then play your challenge.';
+  const PRACTICE_MSG = 'Finish the practice run first. Then play the challenge.';
 
   // Names as shown: masked by the profanity filter when it is on (see AT.showName in sec-profile.js).
   const show = (t) => (AT.showName ? AT.showName(t) : String(t == null ? '' : t));
@@ -304,7 +304,7 @@
           <p class="cl-kicker">Challenge accepted</p>
           <h2 id="clAccTitle">@${esc(show(w.user))} accepted</h2>
           <p class="cl-sub">${esc(live.label)}</p>
-          <p class="cl-note">You go first. Then they play, and the higher Sonuscore wins. Your turn has 24 hours.</p>
+          <p class="cl-note">You go first. Then they play, and the higher Sonuscore wins. Each turn has 24 hours.</p>
           <div class="cl-btns"><button class="btn" type="button" data-m="close">Later</button><button class="btn go" type="button" data-m="playNow">Play now</button></div>
         </div>`);
       updateBar();
@@ -378,7 +378,7 @@
         <p class="cl-kicker">Live match</p>
         <h2 class="cl-big" data-role="big">…</h2>
         <p class="cl-sub">vs @${esc(show(who))} · ${esc(label)}</p>
-        <p class="cl-note" data-role="note">Your run begins the moment the countdown ends.</p>
+        <p class="cl-note" data-role="note">The run begins the moment the countdown ends.</p>
         <div class="cl-btns"><button class="btn" type="button" data-m="stop" hidden>Stop practice run</button><button class="btn" type="button" data-m="close" hidden>Close</button></div>
       </div>`);
   }
@@ -400,9 +400,9 @@
     const close = M.overlay.querySelector('[data-m="close"]');
     if (big) big.textContent = failed ? '–' : left > 0 ? String(Math.ceil(left / 1000)) : 'Go';
     if (note) {
-      note.textContent = failed ? 'Your side of this match could not start, so it counts as a forfeit.'
-        : busy ? 'A practice run is on. Stop it to start your match.'
-        : 'Your run begins the moment the countdown ends.';
+      note.textContent = failed ? 'This side of the match could not start, so it counts as a forfeit.'
+        : busy ? 'A practice run is on. Stop it to start the match.'
+        : 'The run begins the moment the countdown ends.';
     }
     if (stop) stop.hidden = !busy || failed;
     if (close) close.hidden = !failed;
@@ -481,7 +481,7 @@
     if (out.status === 0) { await pause(1500); out = await act(body); }   // one retry on a dropped connection
     if (M.run === r) M.run = null;
     if (!out.ok || !out.data || !out.data.match) {
-      AT.toast((out.data && out.data.error) || 'Your run did not send.');
+      AT.toast((out.data && out.data.error) || 'The run did not send.');
       refresh();
       updateBar();
       leaveMatchRoom();
@@ -492,7 +492,7 @@
       if (!seenSet().has(m.id) && !M.queue.some((q) => q.id === m.id)) M.queue.push(m);
       if (AT.refreshFriends) AT.refreshFriends();
     } else {
-      AT.toast('Your run is in. Waiting for @' + show(m.opponent.username) + '.');
+      AT.toast('Run sent. Waiting for @' + show(m.opponent.username) + '.');
     }
     await refresh();
     showNext();
@@ -503,7 +503,7 @@
   function playTurn(id) {
     const v = M.data && M.data.active.find((x) => x.id === id);
     if (!v) { refresh(); return; }
-    if (v.turn !== 'me') { AT.toast('It is not your turn yet.'); return; }
+    if (v.turn !== 'me') { AT.toast('Waiting for the other player to finish their turn.'); return; }
     if (AT.ensureAudio) AT.ensureAudio();   // this tap is what lets the sound play during the run
     beginRun(v);
   }
@@ -528,7 +528,7 @@
       const waiting = d.active.find((v) => v.me.score != null);
       if (turn) {
         const beat = turn.them.score != null ? ' · beat ' + Number(turn.them.score).toFixed(1) : '';
-        html = `<span>Your turn vs @${esc(show(turn.opponent.username))}${beat}</span><button class="btn sm go" type="button" data-m="play" data-id="${turn.id}">Play</button>`;
+        html = `<span>Turn to play vs @${esc(show(turn.opponent.username))}${beat}</span><button class="btn sm go" type="button" data-m="play" data-id="${turn.id}">Play</button>`;
       } else if (waiting) {
         html = `<span>Waiting for @${esc(show(waiting.opponent.username))} ${waiting.mode === 'turn' ? 'to play their turn' : 'to finish'}</span>`;
       }
@@ -549,7 +549,7 @@
     if (out) return { kind: 'sent', id: out.id, text: 'Challenge sent' };
     const v = d.active.find((x) => x.opponent.username === user);
     if (!v) return null;
-    if (v.mode === 'turn') return v.turn === 'me' ? { kind: 'play', id: v.id, text: 'Your turn' } : { kind: 'wait', id: v.id, text: 'Their turn' };
+    if (v.mode === 'turn') return v.turn === 'me' ? { kind: 'play', id: v.id, text: 'Play turn' } : { kind: 'wait', id: v.id, text: 'Their turn' };
     if (v.me.score != null) return { kind: 'wait', id: v.id, text: 'Waiting for their run' };
     if (v.me.started) return { kind: 'wait', id: v.id, text: 'Live match running' };
     return { kind: 'wait', id: v.id, text: 'Live match starts soon' };

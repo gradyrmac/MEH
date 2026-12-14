@@ -48,10 +48,10 @@
       return { kicker: 'Badge unlocked', title: b.name, sub: b.how, list: [], brots: b.status ? 0 : b.brots, ok: 'Nice' };
     }
     if (item.kind === 'invite') {
-      return { kicker: 'Friend request', title: item.name, sub: 'wants to be your friend.', list: [], brots: 0, action: 'See requests', ok: 'Later' };
+      return { kicker: 'Friend request', title: item.name, sub: 'sent a friend request.', list: [], brots: 0, action: 'See requests', ok: 'Later' };
     }
     if (item.kind === 'accepted') {
-      return { kicker: 'Friend', title: item.name, sub: 'accepted your friend request.', list: [], brots: 0, ok: 'Nice' };
+      return { kicker: 'Friend', title: item.name, sub: 'accepted the friend request.', list: [], brots: 0, ok: 'Nice' };
     }
     return null;
   }

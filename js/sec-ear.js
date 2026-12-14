@@ -607,7 +607,7 @@
       : R.mode === 'quiz' ? R.target + ' ' + kind + ' quiz'
       : 'Endless ' + kind + ' training';
     let note = '';
-    if (scored && sc.stoppedStreak) note = 'Stopped before a miss, so the stop counts as one miss at your average answer time.';
+    if (scored && sc.stoppedStreak) note = 'Stopped before a miss, so the stop counts as one miss at the average answer time.';
     if (scored && sc.spentMs != null && sc.spentMs < AT.sonu.limits.MIN_TIMED_MS) note = (note ? note + ' ' : '') + 'Under 30 s of answering, so it is timed as 30 s.';
     if (!scored) {
       if (R.mode === 'endless') note = 'Endless training has no Sonuscore. Speedruns, quizzes and streaks do.';
@@ -780,29 +780,36 @@
     if (skills) skills.innerHTML = SKILLS.map(([id, label, ico]) => `<button class="skill-tile" data-act="skill" data-id="${id}"><span class="ico ico-${ico}" aria-hidden="true"></span><b>${label}</b></button>`).join('');
     const sk = SKILLS.find((x) => x[0] === (view === 'aud' ? 'aud' : E.cat)) || SKILLS[0];
     const nameBox = q1('[data-role="skillName"]');
-    if (nameBox) nameBox.innerHTML = `<span class="ico ico-${sk[2]}" aria-hidden="true"></span><b>${sk[1]}</b>${view === 'play' && pinNow() ? '<em>Pinpoint</em>' : ''}`;
+    if (nameBox) nameBox.innerHTML = `<b>${sk[1]}</b>`;
     const back = q1('[data-act="skills"]'); if (back) back.hidden = inMatchRoom || !!(E.run && E.run.match);
     const gearBtn = q1('[data-role="gearBtn"]');
-    if (gearBtn) { gearBtn.hidden = view !== 'play'; gearBtn.classList.toggle('on', E.gear); gearBtn.setAttribute('aria-expanded', String(E.gear)); }
-    vis('setpanel', view === 'play' && E.gear);
+    // Stats and settings: two buttons together at the bottom. Each opens its panel just under Start. Out of the way during a run.
+    const running = !!E.run;
+    if (gearBtn) { gearBtn.classList.toggle('on', E.gear); gearBtn.setAttribute('aria-expanded', String(E.gear)); }
+    const statsBtn = q1('[data-role="statsBtn"]');
+    if (statsBtn) { statsBtn.classList.toggle('on', !!E.statsOpen); statsBtn.setAttribute('aria-expanded', String(!!E.statsOpen)); }
+    vis('tools', view === 'play' && !running && !inMatchRoom);
+    vis('setpanel', view === 'play' && E.gear && !running);
+    vis('statpanel', view === 'play' && !!E.statsOpen && !running && !inMatchRoom);
     const game = q1('[data-role="game"]');
     if (game) {
-      game.hidden = !PIN_KINDS.includes(E.cat);
+      game.hidden = !PIN_KINDS.includes(E.cat) || running;
       game.innerHTML = [['name', 'Name it', ''], ['pin', 'Pinpoint', 'pinpoint']].map(([id, l, ico]) => `<button class="${(id === 'pin') === pinNow() ? 'on' : ''}" data-act="game" data-id="${id}">${ico ? `<span class="ico ico-${ico}" aria-hidden="true"></span>` : ''}${l}</button>`).join('');
     }
     vis('replayBtn', !!E.run);
     vis('skipBtn', !!E.run);
     const modes = q1('[data-role="modes"]');
+    if (modes) modes.hidden = running;
     if (modes) modes.innerHTML = MODES.map(([id, label]) => `<button class="${id === E.mode ? 'on' : ''}" data-act="mode" data-id="${id}">${label}</button>`).join('');
     const len = q1('[data-role="lengthRow"]');
     if (len) {
-      len.style.display = E.mode === 'speed' ? '' : 'none';
+      len.style.display = E.mode === 'speed' && !running ? '' : 'none';
       len.querySelector('.seg').innerHTML = LENGTHS.map((s) => `<button class="${s === E.len ? 'on' : ''}" data-act="len" data-v="${s}">${s} s</button>`).join('');
     }
     const cnt = q1('[data-role="countRow"]');
     if (cnt) {
-      cnt.style.display = E.mode === 'quiz' ? '' : 'none';
-      cnt.querySelector('.seg').innerHTML = COUNTS.map((n) => `<button class="${n === E.count ? 'on' : ''}" data-act="count" data-v="${n}">${n}</button>`).join('');
+      cnt.style.display = E.mode === 'quiz' && !running ? '' : 'none';
+      cnt.querySelector('.seg').innerHTML = COUNTS.map((n) => `<button class="${n === E.count ? 'on' : ''}" data-act="count" data-v="${n}" aria-label="${n} questions">${n} Qs</button>`).join('');
     }
     const setSeg = (role, items, cur, act) => {
       const box = q1(`[data-role="${role}"]`);
@@ -877,7 +884,7 @@
     const options = q1('[data-role="options"]');
     const feedback = q1('[data-role="feedback"]');
     if (!E.run || !E.q) {
-      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Your card is below.' : '';
+      if (prompt) prompt.innerHTML = E.card ? 'Run finished. Results below.' : '';
       if (options) options.innerHTML = '';
       if (feedback) { feedback.className = 'ear-feedback'; feedback.textContent = ''; }
       return;
@@ -955,7 +962,8 @@
         E.gear = false;
       } else if (act === 'skills') { if (E.run) endSession(true); E.screen = 'pick'; E.gear = false; if (AT.halt) AT.halt('audiate'); }
       else if (act === 'game') { if (E.run) endSession(true); E.pin = b.dataset.id === 'pin'; E.queued = null; E.card = null; }
-      else if (act === 'gear') E.gear = !E.gear;
+      else if (act === 'gear') { E.gear = !E.gear; if (E.gear) E.statsOpen = false; }
+      else if (act === 'statsT') { E.statsOpen = !E.statsOpen; if (E.statsOpen) E.gear = false; }
       else if (act === 'deg') {
         const g = +b.dataset.id;
         if (E.degs.has(g)) { if (E.degs.size > 2) E.degs.delete(g); else AT.toast('Keep at least two degrees'); } else E.degs.add(g);
@@ -1003,7 +1011,13 @@
         EXT_SEMIS.forEach((s) => (on ? E.pools.intervals.delete(s) : E.pools.intervals.add(s)));
         E.queued = null;
       } else if (act === 'start') {
-        if (E.run) endSession(true); else startSession();
+        if (E.run) endSession(true);
+        else {
+          startSession();
+          // Bring the whole game into view, so nothing needs scrolling while you play.
+          const win = el.closest('.win');
+          if (E.run && win) requestAnimationFrame(() => win.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        }
       } else if (act === 'answer') {
         answer(+b.dataset.idx);
       } else if (act === 'replay') {
@@ -1183,15 +1197,31 @@
           <div class="skill-grid" data-role="skills"></div>
         </div>
         <div class="ear-head" data-role="head">
-          <button class="btn sm ear-back" data-act="skills" aria-label="Back to all skills">‹ Skills</button>
+          <button class="btn sm ear-back" data-act="skills" aria-label="Back to all skills"><span class="back-arrow" aria-hidden="true">‹</span><span class="ico ico-ear back-ico" aria-hidden="true"></span><span class="back-word">Skills</span></button>
           <span class="ear-skill" data-role="skillName"></span>
-          <button class="chip-btn ear-gear" data-act="gear" data-role="gearBtn" aria-label="Settings" aria-expanded="false" title="Settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
+          <span class="ear-headpad"></span>
         </div>
         <div class="ear-play" data-role="play">
           <div class="seg ear-game" data-role="game"></div>
           <div class="seg ear-modes" data-role="modes"></div>
-          <div class="ear-lengthrow" data-role="lengthRow"><span class="muted">Length</span><div class="seg"></div></div>
-          <div class="ear-lengthrow" data-role="countRow"><span class="muted">Questions</span><div class="seg"></div></div>
+          <div class="ear-lengthrow" data-role="lengthRow"><div class="seg" aria-label="Length"></div></div>
+          <div class="ear-lengthrow" data-role="countRow"><div class="seg" aria-label="Questions"></div></div>
+          <div class="ear-keymap" data-role="keymap" style="display:none"></div>
+          <div class="ear-match" data-role="matchBanner" style="display:none"></div>
+          <div class="ear-body">
+            <div class="ear-stage">
+              <div class="ear-prompt" data-role="prompt"></div>
+              <div class="ear-actions">
+                <button class="btn go" data-act="start" data-role="startBtn">Start</button>
+                <button class="btn sm" data-act="replay" data-role="replayBtn" aria-label="Play again" title="Play again">↻</button>
+                <button class="btn sm" data-act="skip" data-role="skipBtn">Skip</button>
+                <span class="muted" data-role="timer"></span>
+              </div>
+              <div class="ear-options" data-role="options"></div>
+              <div class="ear-feedback" data-role="feedback"></div>
+            </div>
+            <div data-role="result">${cardHTML()}</div>
+          </div>
           <div class="ear-setpanel" data-role="setpanel" hidden>
             <h4 class="ear-group">Pool · <span data-role="poolCount"></span></h4>
             <div class="chips ear-pool" data-role="pool"></div>
@@ -1216,28 +1246,14 @@
             <div class="aero-step"><b>Difficulty</b><span>Harder settings raise it, from 1 up to 2.5 times. In Tuning, fewer cents multiply it further.</span></div>
           </div>
           <p class="formula">Sonuscore = 1000 × (1 − e^(−bits per minute × difficulty ÷ 220))</p>
-          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at your average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Its note pool sets how much each answer is worth: with fewer notes a right answer carries less information (all 12 notes 3.58 bits, the 7 white keys 2.81, three notes 1.58), so a smaller pool scores lower for the same pace. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of your pool.</p>
+          <p class="muted">Two-second perfect answers on the default setup score about 500, because Instant next question counts as a hard setting. Skips, timeouts and answers before a question has finished count as misses. A speedrun has to use its whole time: stopping early is not ranked. Quizzes and streaks are scored by how long they took (at least 30 s). A quiz has to be finished. Stopping a streak counts as a miss at the average answer time. Endless runs show stats only. Interval difficulty counts the ninths, notes together or 0.15 s apart, just tuning and instant next question. Chords count sevenths and diminished or augmented chords, block chords, just tuning and instant next question. Scales count seven-note scales, notes 0.15 s apart, just tuning and instant next question. Perfect pitch counts octaves 2 and 6, and instant next question. Its note pool sets how much each answer is worth: with fewer notes a right answer carries less information (all 12 notes 3.58 bits, the 7 white keys 2.81, three notes 1.58), so a smaller pool scores lower for the same pace. Tuning counts octave 2, notes 0.8 s or more apart and instant next question, and its difficulty is also multiplied by how fine the cents are (40 cents 1×, 20 cents 1.39×, 10 cents 1.94×, 5 cents 2.71×), so its hardest setup scores the same as the hardest intervals. Locking the root halves the difficulty. The clock starts once the question can be answered: for scales and arpeggios, at the first note that tells the answer apart from the rest of the pool.</p>
         </details>
           </div>
-          <div class="ear-keymap" data-role="keymap" style="display:none"></div>
-          <div class="ear-match" data-role="matchBanner" style="display:none"></div>
-          <div class="ear-body">
-            <div class="ear-stage">
-              <div class="ear-prompt" data-role="prompt"></div>
-              <div class="ear-actions">
-                <button class="btn go" data-act="start" data-role="startBtn">Start</button>
-                <button class="btn sm" data-act="replay" data-role="replayBtn" aria-label="Play again" title="Play again">↻</button>
-                <button class="btn sm" data-act="skip" data-role="skipBtn">Skip</button>
-                <span class="muted" data-role="timer"></span>
-              </div>
-              <div class="ear-options" data-role="options"></div>
-              <div class="ear-feedback" data-role="feedback"></div>
-            </div>
-            <div data-role="result">${cardHTML()}</div>
+          <div class="ear-statpanel" data-role="statpanel" hidden><div class="ear-stats" data-role="stats"></div></div>
+          <div class="ear-tools" data-role="tools">
+            <button class="chip-btn ear-tool" data-act="statsT" data-role="statsBtn" aria-label="Stats" aria-expanded="false" title="Stats"><span class="ico ico-stats" aria-hidden="true"></span></button>
+            <button class="chip-btn ear-tool" data-act="gear" data-role="gearBtn" aria-label="Settings" aria-expanded="false" title="Settings"><span class="ico ico-settings" aria-hidden="true"></span></button>
           </div>
-          <details class="ear-box ear-statbox" data-role="statsBox"><summary><span class="ico ico-stats sum-ico" aria-hidden="true"></span>Your stats</summary>
-            <div class="ear-stats" data-role="stats"></div>
-          </details>
         </div>`;
       bind(el);
       render(el);

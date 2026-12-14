@@ -49,7 +49,7 @@
       await startMic();
     } catch (e) {
       console.error(e);
-      TU.status = 'The microphone is blocked. Allow it for myearhertz.com in your browser settings, then press Listen again.';
+      TU.status = 'The microphone is blocked. Allow it for myearhertz.com in the browser settings, then press Listen again.';
       AT.toast('Allow the microphone to use the tuner');
     }
   }

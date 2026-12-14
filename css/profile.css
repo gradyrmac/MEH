@@ -1054,3 +1054,11 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
 summary .sum-ico { width: 1.1em; height: 1.1em; margin-right: 8px; vertical-align: -0.15em; display: inline-block; background-color: var(--accent); }
 .pf-unpub { margin: 6px 2px 0; font-size: 13px; text-align: center; }
 #haltAll[hidden] { display: none !important; }
+
+/* Card: stat and badge tiles share the row evenly (two tiles fill it, not two thirds of it),
+   and the head keeps the avatar, name and Edit on one line. */
+.cl-stats, .cl-badges { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.card-live.has-actions .cl-head { flex-wrap: nowrap; }
+.card-live.has-actions .cl-id { flex: 1 1 auto; min-width: 0; }
+.card-live.has-actions .cl-id b, .card-live.has-actions .cl-id small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-actions .cl-edit { min-height: 36px; padding: 6px 16px; }

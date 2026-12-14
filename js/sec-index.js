@@ -65,7 +65,7 @@
 
   function ringsHTML() {
     const list = AT.indexRings();
-    return `<p class="muted ix-count">Rings sit around your picture on your card.</p>
+    return `<p class="muted ix-count">Rings sit around the picture on the profile card.</p>
       <div class="ix-grid">${arrange(list).map((r) => tile(r.name, r.ok, r.how)).join('')}</div>`;
   }
 

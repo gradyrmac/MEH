@@ -41,7 +41,7 @@
       const back = document.createElement('div');
       back.className = 'ch-backdrop crop-backdrop';
       back.innerHTML = `<div class="ch-box crop-box" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
-          <h3 id="cropTitle">Crop your picture</h3>
+          <h3 id="cropTitle">Crop picture</h3>
           <div class="crop-view" data-role="view" tabindex="0" aria-label="Drag to move the picture. Arrow keys move it, plus and minus zoom.">
             <img data-role="img" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span>
           </div>
@@ -251,7 +251,7 @@
   };
 
   const P = {
-    display: 'Your name',
+    display: 'New player',
     username: 'yourname',
     userSet: false,               // once a username is set, it can only change every 2 weeks
     userChanged: 0,
@@ -275,7 +275,7 @@
       localStorage.setItem(KEY, JSON.stringify({
         display: P.display, avatarUrl: P.avatarUrl, username: P.username, userSet: P.userSet, userChanged: P.userChanged,
         friends: P.friends, discordLinked: P.discordLinked, discordName: P.discordName, discordId: P.discordId, schoolVerified: P.schoolVerified,
-        pub: P.pub, published: P.published
+        pub: P.pub ? pub() : P.pub, published: P.published
       }));
       return true;
     } catch (e) { return false; }
@@ -669,7 +669,14 @@
     e.frame = p.frame === 'frame' ? 'frame' : 'none';
     return e;
   }
-  const pub = () => normalizePub(P.pub);
+  // The card only shows as many stats and badges as the highest level reached allows.
+  const pub = () => {
+    const o = normalizePub(P.pub);
+    const n = slotN();
+    if (Array.isArray(o.stats)) o.stats = o.stats.slice(0, n);
+    if (Array.isArray(o.badges)) o.badges = o.badges.slice(0, n);
+    return o;
+  };
 
   const picHTML = (pfp) => (pfp
     ? `<img src="${esc(pfp)}" alt="">`
@@ -780,9 +787,9 @@
     if (!signedIn) { el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = P.discordLinked
-      ? `<b>Discord</b><span>Linked as <b>${esc(P.discordName || 'Discord')}</b>. Friends see it on your card if you switch it on in Social.</span>
+      ? `<b>Discord</b><span>Linked as <b>${esc(P.discordName || 'Discord')}</b>. Friends see it on the card if it is switched on in Social.</span>
          <button class="btn sm" data-act="unlinkDiscord">Unlink</button>`
-      : `<b>Discord</b><span>Link your Discord for the Discord Linked badge and ${BAL.DISCORD_BROTS} Brots (once). MEH only sees your Discord name, never your messages or servers.</span>
+      : `<b>Discord</b><span>Link Discord for the Discord Linked badge and ${BAL.DISCORD_BROTS} Brots (once). MEH only sees the Discord name, never messages or servers.</span>
          <button class="btn sm go" data-act="linkDiscord">Link Discord</button>`;
   }
   AT.setDiscord = (d) => {
@@ -863,8 +870,8 @@
     const live = pq('[data-role="live"]');
     if (live) {
       // Your one profile card: what others see, with the edit button on it. Before you publish, it is a preview only you see.
-      const edit = '<button class="btn sm go" data-act="editPublic">Edit profile</button>';
-      live.innerHTML = cardHTML(pub(), Object.assign(ownWho(), { actions: edit }))
+      const edit = '<button class="btn sm go cl-edit" data-act="editPublic" aria-label="Edit profile">Edit</button>';
+      live.innerHTML = cardHTML(pub(), Object.assign(ownWho(), { discordLinked: false, actions: edit }))
         + (P.published ? '' : '<p class="muted pf-unpub">Only you see this until you publish it.</p>');
     }
   }
@@ -901,18 +908,18 @@
           </div>
           <div class="skill-track" id="skillTrack" data-role="track" hidden></div>
           <details class="bubble" open>
-            <summary><span class="ico ico-stats sum-ico" aria-hidden="true"></span>Your stats and badges</summary>
+            <summary>Stats and badges</summary>
             <div class="bubble-body" data-role="allStats"></div>
           </details>
           <div class="pf-refer">
             <b>Refer a friend</b>
-            <span>When your friend makes an account, they enter your @username. You both get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, and you get a referral point in your stats every time it works.</span>
+            <span>When a friend makes an account, they enter this @username. Both of you get ${BAL.REFERRAL_BROTS} Brots and ${BAL.REFERRAL_XP} XP, plus a referral point in stats every time it works.</span>
             <div class="pf-refer-row"><button class="btn sm go" data-act="copyRef">Copy my referral link</button></div>
           </div>
           <div class="pf-school pf-discord" data-role="discordRow"></div>
           <div class="pf-school">
             <b>School email</b>
-            <span>Verify one to unlock the Frutiger pack and get ${BAL.FRUTIGER_PACK_BROTS} Brots. It is kept separate from your account email.</span>
+            <span>Verify one to unlock the Frutiger pack and get ${BAL.FRUTIGER_PACK_BROTS} Brots. It is kept separate from the account email.</span>
             <button class="btn sm" data-act="schoolSoon">Verify school email</button>
           </div>
           </div>
@@ -1051,7 +1058,7 @@
       <div class="pe-slots">${Array.from({ length: slotN() }, (_, i) => slot('badges', i)).join('')}</div>`;
     sq('[data-role="trayStats"]').innerHTML = PUB_STATS.map(([id]) => tileHTML('stats', id, 'tray')).join('');
     sq('[data-role="trayBadges"]').innerHTML = BADGES.filter(hasBadge).map((b) => tileHTML('badges', b.id, 'tray')).join('') ||
-      '<p class="muted">Earn a badge to put it on your card. The Index shows how.</p>';
+      '<p class="muted">Earn a badge to put it on the card. The Index shows how.</p>';
     // MIDI: its own slot, unlocked at level 10. It shows above the stats and badges on the public card.
     const midiOk = rewardOpen('midi');
     const mb = sq('[data-role="midiBox"]');
@@ -1061,7 +1068,7 @@
         : `<button class="btn sm" data-act="midiPick"${midiOk ? '' : ' disabled'}>Upload MIDI</button>`;
     }
     sq('[data-role="midiHint"]').textContent = midiOk
-      ? 'Plays once when someone opens your card. Files up to 300 KB.'
+      ? 'Plays once when someone opens the card. Files up to 300 KB.'
       : 'Unlocks at level ' + MIDI_LEVEL + '. You are level ' + level() + '.';
     sq('[data-role="rings"]').innerHTML = RINGS.map((r) => {
       const ok = ringOk(r.id);
@@ -1075,8 +1082,8 @@
     sel.disabled = !themeOpen;
     if (!themeOpen) { sel.value = ''; draft.theme = ''; }
     sq('[data-role="themeHint"]').textContent = !themeOpen
-      ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '. Until then your card shows None: everyone sees it in their own theme.'
-      : 'Any theme you own can sit on your card. None means everyone sees it in their own theme.';
+      ? 'Profile themes unlock at level ' + THEME_LEVEL + '. You are level ' + level() + '. Until then the card shows None: everyone sees it in their own theme.'
+      : 'Any theme you own can sit on the card. None means everyone sees it in their own theme.';
     const bannerOk = rewardOpen('banner');
     const bb = sq('[data-role="bannerBox"]');
     if (bb) {
@@ -1085,28 +1092,28 @@
         : `<button class="btn sm" data-act="bannerPick"${bannerOk ? '' : ' disabled'}>Upload banner</button>`;
     }
     sq('[data-role="bannerHint"]').textContent = bannerOk
-      ? 'A wide picture across the top of your card.'
+      ? 'A wide picture across the top of the card.'
       : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '. You are level ' + level() + '.';
     const bsel = sq('[data-role="btnTheme"]');
     bsel.innerHTML = themeOptionsHTML();
     bsel.value = draft.btnTheme || '';
     bsel.disabled = !bannerOk;
     sq('[data-role="btnHint"]').textContent = bannerOk
-      ? 'The theme for the buttons on your card. None means they follow the theme of whoever is looking.'
+      ? 'The theme for the buttons on the card. None means they follow the theme of whoever is looking.'
       : 'Unlocks at level ' + BAL.UNLOCK.BANNER + '.';
     const frameOk = rewardOpen('frame');
     const dfr = sq('[data-role="draftFrame"]');
     if (dfr) { dfr.checked = draft.frame === 'frame'; dfr.disabled = !frameOk; }
     sq('[data-role="frameHint"]').textContent = frameOk
-      ? 'A frame around your whole card.'
+      ? 'A frame around the whole card.'
       : 'Unlocks at level ' + BAL.UNLOCK.FRAME + '. You are level ' + level() + '.';
     const dc = sq('[data-role="draftDiscord"]');
     dc.checked = !!draft.discord;
     dc.disabled = !P.discordLinked;
-    sq('[data-role="discordHint"]').textContent = P.discordLinked ? '' : 'Link Discord on your Profile first.';
+    sq('[data-role="discordHint"]').textContent = P.discordLinked ? '' : 'Link Discord in Profile first.';
     const changed = JSON.stringify(draft) !== JSON.stringify(pub());
     const st = sq('[data-role="peState"]');
-    st.textContent = changed ? 'Unpublished changes' : (P.published ? 'Live on your profile' : 'Not published yet');
+    st.textContent = changed ? 'Unpublished changes' : (P.published ? 'Live' : 'Not published yet');
     st.classList.toggle('dirty', changed);
     const fillName = (role, value) => { const el = sq('[data-role="' + role + '"]'); if (el && document.activeElement !== el) el.value = value; };
     fillName('inDisplay', P.display);
@@ -1114,7 +1121,7 @@
     const hint = sq('[data-role="userHint"]');
     if (hint) {
       const next = P.userSet && Date.now() - P.userChanged < 14 * DAY ? new Date(P.userChanged + 14 * DAY).toLocaleDateString() : '';
-      hint.textContent = next ? 'You can change your username again on ' + next + '.' : 'You can change your username once every 2 weeks.';
+      hint.textContent = next ? 'Username can change again on ' + next + '.' : 'Usernames can change once every 2 weeks.';
     }
   }
 
@@ -1200,12 +1207,12 @@
   // What the Public profile bubble shows: the card, or the editor while you are editing it.
   function publicBodyHTML() {
     const p = pub();
-    const state = P.published ? 'Live on your profile' : 'Not published yet';
+    const state = P.published ? 'Live' : 'Not published yet';
     return `<div class="pb-top">
         <span class="pe-state">${state}</span>
         <button class="btn go" data-act="editPublic">Edit Public Profile</button>
       </div>
-      ${P.published ? cardHTML(p, ownWho()) : '<p class="muted">Nothing is published yet. Press Edit Public Profile to build your card.</p>'}`;
+      ${P.published ? cardHTML(p, ownWho()) : '<p class="muted">Nothing is published yet. Press Edit Public Profile to build the card.</p>'}`;
   }
 
   function friendRowHTML(f) {
@@ -1228,7 +1235,7 @@
     const challengeBtn = !st
       ? `<button class="fr-ico fr-challenge" type="button" data-act="challenge" data-user="${u}" aria-label="Challenge ${nm}" title="Challenge ${nm}"><span class="ico ico-challenge" aria-hidden="true"></span></button>`
       : st.kind === 'answer' ? `<button class="btn sm go" type="button" data-act="answerChallenge" data-id="${st.id}">Answer</button>`
-      : st.kind === 'play' ? `<button class="btn sm go" type="button" data-act="playChallenge" data-id="${st.id}">Play your turn</button>`
+      : st.kind === 'play' ? `<button class="btn sm go" type="button" data-act="playChallenge" data-id="${st.id}">Play turn</button>`
       : st.kind === 'sent' ? `<span class="fr-sent">${esc(st.text)}</span><button class="btn sm" type="button" data-act="cancelChallenge" data-id="${st.id}">Cancel</button>`
       : `<span class="fr-sent">${esc(st.text)}</span>`;
     const cardData = normalizePub(f.card || null);
@@ -1271,7 +1278,7 @@
   // Copies your referral link. Friends can also type your @username when they make an account.
   function copyRefLink() {
     const u = P.username;
-    if (!u) { AT.toast('Pick a username first, then copy your link.'); return; }
+    if (!u) { AT.toast('Pick a username first, then copy the link.'); return; }
     const text = 'https://myearhertz.com/?ref=' + u;
     const done = () => AT.toast('Referral link copied. Friends can also enter @' + u + ' when they make an account.');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => AT.toast(text));
@@ -1517,7 +1524,7 @@
         if (!save()) { AT.toast('Not saved: this device is out of room for the song. Try a smaller MIDI file.'); return; }
         editing = false;
         socUpdate();
-        AT.toast('Published. Your card is live on your profile.');
+        AT.toast('Published. The card is live.');
       } else if (act === 'pic') {
         const f = sq('[data-role="file"]');
         if (f) f.click();
@@ -1560,7 +1567,7 @@
         }
         if (newUser) {
           if (P.userSet && Date.now() - P.userChanged < 14 * DAY) {
-            AT.toast('You can change your username again on ' + new Date(P.userChanged + 14 * DAY).toLocaleDateString() + '.');
+            AT.toast('Username can change again on ' + new Date(P.userChanged + 14 * DAY).toLocaleDateString() + '.');
             return;
           }
           P.username = newUser;
@@ -1651,7 +1658,7 @@
           if (!song.tracks.length) throw new Error('no notes');
           draft.midi = { name, data: bufToB64(buf) };
           socUpdate();
-          AT.toast('Song added. Press Publish to put it on your card.');
+          AT.toast('Song added. Press Publish to put it on the card.');
         }).catch(() => AT.toast("Couldn't read that as a MIDI file"));
       }
     });
@@ -1810,7 +1817,7 @@
     { name: 'From a level or a badge', ids: Object.keys(BAL.LEVEL_THEMES).concat(Object.keys(BAL.BADGE_THEMES)) },
     { name: 'Special', ids: ['xmas'] }
   ].map((g) => ({ name: g.name, items: g.ids.map((id) => ({ id, name: SKIN_NAME[id], ok: AT.isUnlocked(id), how: skinHow(id), price: (SHOP.find((i) => i.id === id && i.price && !i.pack) || {}).price || 0 })) }))
-    .concat([{ name: 'Card frame', items: [{ id: 'frame', name: 'Card frame', ok: rewardOpen('frame'), how: 'Reach level ' + BAL.UNLOCK.FRAME + '. Turn it on in your profile editor.' }] }]);
+    .concat([{ name: 'Card frame', items: [{ id: 'frame', name: 'Card frame', ok: rewardOpen('frame'), how: 'Reach level ' + BAL.UNLOCK.FRAME + '. Turn it on in the profile editor.' }] }]);
   AT.indexRings = () => RINGS.map((r) => ({ id: r.id, name: r.name, ok: ringOk(r.id), how: r.need ? r.need.replace(/\.?$/, '.') : 'Free.' }));
   AT.indexSounds = () => [
     { id: 'wave', name: 'Wave', ok: true, how: 'Free.' },

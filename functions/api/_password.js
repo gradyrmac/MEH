@@ -8,8 +8,8 @@ export function passwordProblem(password, username = '') {
   const low = p.toLowerCase();
   if (COMMON.has(low)) return 'That password is too common, and easy to guess. Pick something else.';
   const u = String(username || '').toLowerCase();
-  if (u && u.length >= 3 && low.includes(u)) return "Your password can't contain your username.";
-  if (/^(.)\1+$/.test(p)) return "Your password can't be one character repeated.";
+  if (u && u.length >= 3 && low.includes(u)) return "Passwords can't contain the username.";
+  if (/^(.)\1+$/.test(p)) return "Passwords can't be one character repeated.";
   if (/^(?:0123456789|1234567890|abcdefghij|qwertyuiop)/i.test(p) && p.length < 12) return 'That password is too easy to guess. Pick something else.';
   return '';
 }

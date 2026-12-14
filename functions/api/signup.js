@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'That email does not look right.' }, 400);
   // Age and agreement (Terms of Service, Privacy Policy). Only the age group is kept, never the birth date.
   const band = LEGAL.ageBand(body.birthYear, body.birthMonth);
-  if (!band) return json({ error: 'Choose your birth month and year.' }, 400);
+  if (!band) return json({ error: 'Choose a birth month and year.' }, 400);
   if (band === 'under') return json({ error: "Sorry, you can't make a MEH account right now.", under: true }, 403);
   if (body.agree !== LEGAL.TERMS_VERSION) return json({ error: 'Please agree to the Terms of Service and Privacy Policy.' }, 400);
 

@@ -223,8 +223,8 @@ canvas.strip { width: 100%; height: 54px; margin-bottom: 14px; }
 /* ---------- Ear training on a computer: the game takes the full width ---------- */
 /* Stats live in a closed dropdown under the game, as one row of four. */
 .ear-body { grid-template-columns: minmax(0, 1fr) !important; }
-.ear-statbox .ear-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 8px; }
-@media (max-width: 720px) { .ear-statbox .ear-stats { grid-template-columns: 1fr 1fr; } }
+.ear-statpanel .ear-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 8px; }
+@media (max-width: 720px) { .ear-statpanel .ear-stats { grid-template-columns: 1fr 1fr; } }
 /* Bigger answer buttons on a computer, so the right one is easy to hit. */
 @media (min-width: 901px) {
   .ear-prompt { font-size: 26px; }
@@ -347,7 +347,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 720px) { .deg-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Tool windows show their symbol in the title. */
 .win[data-section="tuner"] > summary::before, .win[data-section="metro"] > summary::before {
-  content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; background-color: var(--accent);
+  content: ""; display: inline-block; width: 24px; height: 24px; margin-right: 10px; vertical-align: -4px; background-color: var(--accent); border: 0 !important; transform: none !important;
   -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
 .win[data-section="tuner"] > summary::before { -webkit-mask-image: url("../img/icon-tuner.png"); mask-image: url("../img/icon-tuner.png"); }
 .win[data-section="metro"] > summary::before { -webkit-mask-image: url("../img/icon-metronome.png"); mask-image: url("../img/icon-metronome.png"); }
@@ -411,3 +411,33 @@ canvas.disp.pr-grid { width: 100%; height: 170px; }
 .win .pr-presets { --chip-min: 64px; }
 .pr-hear { display: flex; width: 100%; }
 .pr-hear > button { flex: 1 1 0; }
+
+/* Ear Training, calmer: the header is a back button and the skill name, choices are quiet tinted bars,
+   and Start is the one solid button. Stats and settings sit together at the bottom. */
+.ear-head { grid-template-columns: auto 1fr auto; }
+.ear-skill b { font-size: 22px; }
+.ear-headpad { width: 44px; }
+.ear-back { display: inline-flex; align-items: center; gap: 6px; }
+.ear-back .back-arrow { font-size: 22px; line-height: 1; }
+.ear-back .back-ico { width: 22px; height: 22px; background-color: var(--accent); display: none; }
+@media (max-width: 720px) {
+  .ear-back .back-word { display: none; }
+  .ear-back .back-ico { display: inline-block; }
+  .ear-back { min-width: 64px; justify-content: center; }
+}
+.ear-play .seg { min-height: 40px; border-color: var(--panel-edge); }
+.ear-play .seg > button { min-height: 40px; font-size: 15px; }
+.ear-play .seg > button.on { background: var(--accent-soft, rgba(59,130,246,.18)); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+.ear-play .ear-lengthrow { display: block; }
+.ear-play > * + * { margin-top: 10px; }
+.ear-tools { display: flex; justify-content: center; gap: 14px; padding-top: 6px; }
+.ear-tools[hidden], .ear-statpanel[hidden] { display: none !important; }
+.ear-tool { width: 52px; height: 52px; display: inline-grid; place-items: center; }
+.ear-tool .ico { width: 24px; height: 24px; }
+.ear-tool .ico-stats { background-color: var(--accent); }
+.ear-tool.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.ear-statpanel, .ear-setpanel { border-top: 1px solid var(--panel-edge); padding-top: 10px; }
+details.win > summary { font-size: 22px; }
+.ear-modes[hidden], .ear-play .seg[hidden] { display: none !important; }
+.ear-feedback:empty { min-height: 0; margin-top: 0; }
+.ear-play .ear-tools { margin-top: 4px; }

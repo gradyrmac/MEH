@@ -25,7 +25,7 @@
       id: 'sound', name: 'Sound Lab',
       blurb: 'Make tones and watch the wave.',
       sections: ['tone', 'beats', 'visuals'],
-      guide: 'Pick a wave, or drop in your own wavetable (a .json of harmonics, or any audio file). Add a frequency, lock it as the root, then stack justly tuned notes above it. Every window has its own Halt. Halt all stops everything, and Delete all clears the room.'
+      guide: 'Pick a wave, or drop in a custom wavetable (a .json of harmonics, or any audio file). Add a frequency, lock it as the root, then stack justly tuned notes above it. Every window has its own Halt. Halt all stops everything, and Delete all clears the room.'
     },
     {
       id: 'theory', name: 'Theory',
@@ -37,19 +37,19 @@
       id: 'practice', name: 'Practice',
       blurb: 'Tune up, keep time, try polyrhythms.',
       sections: ['tuner', 'metro', 'poly', 'visuals', 'level'],
-      guide: 'The tuner needs microphone access, so allow it when your browser asks. The dial shows cents, and the needle glows when you are in tune. Polyrhythm plays the top number evenly over the beat, at your tempo. Changes land on the next bar.'
+      guide: 'The tuner needs microphone access, so allow it when the browser asks. The dial shows cents, and the needle glows when you are in tune. Polyrhythm plays the top number evenly over the beat, at the set tempo. Changes land on the next bar.'
     },
     {
       id: 'ear', name: 'Ear Training',
       blurb: 'Quizzes, speedruns and streaks.',
       sections: ['ear', 'audiate'],
-      guide: 'Pick what to train (intervals, chords, scales, perfect pitch or tuning) and a mode, then press Start and pick the matching answer. Quiz is a set number of questions, Speedrun a set time, Streak ends on your first miss, and Endless is practice with no score. Settings has the sound, how it plays, your pool and how the Sonuscore works. Results come as a card you can copy or screenshot.'
+      guide: 'Pick what to train (intervals, chords, scales, perfect pitch or tuning) and a mode, then press Start and pick the matching answer. Quiz is a set number of questions, Speedrun a set time, Streak ends on the first miss, and Endless is practice with no score. Settings has the sound, how it plays, the pool and how the Sonuscore works. Results come as a card you can copy or screenshot.'
     },
     {
       id: 'midi', name: 'MIDI',
       blurb: 'Play MIDI files on a piano roll.',
       sections: ['midi', 'visuals'],
-      guide: 'Drop in a .mid or .midi file, or try the demo. Mute tracks you do not want to hear. Speed and sound are set above the roll. Files are read in your browser and never uploaded.'
+      guide: 'Drop in a .mid or .midi file, or try the demo. Mute tracks you do not want to hear. Speed and sound are set above the roll. Files are read in the browser and never uploaded.'
     },
     {
       id: 'custom', name: 'Custom Build',
@@ -59,15 +59,15 @@
     },
     {
       id: 'profile', name: 'Profile',
-      blurb: 'Your level, your card and your name.',
+      blurb: 'Level, profile card and name.',
       sections: ['profile'],
-      guide: 'Your level, XP, Brots and day streak. Play anything each day to keep the streak. Badges are earned as you play: open the Index to see how to get the rest. Build the card other people see in Social.'
+      guide: 'Level, XP, Brots and day streak. Play anything each day to keep the streak. Badges are earned as you play: open the Index to see how to get the rest. Build the card other people see in Social.'
     },
     {
       id: 'shop', name: 'Shop',
       blurb: 'Spend Brots on themes.',
       sections: ['shop'],
-      guide: `Streak, badges and finished ear runs earn XP, which sets your level. Brots come at ${(window.MEH_BALANCE && window.MEH_BALANCE.BROT_SHARE_TEXT) || 'one fifth'} of the XP you earn from play, and you spend them here. Spending never lowers your XP. Buy a theme here, then pick it under Use this theme or in Settings. Everything is cosmetic, and nothing costs money. Check your level and the rewards for each level under More on your profile.`
+      guide: `Streak, badges and finished ear runs earn XP, which sets the level. Brots come at ${(window.MEH_BALANCE && window.MEH_BALANCE.BROT_SHARE_TEXT) || 'one fifth'} of the XP you earn from play, and you spend them here. Spending never lowers XP. Buy a theme here, then pick it under Use this theme or in Settings. Everything is cosmetic, and nothing costs money. Check the level and the rewards for each level under More on your profile.`
     },
     {
       id: 'social', name: 'Social',
@@ -78,7 +78,7 @@
     {
       // Only opens while a challenge is on: the trainer with its settings hidden. Not in the tiles or tabs.
       id: 'match', name: 'Challenge',
-      blurb: 'Your 1v1 run.',
+      blurb: 'The 1v1 run.',
       sections: ['ear'],
       guide: ''
     },
@@ -262,7 +262,7 @@
     try {
       if (st.v === 'gate') { showGate(); return; }
       if (AT.matchLocked && AT.matchLocked()) {   // a challenge run can't be left with Back either
-        AT.toast('Finish your challenge run first.');
+        AT.toast('Finish the challenge run first.');
         history.pushState({ meh: 1, v: 'room', room: APP.room, mode: APP.mode }, '');
         return;
       }
@@ -300,7 +300,7 @@
   function renderRoom(id) {
     try { noteRoom(id); } catch (e) { /* stats never break the page */ }
     // A challenge run keeps the player in Ear training until it ends, since its questions need that screen.
-    if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish your challenge run first.'); return; }
+    if (AT.matchLocked && AT.matchLocked() && id !== 'match') { AT.toast('Finish the challenge run first.'); return; }
     // The Challenge room only exists while a challenge is on (or its result is still up).
     const matchGame = AT.matchRoom ? AT.matchRoom() : null;
     if (id === 'match' && !matchGame) id = 'social';
@@ -444,7 +444,7 @@
   }
 
   function deleteAll() {
-    if (AT.matchLocked && AT.matchLocked()) { AT.toast('Finish your challenge run first.'); return; }
+    if (AT.matchLocked && AT.matchLocked()) { AT.toast('Finish the challenge run first.'); return; }
     AT.haltAll();
     Object.keys(AT.sections).forEach((id) => {
       const d = AT.sections[id];
@@ -510,7 +510,7 @@
     const line = $('splashStreak');
     if (!line) return;
     const risk = streakAtRisk();
-    line.innerHTML = (risk ? '<span class="streak-hourglass" role="img" aria-label="Streak running out" title="Your streak runs out soon. Play anything to keep it.">⏳</span>' : '')
+    line.innerHTML = (risk ? '<span class="streak-hourglass" role="img" aria-label="Streak running out" title="Streak runs out soon. Play anything to keep it.">⏳</span>' : '')
       + `<span class="streak-fire${risk ? ' at-risk' : ''}"><img src="img/icon-streak.png" alt=""><b>${shownStreak()}</b></span>`;
   }
   // Called whenever a tone plays or a mic starts. The first one each day counts the day toward the streak and credits today's XP.
@@ -652,7 +652,7 @@
         if (j && j.success) { form.reset(); AT.toast('Thanks, feedback sent'); }
         else AT.toast('Could not send. Try again in a moment.');
       })
-      .catch(() => AT.toast('Could not send. Check your connection.'));
+      .catch(() => AT.toast('Could not send. Check the connection.'));
   }
 
   // Tool windows and other drop-downs slide open and shut from their title bar.

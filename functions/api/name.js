@@ -31,7 +31,7 @@ export async function onRequestPost({ request, env }) {
         last = (row && row.name_changed) || 0;
       } catch (e) { last = 0; }   // before the migration adds the column: no limit yet
       if (last && t - last < USERNAME_EVERY_MS) {
-        return json({ error: 'You can change your username again on ' + new Date(last + USERNAME_EVERY_MS).toISOString().slice(0, 10) + '.' }, 429);
+        return json({ error: 'Username can change again on ' + new Date(last + USERNAME_EVERY_MS).toISOString().slice(0, 10) + '.' }, 429);
       }
       const taken = NAMES.reserved(u) || await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(u).first();
       if (taken) return json({ error: 'That username is taken.' }, 409);

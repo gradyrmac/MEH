@@ -105,7 +105,7 @@ async function create(env, me, body, t) {
   const outgoing = await env.DB.prepare("SELECT * FROM challenges WHERE challenger_id = ? AND status = 'pending'").bind(me.id).all();
   for (const row of outgoing.results || []) await resolve(env, row, t);
   const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM challenges WHERE challenger_id = ? AND status = 'pending'").bind(me.id).first();
-  if (waiting && waiting.n >= MAX_OPEN_OUT) return json({ error: 'Wait for some of your open challenges to be answered first.' }, 429);
+  if (waiting && waiting.n >= MAX_OPEN_OUT) return json({ error: 'Wait for some open challenges to be answered first.' }, 429);
 
   const check = SONU.checkConfig({ ...built.cfg, seed: 0 });   // the real seed is added below, the other settings are checked now
   if (check) return json({ error: 'Those settings do not work (' + check + ').' }, 400);
@@ -147,11 +147,11 @@ async function cancel(env, me, row, t) {
 async function begin(env, me, row, t) {
   const s = sideOf(row, me.id);
   if (row.status !== 'active') return json({ error: 'This match is not running.' }, 409);
-  if (row[s + '_started'] != null) return json({ error: 'Your run has already started. Each player gets one run.' }, 409);
+  if (row[s + '_started'] != null) return json({ error: 'This run has already started. Each player gets one run.' }, 409);
   if ((row.forfeit || '').includes(s)) return json({ error: 'You missed the start.' }, 409);
   let startedAt;
   if (row.mode === 'turn') {
-    if (row.turn_user !== me.id) return json({ error: 'It is not your turn yet.' }, 409);
+    if (row.turn_user !== me.id) return json({ error: 'Waiting for the other player to finish their turn.' }, 409);
     startedAt = t;
   } else {
     if (t < row.start_at - SUBMIT_TOL_MS) return json({ error: 'Not yet.', wait: row.start_at - t }, 425);
@@ -182,9 +182,9 @@ async function submit(env, me, row, body, t) {
   const s = sideOf(row, me.id);
   if (row.status !== 'active') return json({ error: 'This match is not running.' }, 409);
   const started = row[s + '_started'];
-  if (started == null) return json({ error: 'Start your run first.' }, 409);
-  if (hasScore(row, s)) return json({ error: 'Your result is already in.' }, 409);
-  if (row.mode === 'turn' && row.turn_user !== me.id) return json({ error: 'It is not your turn.' }, 409);
+  if (started == null) return json({ error: 'Start the run first.' }, 409);
+  if (hasScore(row, s)) return json({ error: 'This result is already in.' }, 409);
+  if (row.mode === 'turn' && row.turn_user !== me.id) return json({ error: 'Waiting for the other player to finish their turn.' }, 409);
   const cfg = parseJson(row.config, {});
   if (t > started + runCapMs(row, cfg)) return json({ error: 'That came in after the time limit.' }, 409);
 

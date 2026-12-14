@@ -123,7 +123,7 @@
   function renderTools() {
     const box = document.querySelector('[data-role="accountTools"]');
     if (!box) return;
-    box.innerHTML = state.user ? `<div class="pf-account-tools-box"><b>Account</b><span class="muted">Your progress saves to your account every minute and when you leave the page.</span><div class="pf-account-btns"><button class="btn sm go" data-act="syncNow" ${state.busy ? 'disabled' : ''}>Sync now</button><button class="btn sm" data-act="signOut" ${state.busy ? 'disabled' : ''}>Sign out</button></div></div>` : '';
+    box.innerHTML = state.user ? `<div class="pf-account-tools-box"><b>Account</b><span class="muted">Progress saves to the account every minute and when you leave the page.</span><div class="pf-account-btns"><button class="btn sm go" data-act="syncNow" ${state.busy ? 'disabled' : ''}>Sync now</button><button class="btn sm" data-act="signOut" ${state.busy ? 'disabled' : ''}>Sign out</button></div></div>` : '';
   }
   // The one-time referral: once set, it can't be changed.
   function referralHTML() {
@@ -166,7 +166,7 @@
       if ((state.referral || {}).referredBy) { root.hidden = true; root.innerHTML = ''; return; }
       root.innerHTML = `
         <b>Signed in as @${esc(show(state.user.username))}</b>
-        <span>Sign in on a new device to load your saved progress.</span>
+        <span>Sign in on a new device to load saved progress.</span>
         ${referralHTML()}
         ${state.msg ? `<p class="muted" role="status">${esc(state.msg)}</p>` : ''}`;
       return;
@@ -174,7 +174,7 @@
     if (!state.open) {
       root.innerHTML = `
         <b>You are using MEH without an account.</b>
-        <span>Your streak, XP, Brots and unlocks are saved on this device only. We strongly suggest making an account, so your progress follows you.</span>
+        <span>Streak, XP, Brots and unlocks are saved on this device only. We strongly suggest making an account, so progress follows you.</span>
         <div class="pf-account-btns">
           <button class="btn sm go" data-act="mode" data-mode="signup">Create account</button>
           <button class="btn sm" data-act="mode" data-mode="login">Sign in</button>
@@ -184,10 +184,10 @@
     const isSignup = state.mode === 'signup';
     root.innerHTML = `
       <div class="pf-auth-head">
-        <b>${isSignup ? 'Create your account' : 'Welcome back'}</b>
+        <b>${isSignup ? 'Create an account' : 'Welcome back'}</b>
         <span>${isSignup
-          ? 'Your progress follows you to any device. Your username is public. Your email is optional and is only used for sign-in help.'
-          : 'Sign in to load your saved progress on this device.'}</span>
+          ? 'Progress follows you to any device. Usernames are public. Email is optional and only used for sign-in help.'
+          : 'Sign in to load saved progress on this device.'}</span>
       </div>
       <div class="authseg" role="group" aria-label="Account">
         <button class="authseg-btn${isSignup ? ' on' : ''}" data-act="mode" data-mode="signup" aria-pressed="${isSignup}">Create account</button>
@@ -195,7 +195,7 @@
       </div>
       <form class="pf-auth" data-role="authForm" autocomplete="on">
         <label class="field">@username <input name="username" maxlength="20" required autocomplete="username" placeholder="letters, numbers or _"></label>
-        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="64" placeholder="How your name shows (up to 20 characters)"></label>' : '<span></span>'}
+        ${isSignup ? '<label class="field">Display name <input name="display" maxlength="64" placeholder="How the name shows (up to 20 characters)"></label>' : '<span></span>'}
         <label class="field">Password <input name="password" type="password" minlength="8" maxlength="200" required autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 8 characters' : ''}"></label>
         ${isSignup ? '<label class="field">Email (optional) <input name="email" type="email" maxlength="254" autocomplete="email"></label>' : '<span></span>'}
         ${isSignup ? birthFields() + agreeBox() : ''}
@@ -243,7 +243,7 @@
     await push();      // keep the progress already on this device
     sessionStorage.setItem('meh.afterLogin', '1');
     location.reload(); // the profile module reads the new name on load
-    return 'Account created. Your progress is saved.';
+    return 'Account created. Progress is saved.';
   }
 
   async function signIn(form) {
@@ -262,18 +262,18 @@
       if (!same && !window.confirm('Load the saved progress from this account? It replaces the progress on this device.')) {
         await api('logout', 'POST');
         state.user = null;
-        return 'Signed out. Your saved progress is untouched.';
+        return 'Signed out. Saved progress is untouched.';
       }
       writeSnapshot(saved);
       setLocalName(state.user.username, state.user.display);
       sessionStorage.setItem('meh.afterLogin', '1');
       location.reload();
-      return 'Loading your progress.';
+      return 'Loading progress.';
     }
     state.lastSaved = '';
     await push();
     startAutoSave();
-    return 'Signed in. Your progress is saved to this account.';
+    return 'Signed in. Progress is saved to this account.';
   }
 
   async function signOut() {
@@ -346,7 +346,7 @@
     wrap.className = 'legal-backdrop';
     wrap.innerHTML = `<form class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
       <h2 id="legalTitle">Before you keep going</h2>
-      <p>We've put our Terms of Service and Privacy Policy in place. Please read them, tell us your birth month and year (we keep only your age group, never the date), and agree to keep using your account.</p>
+      <p>We've put our Terms of Service and Privacy Policy in place. Please read them, tell us a birth month and year (we keep only the age group, never the date), and agree to keep using the account.</p>
       ${birthFields()}${agreeBox()}
       <p class="muted" data-role="legalMsg" role="status"></p>
       <div class="legal-btns"><button class="btn go" type="submit">Agree and continue</button><button class="btn" type="button" data-act="legalOut">Sign out instead</button></div>
@@ -397,7 +397,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'legal-backdrop';
     wrap.innerHTML = `<div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="pwTitle"><h2 id="pwTitle">Time for a stronger password</h2>
-      ${passwordForm('Your password is one of the most common passwords, so it is easy for others to guess. Please pick a new one.')}</div>`;
+      ${passwordForm('That password is one of the most common passwords, so it is easy for others to guess. Please pick a new one.')}</div>`;
     document.body.appendChild(wrap);
     const form = wrap.querySelector('form');
     const close = () => { try { sessionStorage.removeItem('meh.weakPw'); } catch (e) { /* blocked */ } wrap.remove(); };
@@ -410,12 +410,12 @@
   function renderDataTools() {
     const box = document.getElementById('acctData');
     if (!box) return;
-    if (!state.user) { box.innerHTML = '<p class="muted">Without an account, your data stays in this browser.</p>'; return; }
-    box.innerHTML = `<p><b>Your account data</b></p>
+    if (!state.user) { box.innerHTML = '<p class="muted">Without an account, data stays in this browser.</p>'; return; }
+    box.innerHTML = `<p><b>Account data</b></p>
       <div class="legal-btns"><a class="btn sm" href="/api/account" download>Download my data</a><button class="btn sm" type="button" data-act="pwAcct">Change password</button><button class="btn sm warn" type="button" data-act="delAcct">Delete my account</button></div>
       <div data-role="pwBox" hidden>${passwordForm('')}</div>
       <form class="del-acct" data-role="delForm" hidden>
-        <p>This deletes your account, progress saved to it, friends, challenges, inbox and the records linked to it. It can't be undone.</p>
+        <p>This deletes the account, progress saved to it, friends, challenges, inbox and the records linked to it. It can't be undone.</p>
         <label class="field">Password <input name="password" type="password" required autocomplete="current-password"></label>
         <label class="field">Type DELETE <input name="confirm" required autocomplete="off"></label>
         <button class="btn warn" type="submit">Delete forever</button>
@@ -432,7 +432,7 @@
       const r = await api('account/delete', 'POST', { password: String(f.get('password') || ''), confirm: String(f.get('confirm') || '').trim() });
       if (!r.ok) { m.textContent = r.data.error || 'Could not delete. Try again.'; return; }
       state.user = null;
-      alert('Your account is deleted. Progress on this device stays until you clear it (Delete all).');
+      alert('Account deleted. Progress on this device stays until you clear it (Delete all).');
       location.reload();
     });
   }
@@ -494,7 +494,7 @@
         ${filterOpen ? `<div class="filter-pop" role="dialog" aria-label="Sort and filter"><p class="filter-h">Sort</p>${opt('inboxSort', SORTS, sortBy)}<p class="filter-h">Show</p>${opt('inboxShow', SHOWS, showOnly)}</div>` : ''}
       </div>` : '';
     const head = `<div class="inbox-head"><b>Inbox</b><span class="inbox-tools">${filter}<button class="btn sm" data-act="closeInbox">Close</button></span></div>`;
-    if (!state.user) return head + '<div class="inbox-scroll"><p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in your Profile room.</p></div>';
+    if (!state.user) return head + '<div class="inbox-scroll"><p class="muted">Sign in to get friend requests and messages here. Use the sign-in box in the Profile room.</p></div>';
     const d = inbox.data;
     if (!d) return head + '<div class="inbox-scroll"><p class="muted">Loading...</p></div>';
     const icon = (kind) => `<span class="ico ${isChallenge(kind) ? 'ico-challenge is-ch' : 'ico-social'} inbox-ico" aria-hidden="true"></span>`;
@@ -505,13 +505,13 @@
       && (showOnly === 'all' || (showOnly === 'challenge') === isChallenge(n.kind))));
     const text = (n) => {
       const who = '@' + esc(show(n.from || 'someone'));
-      if (n.kind === 'friend_accepted') return `${who} accepted your friend request.`;
+      if (n.kind === 'friend_accepted') return `${who} accepted the friend request.`;
       if (n.kind === 'challenge') return `${who} challenged you to a 1v1.`;
-      if (n.kind === 'challenge_accepted') return `${who} accepted your 1v1 challenge.`;
-      if (n.kind === 'challenge_declined') return `${who} declined your 1v1 challenge.`;
-      if (n.kind === 'challenge_expired') return `Your 1v1 challenge to ${who} ran out of time, which counts as a decline.`;
-      if (n.kind === 'challenge_turn') return `It is your turn in a 1v1 against ${who}.`;
-      if (n.kind === 'challenge_result') return `Your 1v1 with ${who} is over. The result is in Social.`;
+      if (n.kind === 'challenge_accepted') return `${who} accepted the 1v1 challenge.`;
+      if (n.kind === 'challenge_declined') return `${who} declined the 1v1 challenge.`;
+      if (n.kind === 'challenge_expired') return `The 1v1 challenge to ${who} ran out of time, which counts as a decline.`;
+      if (n.kind === 'challenge_turn') return `Turn to play in a 1v1 against ${who}.`;
+      if (n.kind === 'challenge_result') return `The 1v1 with ${who} is over. The result is in Social.`;
       return 'New message.';
     };
     const noteList = notes.length
@@ -644,7 +644,7 @@
     if (state.user) { const was = sessionStorage.getItem('meh.syncReload'); sessionStorage.removeItem('meh.syncReload'); sync(!was); }
     if (sessionStorage.getItem('meh.afterLogin')) {
       sessionStorage.removeItem('meh.afterLogin');
-      AT.toast('Signed in. Your saved progress is loaded.');
+      AT.toast('Signed in. Saved progress is loaded.');
     }
   });
   AT.account = { state, push, saveName: accountApi.saveName };

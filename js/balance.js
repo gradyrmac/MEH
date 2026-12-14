@@ -100,21 +100,21 @@
   // The level track. Every entry is a reward you can see on the track. A badge entry also names the badge it gives.
   const LEVEL_REWARDS = [
     { level: 1, text: 'You start here' },
-    { level: 2, text: 'Your level shows on your profile card' },
-    { level: 5, text: '2 stats and 2 badges on your profile card' },
+    { level: 2, text: 'Level shows on the profile card' },
+    { level: 5, text: '2 stats and 2 badges on the profile card' },
     { level: 7, text: 'Lucky badge', badge: 'Lucky' },
     { level: UNLOCK.CAT, text: 'Cat theme (buttons that stand alone get cat ears) and the Meow sound' },
     { level: 12, text: 'Octave badge', badge: 'Octave' },
-    { level: 15, text: '3 stats and 3 badges on your profile card' },
+    { level: 15, text: '3 stats and 3 badges on the profile card' },
     { level: 20, text: 'Perfect 4th badge', badge: 'Perfect 4th' },
-    { level: UNLOCK.FRAME, text: 'Card frame for your profile card' },
-    { level: UNLOCK.MIDI, text: 'Profile MIDI: play your song with a start and stop button' },
+    { level: UNLOCK.FRAME, text: 'Card frame for the profile card' },
+    { level: UNLOCK.MIDI, text: 'Profile MIDI: a song on the card with a start and stop button' },
     { level: UNLOCK.GUILD, text: 'Guilds, and ranked play with them (coming soon)' },
     { level: 31, text: 'Edo badge', badge: 'Edo' },
     { level: 33, text: 'Architect badge', badge: 'Architect' },
     { level: UNLOCK.NEON, text: 'Neon Diner theme' },
-    { level: UNLOCK.THEME, text: 'Profile card themes: any theme you own can sit on your card' },
-    { level: 45, text: '4 stats and 4 badges on your profile card' },
+    { level: UNLOCK.THEME, text: 'Profile card themes: any theme you own can sit on the card' },
+    { level: 45, text: '4 stats and 4 badges on the profile card' },
     { level: UNLOCK.SUNSET, text: 'Sunset theme' },
     { level: 50, text: 'Tritone badge', badge: 'Tritone' },
     { level: 64, text: 'Stacked badge', badge: 'Stacked' },
@@ -122,7 +122,7 @@
     { level: 69, text: 'Heh badge', badge: 'Heh' },
     { level: 88, text: 'Grand badge', badge: 'Grand' },
     { level: UNLOCK.OCEAN, text: 'Ocean theme' },
-    { level: UNLOCK.BANNER, text: 'Custom profile banner: your own picture, and a theme for the card buttons' }
+    { level: UNLOCK.BANNER, text: 'Custom profile banner: any picture, and a theme for the card buttons' }
   ].sort((a, b) => a.level - b.level);   // in level order, whatever order the rows are typed in
   // Badges given by reaching a level. They pay no XP or Brots of their own, since the level already does.
   const LEVEL_BADGES = LEVEL_REWARDS.filter((r) => r.badge).map((r) => ({
