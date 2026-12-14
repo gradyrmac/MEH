@@ -1036,3 +1036,12 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
 }
 /* Text inside small card tiles is centred (stats, badges). */
 .cl-stat, .cl-badge { text-align: center; justify-items: center; }
+/* Round 38: Grady's icons for Ear Training, Pinpoint and the tools. Masks, so they take the theme's colour. */
+.ico-intervals { -webkit-mask-image: url("../img/icon-intervals.png"); mask-image: url("../img/icon-intervals.png"); }
+.ico-chords { -webkit-mask-image: url("../img/icon-chords.png"); mask-image: url("../img/icon-chords.png"); }
+.ico-scales { -webkit-mask-image: url("../img/icon-scales.png"); mask-image: url("../img/icon-scales.png"); }
+.ico-pitch { -webkit-mask-image: url("../img/icon-pitch.png"); mask-image: url("../img/icon-pitch.png"); }
+.ico-tuner { -webkit-mask-image: url("../img/icon-tuner.png"); mask-image: url("../img/icon-tuner.png"); }
+.ico-audiation { -webkit-mask-image: url("../img/icon-audiation.png"); mask-image: url("../img/icon-audiation.png"); }
+.ico-pinpoint { -webkit-mask-image: url("../img/icon-pinpoint.png"); mask-image: url("../img/icon-pinpoint.png"); }
+.ico-metronome { -webkit-mask-image: url("../img/icon-metronome.png"); mask-image: url("../img/icon-metronome.png"); }

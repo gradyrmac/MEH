@@ -444,3 +444,41 @@ test('perfect pitch note pool: only pool notes are drawn and accepted, and fewer
   const two = run({ ...base, notes: [0, 6] });
   assert.ok(two.score < small.score);
 });
+
+test('Pinpoint: intervals answer with the second note, chords with the root of a degree; checked and scored like any run', () => {
+  const base = { game: 'ear', mode: 'speed', len: 60, instr: 'wave', melodic: true, arp: false, just: false, gap: 0.4, next: 0, seed: 11 };
+  const iv = { ...base, cat: 'intervals', pool: [3, 4, 7, 12], pin: true };
+  assert.equal(S.checkConfig(iv), null);
+  assert.equal(S.optionCount(iv), 4, 'm3, M3, P5, P8: four different answer notes');
+  assert.equal(S.optionCount({ ...iv, pool: [0, 7, 12] }), 2, 'P1 and P8 land on the same note');
+  const r = S.rng(4), r2 = S.rng(4);
+  for (let i = 0; i < 200; i++) {
+    const d = S.draw(iv, r), plain = S.draw({ ...iv, pin: undefined }, r2);
+    assert.equal(d.item, plain.answer); assert.equal(d.root, plain.root, 'same questions as Name it, only the answer differs');
+    assert.equal(d.answer, (d.root + d.item) % 12);
+  }
+  const down = { ...iv, inv: true };
+  const dd = S.draw(down, S.rng(9));
+  assert.equal(dd.answer, (((dd.root - dd.item) % 12) + 12) % 12, 'played downward: the note below');
+  const ch = { ...base, cat: 'chords', pool: ['maj', 'min', 'dim'], pin: true, degs: [0, 3, 4, 5] };
+  assert.equal(S.checkConfig(ch), null);
+  assert.equal(S.optionCount(ch), 4);
+  const rr = S.rng(2);
+  for (let i = 0; i < 100; i++) {
+    const d = S.draw(ch, rr);
+    assert.ok([0, 3, 4, 5].includes(d.deg));
+    assert.equal(d.answer, (d.root + S.lists.DEG_ROOT[d.deg]) % 12);
+    assert.equal(d.chord, S.lists.DEG_CHORD[d.deg]);
+  }
+  for (const bad of [{ ...ch, degs: [3] }, { ...ch, degs: [4, 3] }, { ...ch, degs: undefined }, { ...iv, cat: 'scales', pool: ['major', 'minor'] }, { ...iv, pool: [0, 12] }, { ...ch, invs: [0, 1] }]) assert.ok(S.checkConfig(bad), JSON.stringify(bad).slice(0, 80));
+  // Harder than naming the same pool
+  assert.ok(S.difficultyOf(iv).value > S.difficultyOf({ ...iv, pin: undefined }).value);
+  // A perfect run scores, and a wrong note counts as wrong
+  const run = (cfg, wrong) => {
+    const g = S.rng(cfg.seed), log = [];
+    for (let i = 0, t = 0; t < 60000; i++) { const d = S.draw(cfg, g); log.push({ i, o: wrong ? 'bad' : 'ok', ch: wrong ? (d.answer + 1) % 12 : d.answer, ms: 2000 }); t += 2000; }
+    return S.scoreSpeed(cfg, log);
+  };
+  const good = run(iv), bad = run(iv, true);
+  assert.ok(good.ok, good.error); assert.ok(good.score > 0); assert.ok(!bad.ok || bad.score === 0 || bad.score < good.score);
+});

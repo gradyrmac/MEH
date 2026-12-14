@@ -311,3 +311,55 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .pf-tile, .ix-tile { justify-items: center; }
 .ix-tile .ix-top { justify-content: center; }
 .ix-tile .ix-foot { justify-self: center; }
+
+/* Round 38: Ear Training flow. A skill picker (Grady's icons), then the skill's screen: back, name, settings gear,
+   Name it / Pinpoint, mode, and Start. Settings sit behind the gear, pool first. Audiation is its own window,
+   shown only when picked. */
+.room-grid[data-earview="pick"] > .win[data-section="audiate"],
+.room-grid[data-earview="play"] > .win[data-section="audiate"] { display: none; }
+.ear-pick[hidden], .ear-head[hidden], .ear-play[hidden], .ear-setpanel[hidden], .ear-game[hidden] { display: none !important; }
+.skill-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0; }
+.skill-tile { display: grid; justify-items: center; align-content: center; gap: 10px; aspect-ratio: 1 / 1; max-height: 190px; width: 100%;
+  border-radius: var(--radius); border: 1px solid var(--panel-edge); background: var(--card); color: var(--text); cursor: pointer;
+  font: inherit; padding: 10px; transition: transform .12s, border-color .12s, background .12s; }
+.skill-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+.skill-tile .ico { width: 52px; height: 52px; background-color: var(--accent); }
+.skill-tile b { font-family: var(--font-head); font-size: 16px; text-align: center; }
+@media (max-width: 720px) { .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .skill-tile { max-height: none; } }
+.ear-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ear-skill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.ear-skill .ico { width: 26px; height: 26px; background-color: var(--accent); }
+.ear-skill b { font-family: var(--font-head); font-size: 18px; }
+.ear-skill em { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+.ear-gear.on { outline: 2px solid var(--accent); }
+.ear-play > .seg { margin-bottom: 10px; }
+.ear-game button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+.ear-game .ico { width: 16px; height: 16px; }
+.ear-setpanel { padding: 12px 0 4px; margin-bottom: 12px; border-top: 1px solid var(--panel-edge); border-bottom: 1px solid var(--panel-edge); }
+.ear-setpanel > .ear-group:first-child { margin-top: 0; }
+.ear-actions [hidden] { display: none !important; }
+.ear-prompt:empty { display: none; }
+/* Pinpoint answers: the twelve notes in keyboard order, black keys shaded, the computer key on each. */
+.ear-options.pin { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 8px; }
+.ear-options.pin .opt.blk:not(.right):not(.wrong) { background: color-mix(in srgb, var(--text) 16%, var(--btn)); }
+@media (max-width: 720px) { .ear-options.pin { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.deg-chips { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 720px) { .deg-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Tool windows show their symbol in the title. */
+.win[data-section="tuner"] > summary::before, .win[data-section="metro"] > summary::before {
+  content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; background-color: var(--accent);
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.win[data-section="tuner"] > summary::before { -webkit-mask-image: url("../img/icon-tuner.png"); mask-image: url("../img/icon-tuner.png"); }
+.win[data-section="metro"] > summary::before { -webkit-mask-image: url("../img/icon-metronome.png"); mask-image: url("../img/icon-metronome.png"); }
+.win.has-info .ear-head { padding-right: 34px; }
+/* Phones and tablets have no keyboard: no key letters on the answer buttons. */
+@media (hover: none) and (pointer: coarse) { .ear-options kbd { display: none; } }
+/* Audiation, tidied (Round 38): settings in a 2 by 2 grid, only Start or Stop showing, one short note at the end.
+   In the Ear room its title is the header above (back, icon, name), so its own title bar goes. */
+.ear-gear[hidden], .ear-back[hidden] { display: none !important; }
+.aud .aud-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aud .aud-set .field { min-width: 0; }
+.aud .aud-set .sel { width: 100%; }
+.aud-controls button:disabled { display: none; }
+.room-grid[data-earview="aud"] > .win[data-section="audiate"] > summary { display: none; }
+.room-grid[data-earview="aud"] > .win[data-section="ear"] { margin-bottom: 0; }

@@ -56,7 +56,7 @@
     const shift = PITCH[S.pitch].shift;
     if (!r) {
       setText('[data-role="target"]', '—');
-      setText('[data-role="status"]', 'Press Start. You will hear a note, then a countdown. The note name appears when the countdown ends. Sing or play it.');
+      setText('[data-role="status"]', 'Hear a note, wait for the countdown, then sing or play it.');
       return;
     }
     if (r.phase === 'listen') setText('[data-role="target"]', r.ref === 'none' ? 'Get ready' : 'Listen');
@@ -253,8 +253,7 @@
           <div class="aud-target" data-role="target">—</div>
           <p class="aud-status" data-role="status"></p>
           <p class="aud-live muted" data-role="live"></p>
-          <p class="muted">Bb, Eb and F show the note as written for that instrument. Sing or play it within a quarter tone.</p>
-          <p class="muted">Max 600 here. No reference and a 1 s countdown: max 1000.</p>
+          <p class="muted aud-foot">Within a quarter tone counts. Bb, Eb and F show the written note. Max 600, or 1000 with no reference and a 1 s countdown.</p>
         </div>`;
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-act]');
