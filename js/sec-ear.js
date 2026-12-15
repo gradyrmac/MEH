@@ -56,6 +56,8 @@
     invs: new Set([0]),            // chord inversions to use: 0 root position, 1 first, 2 second, 3 third (sevenths)
     screen: 'pick',                // 'pick' (choose a skill), 'play' (Ear Training) or 'aud' (Audiation), Round 38
     pin: false,                    // Pinpoint: tap the answer note instead of naming it (intervals and chords)
+    pinNames: false,               // chord Pinpoint: chords shown by name (D, Em...) instead of numerals
+    pinWide: false,                // chord Pinpoint: tap the chord's root among all twelve notes (very hard)
     degs: new Set([0, 1, 2, 3, 4, 5, 6]),   // Pinpoint chords: which scale degrees can come up (I to vii°)
     gear: false,                   // the settings panel is open
     pools: {
@@ -138,7 +140,10 @@
       if (E.notes.size < 12) out.notes = [...E.notes].sort((a, b) => a - b);   // all 12 is left out (the default)
     }
     else if (cat === 'tuning') { out.octaves = AT.sonu.canonPool('tuning', Array.from(E.tuneOctaves)); out.cents = E.cents; }
-    else if (pin && cat === 'chords') { out.pool = AT.sonu.canonPool('chords', ['maj', 'min', 'dim']); out.degs = [...E.degs].sort((a, b) => a - b); }
+    else if (pin && cat === 'chords') {
+      out.pool = AT.sonu.canonPool('chords', ['maj', 'min', 'dim']); out.degs = [...E.degs].sort((a, b) => a - b);
+      if (E.pinWide) out.pinWide = true; else if (E.pinNames) out.pinNames = true;
+    }
     else out.pool = AT.sonu.canonPool(cat, Array.from(E.pools[cat]));
     return out;
   }
@@ -148,6 +153,19 @@
     ['pitch', 'Perfect pitch', 'pitch'], ['tuning', 'Tuning', 'tuner'], ['aud', 'Audiation', 'audiation']];
   const PIN_KINDS = ['intervals', 'chords'];
   const pinNow = (cat = E.cat) => E.pin && PIN_KINDS.includes(cat);
+
+  // Spelling in a major key, the way it is written: each key takes its usual name (fewest sharps or flats:
+  // D♭, E♭, A♭, B♭ rather than C♯, D♯, G♯, A♯), and each scale degree takes the next letter, so F major has B♭
+  // (not A♯) and F♯ major has E♯ (not F).
+  const KEY_SPELL = [[0, ''], [1, '♭'], [1, ''], [2, '♭'], [2, ''], [3, ''], [3, '♯'], [4, ''], [5, '♭'], [5, ''], [6, '♭'], [6, '']];
+  const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'], LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+  const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
+  function spellDeg(keyPc, deg) {
+    const letter = (KEY_SPELL[keyPc][0] + deg) % 7;
+    const pc = (keyPc + AT.sonu.lists.DEG_ROOT[deg]) % 12;
+    const off = ((pc - LETTER_PC[letter] + 18) % 12) - 6;
+    return LETTERS[letter] + ACC[off];
+  }
   const noteName = (pc) => (E.flats ? T.FLAT : T.SHARP)[((pc % 12) + 12) % 12];
   // Pinpoint keys follow a piano keyboard on the computer keys: A W S E D F T G Y H U J is C to B.
   const PIANO_KEYS = 'awsedftgyhuj';
@@ -277,17 +295,21 @@
     // Pinpoint: the twelve notes are the answers. Intervals tell you the first note; chords tell you the key, play
     // the key's note, then the chord, and you tap the chord's root.
     if (cfg.pin) {
-      const opts = AT.sonu.lists.NOTES.map((i) => ({ id: i, label: noteName(i) }));
+      const L = AT.sonu.lists;
+      const opts = L.NOTES.map((i) => ({ id: i, label: noteName(i) }));
       if (cfg.cat === 'intervals') {
-        return { answer: d.answer, options: opts, pin: { kind: 'intervals', first: d.root % 12, down: !!cfg.inv }, play: () => playInterval(cfg, d.root, d.item) };
+        return { answer: d.answer, options: opts, pinNotes: true, pin: { kind: 'intervals', first: d.root % 12, down: !!cfg.inv }, play: () => playInterval(cfg, d.root, d.item) };
       }
       const chord = T.CHORDS.find((c) => c.id === d.chord);
-      const chordRoot = d.root + AT.sonu.lists.DEG_ROOT[d.deg];
+      const chordRoot = d.root + L.DEG_ROOT[d.deg];
+      // The key's chords as answers, by numeral (I ii iii...) or by name in this key (D, Em, F#m...); or all twelve roots.
+      const SUFFIX = { maj: '', min: 'm', dim: '°' };
+      const degOpts = cfg.degs.map((g) => ({ id: g, label: cfg.pinNames ? spellDeg(d.root % 12, g) + SUFFIX[L.DEG_CHORD[g]] : L.DEG_NAME[g] }));
       return {
-        answer: d.answer, options: opts, pin: { kind: 'chords', key: d.root % 12, deg: d.deg },
+        answer: d.answer, options: cfg.pinWide ? opts : degOpts, pinNotes: !!cfg.pinWide, pin: { kind: 'chords', key: d.root % 12, deg: d.deg },
         play: () => {
           const t = AT.ensureAudio().currentTime + 0.05;
-          vox(AT.hzFromMidi(d.root - 12), t, 0.9, 0.16);           // the key's note first, an octave down
+          vox(AT.hzFromMidi(d.root), t, 0.9, 0.16);                 // the key's note first, in the chord's register
           const late = { ...cfg };
           const startAt = t + 1.0;
           // The chord, a moment after the key's note (block or arpeggiated, as set).
@@ -476,7 +498,7 @@
 
   function poolCount(cfg = configNow()) {
     if (cfg.cat === 'intervals') return cfg.pool.length + ' intervals';
-    if (cfg.cat === 'chords' && cfg.pin) return cfg.degs.length + ' degrees';
+    if (cfg.cat === 'chords' && cfg.pin) return cfg.pinWide ? 'all 12 roots' : cfg.degs.length + ' chords' + (cfg.pinNames ? ' by name' : '');
     if (cfg.cat === 'chords') return cfg.pool.length + ' chords';
     if (cfg.cat === 'scales') return cfg.pool.length + ' scales';
     if (cfg.cat === 'pitch') return (cfg.notes ? cfg.notes.length + ' notes · ' : '') + cfg.octaves.length + (cfg.octaves.length === 1 ? ' octave' : ' octaves');
@@ -717,7 +739,7 @@
     const q = E.q;
     if (q && q.pin) {
       if (q.pin.kind === 'intervals') return `<span class="pin-note">${noteName(q.pin.first)}${q.pin.down ? '<small>going down</small>' : ''}</span>`;
-      return `<span class="pin-note">${noteName(q.pin.key)}<small>major key</small></span>`;
+      return `<span class="pin-note">${spellDeg(q.pin.key, 0)}<small>major key</small></span>`;
     }
     const names = { intervals: 'Name the interval', chords: 'Name the chord', scales: 'Name the scale', pitch: 'Name the note', tuning: 'Is the second note flat, tuned or sharp?' };
     const how = E.cat === 'intervals' && E.melodic ? ' (played one after another)' : E.cat === 'intervals' ? ' (played together)' : '';
@@ -751,7 +773,12 @@
     }
     if (E.cat === 'chords' && pinNow()) {
       const L = AT.sonu.lists;
-      return '<div class="note-chips deg-chips">' + L.DEGS.map((g) => `<button class="chip${E.degs.has(g) ? ' on' : ''}" data-act="deg" data-id="${g}" title="${esc(T.CHORDS.find((c) => c.id === L.DEG_CHORD[g]).name)}">${L.DEG_NAME[g]}</button>`).join('') + '</div>';
+      const seg = (act, items, cur) => '<div class="seg">' + items.map(([v, l]) => `<button class="${v === cur ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('') + '</div>';
+      return ('<div class="note-chips deg-chips">' + L.DEGS.map((g) => `<button class="chip${E.degs.has(g) ? ' on' : ''}" data-act="deg" data-id="${g}" title="${esc(T.CHORDS.find((c) => c.id === L.DEG_CHORD[g]).name)}">${L.DEG_NAME[g]}</button>`).join('') + '</div>')
+        + '<div class="pin-opts">'
+        + `<div class="row tight"><span class="muted">Answers</span>${seg('pinWide', [['0', 'Chords in the key'], ['1', 'All 12 roots (very hard)']], E.pinWide ? '1' : '0')}</div>`
+        + (E.pinWide ? '' : `<div class="row tight"><span class="muted">Show chords as</span>${seg('pinNames', [['0', 'Numerals (I, IV, V)'], ['1', 'Chord names (×1.1)']], E.pinNames ? '1' : '0')}</div>`)
+        + '</div>';
     }
     if (E.cat === 'chords') {
       const chip = (id) => {
@@ -893,7 +920,7 @@
     if (prompt) prompt.innerHTML = promptText();
     if (options) {
       const btn = (o, i) => {
-        let cls = 'opt' + (q.pin && [1, 3, 6, 8, 10].includes(o.id) ? ' blk' : '');
+        let cls = 'opt' + (q.pinNotes && [1, 3, 6, 8, 10].includes(o.id) ? ' blk' : '');
         if (q.answered) {
           if (o.id === q.answer) cls += ' right';
           if (o.id === q.picked && !q.ok) cls += ' wrong';
@@ -901,7 +928,7 @@
           if (o.id === E.carry.right) cls += ' right carry';
           if (o.id === E.carry.wrong) cls += ' wrong carry';
         }
-        const key = q.pin
+        const key = q.pinNotes
           ? `<kbd>${PIANO_KEYS[o.id].toUpperCase()}</kbd>`
           : E.keymode
           ? `<kbd>${keyLabel(keyFor(o.id))}</kbd>`
@@ -910,7 +937,8 @@
       };
       // Intervals and chords sit in the competitive pair order, two to a row. Everything else is a plain grid.
       const rowsFor = q.pin ? null : E.cat === 'intervals' ? INT_ROWS : E.cat === 'chords' ? CHORD_ROWS : null;
-      options.classList.toggle('pin', !!q.pin);
+      options.classList.toggle('pin', !!q.pinNotes);
+      options.classList.toggle('degs', !!q.pin && !q.pinNotes);
       // Buttons stay big unless the pool reaches above the octave, then they shrink to fit the phone.
       options.classList.toggle('compact', E.cat === 'intervals' && q.options.some((o) => o.id > 12));
       options.classList.toggle('pitch', E.cat === 'pitch' && !q.pin);   // the twelve notes sit 4 across and 3 down
@@ -964,6 +992,8 @@
       else if (act === 'game') { if (E.run) endSession(true); E.pin = b.dataset.id === 'pin'; E.queued = null; E.card = null; }
       else if (act === 'gear') { E.gear = !E.gear; if (E.gear) E.statsOpen = false; }
       else if (act === 'statsT') { E.statsOpen = !E.statsOpen; if (E.statsOpen) E.gear = false; }
+      else if (act === 'pinWide') { if (E.run) endSession(true); E.pinWide = b.dataset.v === '1'; E.queued = null; }
+      else if (act === 'pinNames') { if (E.run) endSession(true); E.pinNames = b.dataset.v === '1'; E.queued = null; }
       else if (act === 'deg') {
         const g = +b.dataset.id;
         if (E.degs.has(g)) { if (E.degs.size > 2) E.degs.delete(g); else AT.toast('Keep at least two degrees'); } else E.degs.add(g);
@@ -1072,7 +1102,7 @@
       return;
     }
     if (!E.q || E.q.answered) return;
-    if (E.q.pin) {
+    if (E.q.pinNotes) {
       if (e.repeat || e.key.length !== 1) return;
       const pc = PIANO_KEYS.indexOf(e.key.toLowerCase());
       const idx = pc >= 0 ? E.q.options.findIndex((o) => o.id === pc) : -1;
@@ -1111,6 +1141,8 @@
     if (CENT_OPTS.some(([v]) => v === +o.cents)) E.cents = +o.cents;
     E.root = Number.isInteger(o.root) && o.root >= 0 && o.root <= 11 ? o.root : null;
     E.pin = o.pin === true;
+    E.pinWide = o.pinWide === true;
+    E.pinNames = o.pinNames === true && !E.pinWide;
     const degs = Array.isArray(o.degs) ? [...new Set(o.degs.map(Number).filter((g) => Number.isInteger(g) && g >= 0 && g <= 6))] : [];
     E.degs = new Set(degs.length >= 2 ? degs : [0, 1, 2, 3, 4, 5, 6]);
     E.inv = o.inv === true;
@@ -1128,7 +1160,7 @@
     return {
       cat: E.cat, mode: E.mode, len: E.len, count: E.count, just: E.just, melodic: E.melodic, arp: E.arp, gap: E.gap, next: E.next,
       instr: AT.instrOf(GROUP), keymode: E.keymode, flats: E.flats, binds: E.binds, octaves: Array.from(E.octaves), notes: [...E.notes],
-      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv, invs: [...E.invs], pin: E.pin, degs: [...E.degs],
+      tuneOctaves: Array.from(E.tuneOctaves), cents: E.cents, root: E.root, inv: E.inv, invs: [...E.invs], pin: E.pin, pinWide: E.pinWide, pinNames: E.pinNames, degs: [...E.degs],
       intervals: Array.from(E.pools.intervals), chords: Array.from(E.pools.chords), scales: Array.from(E.pools.scales)
     };
   }
@@ -1149,6 +1181,8 @@
         root: match.cfg.root != null ? match.cfg.root : null,
         inv: match.cfg.inv === true,
         pin: match.cfg.pin === true,
+        pinWide: match.cfg.pinWide === true,
+        pinNames: match.cfg.pinNames === true,
         degs: Array.isArray(match.cfg.degs) ? match.cfg.degs : [...E.degs],
         invs: Array.isArray(match.cfg.invs) ? match.cfg.invs : [0],
         intervals: match.cfg.cat === 'intervals' ? match.cfg.pool : Array.from(E.pools.intervals),
@@ -1197,7 +1231,7 @@
           <div class="skill-grid" data-role="skills"></div>
         </div>
         <div class="ear-head" data-role="head">
-          <button class="btn sm ear-back" data-act="skills" aria-label="Back to all skills"><span class="back-arrow" aria-hidden="true">‹</span><span class="ico ico-ear back-ico" aria-hidden="true"></span><span class="back-word">Skills</span></button>
+          <button class="btn sm ear-back" data-act="skills" aria-label="Back to all skills"><span class="back-arrow" aria-hidden="true">‹</span><span class="ico ico-ear back-ico" aria-hidden="true"></span></button>
           <span class="ear-skill" data-role="skillName"></span>
           <span class="ear-headpad"></span>
         </div>
@@ -1278,7 +1312,7 @@
       E.cat = 'intervals'; E.mode = 'quiz'; E.len = 60; E.count = 25; E.just = false; E.melodic = true; E.arp = false; E.gap = 0.4; E.next = 0;
       E.octaves = new Set([3, 4, 5]); E.notes = new Set(AT.sonu.lists.NOTES);
       E.tuneOctaves = new Set([3, 4, 5]); E.cents = 20; E.root = null; E.inv = false; E.invs = new Set([0]);
-      E.pin = false; E.degs = new Set([0, 1, 2, 3, 4, 5, 6]); E.screen = 'pick'; E.gear = false;
+      E.pin = false; E.pinWide = false; E.pinNames = false; E.degs = new Set([0, 1, 2, 3, 4, 5, 6]); E.screen = 'pick'; E.gear = false;
       E.pools.intervals = new Set(BASE_SEMIS);
       E.pools.chords = new Set(T.CHORDS.map((c) => c.id));
       E.pools.scales = new Set(DEFAULT_SCALES);

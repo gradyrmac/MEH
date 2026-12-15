@@ -426,7 +426,7 @@ canvas.disp.pr-grid { width: 100%; height: 170px; }
 .ear-headpad { width: 44px; }
 .ear-back { display: inline-flex; align-items: center; gap: 6px; }
 .ear-back .back-arrow { font-size: 22px; line-height: 1; }
-.ear-back .back-ico { width: 22px; height: 22px; background-color: currentColor; display: none; }
+.ear-back .back-ico { width: 24px; height: 24px; background-color: currentColor; display: inline-block; }
 @media (max-width: 720px) {
   .ear-back .back-word { display: none; }
   .ear-back .back-ico { display: inline-block; }
@@ -488,3 +488,13 @@ details.win > summary { font-size: 22px; }
 }
 @media (max-width: 720px) { .ear-rowlabel, .ear-qs-d { display: none; } }
 @media (min-width: 721px) { .ear-qs-m { display: none; } }
+/* Chord Pinpoint: the key's chords as answers, and the two switches under the chord chips. */
+.ear-options.degs { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.ear-options.degs .opt { font-size: 20px; font-family: var(--font-head); }
+.pin-opts { display: grid; gap: 10px; margin-top: 12px; }
+.pin-opts .row.tight { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.pin-opts .seg { display: flex; width: 100%; }
+.pin-opts .seg > button { flex: 1 1 0; }
+.ear-pool .deg-chips, .ear-pool .pin-opts { flex: 1 1 100%; width: 100%; }
+@media (max-width: 720px) { .win .ear-pool:has(.deg-chips) { display: block; } }
+@media (min-width: 721px) { .ear-pool:has(.deg-chips) { display: block; } }

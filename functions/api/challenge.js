@@ -324,6 +324,8 @@ function buildConfig(game, input) {
       cfg.degs = [...new Set((Array.isArray(input.degs) ? input.degs : []).map(Number).filter((d) => Number.isInteger(d)))].sort((a, b) => a - b);
       delete cfg.invs;
       if (cfg.degs.length < 2) return { error: 'Pick at least two degrees.' };
+      if (input.pinWide === true) cfg.pinWide = true;
+      else if (input.pinNames === true) cfg.pinNames = true;
     }
   }
   // Lock root: the same root note (0 = C) for every question. Perfect pitch has no root.

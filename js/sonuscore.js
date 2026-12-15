@@ -46,6 +46,10 @@
   // Pinpoint (Round 38): you hear it, you're told the first note (intervals) or the key (chords), and you tap the
   // answer note. It asks you to apply what you know, so it counts as a little harder than naming.
   const PINPOINT = 1.2;
+  // Chord Pinpoint answers with the chords of the key (I ii iii IV V vi vii°). Showing them by chord name (D, Em, F#m...)
+  // instead of numerals asks you to work out the key's chords as well: a little harder. pinWide drops the key's chords and
+  // asks for the chord's root among all twelve notes: the hard version, scored by its twelve options.
+  const PIN_NAMES = 1.1;
   const PIN_KINDS = { intervals: true, chords: true };
   // Chords in Pinpoint are the seven chords of a major key, by scale degree: I ii iii IV V vi vii°.
   const DEG_ROOT = [0, 2, 4, 5, 7, 9, 11];
@@ -56,7 +60,7 @@
   const mod12 = (x) => ((x % 12) + 12) % 12;
   // The answer notes a Pinpoint run can have (pitch classes are told apart, so an octave and a unison are one note).
   function pinCount(cfg) {
-    if (cfg.cat === 'chords') return Array.isArray(cfg.degs) ? cfg.degs.length : 0;
+    if (cfg.cat === 'chords') return cfg.pinWide === true ? 12 : Array.isArray(cfg.degs) ? cfg.degs.length : 0;
     return Array.isArray(cfg.pool) ? new Set(cfg.pool.map(mod12)).size : 0;
   }
   // Chords take an inversion pool instead (cfg.invs, a sorted list from 0 = root position, 1 = first, 2 = second,
@@ -153,7 +157,7 @@
     if (pinOn(cfg) && cfg.cat === 'chords') {
       const key = lockedRoot(cfg) ? cfg.root : pick(r, 12);
       const deg = cfg.degs[pick(r, cfg.degs.length)];
-      return { answer: mod12(key + DEG_ROOT[deg]), root: 60 + key, deg, chord: DEG_CHORD[deg] };
+      return { answer: cfg.pinWide === true ? mod12(key + DEG_ROOT[deg]) : deg, root: 60 + key, deg, chord: DEG_CHORD[deg] };
     }
     const item = cfg.pool[pick(r, cfg.pool.length)];
     const out = { answer: item, root: 60 + (lockedRoot(cfg) ? cfg.root : pick(r, 12)) };
@@ -177,6 +181,7 @@
 
   function optionCount(cfg) { if (pinOn(cfg)) return pinCount(cfg); return cfg.cat === 'pitch' ? (pitchNotes(cfg) || NOTES).length : cfg.cat === 'tuning' ? 3 : Array.isArray(cfg.pool) ? cfg.pool.length : 0; }
   function optionOk(cfg, ch) {
+    if (pinOn(cfg) && cfg.cat === 'chords' && cfg.pinWide !== true) return Number.isInteger(ch) && (cfg.degs || []).includes(ch);
     if (pinOn(cfg)) return Number.isInteger(ch) && ch >= 0 && ch < 12;
     if (cfg.cat === 'pitch') return Number.isInteger(ch) && (pitchNotes(cfg) || NOTES).includes(ch);
     if (cfg.cat === 'tuning') return TUNE_SHAPES.includes(ch);
@@ -234,7 +239,7 @@
     const fine = fineness(cfg);
     const lock = lockedRoot(cfg) ? LOCKED_ROOT : 1;
     const inv = invertedOn(cfg) ? INVERTED[cfg.cat] : chordInvFactor(cfg);
-    const pin = pinOn(cfg) ? PINPOINT : 1;
+    const pin = pinOn(cfg) ? PINPOINT * (cfg.pinNames === true ? PIN_NAMES : 1) : 1;
     return { value: (1 + (1.5 * on) / list.length) * fine * lock * inv * pin, on, of: list.length, list, fine, lock, inv, pin };
   }
 
@@ -277,6 +282,9 @@
       if (!v.every((n, i) => DEGS.includes(n) && (i === 0 || n > v[i - 1]))) return 'bad degrees';
     }
     if (cfg.pin === true && cfg.cat === 'chords' && cfg.degs == null) return 'bad degrees';
+    const pinChords = cfg.pin === true && cfg.cat === 'chords';
+    if (cfg.pinWide != null && (cfg.pinWide !== true || !pinChords)) return 'bad pinpoint';
+    if (cfg.pinNames != null && (cfg.pinNames !== true || !pinChords || cfg.pinWide === true)) return 'bad pinpoint';
     if (cfg.pin === true && pinCount(cfg) < 2) return 'pool too small';
     if (cfg.pin === true && cfg.invs != null) return 'bad inversions';
     if (cfg.inv != null && (typeof cfg.inv !== 'boolean' || !INVERTED[cfg.cat])) return 'bad inversion';
@@ -431,7 +439,7 @@
     hardSettings, difficultyOf, bitsPerAnswer, scoreSpeed,
     audHardness, audCeiling, roundScore, scoreAud,
     chordInvFactor, chordSize,
-    lists: { DEGS, DEG_ROOT, DEG_CHORD, DEG_NAME, PINPOINT, NOTES, SEVENTHS, INV_POSITIONS, TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
+    lists: { DEGS, DEG_ROOT, DEG_CHORD, DEG_NAME, PINPOINT, PIN_NAMES, NOTES, SEVENTHS, INV_POSITIONS, TUNE_SHAPES, CENTS, FIRST_NOTE_S, SEMIS, CHORDS, SCALES, OCTAVES, LENGTHS, GAPS, NEXTS, INSTRS, REFS, COUNTS, OUTCOMES },
     limits: { LOCKED_ROOT, INVERTED, INV_EACH, INV_MIX, MIN_TIMED_MS, QUIZ_COUNTS, MIN_ANSWER_MS, TIME_TOL_MS, MAX_TRIALS, X_SCALE, GAP_QUICK, AUD_LOW, AUD_HIGH, AUD_HOLD, AUD_MAX, AUD_ROUND_OPTIONS }
   };
 

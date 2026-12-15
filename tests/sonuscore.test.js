@@ -467,9 +467,25 @@ test('Pinpoint: intervals answer with the second note, chords with the root of a
   for (let i = 0; i < 100; i++) {
     const d = S.draw(ch, rr);
     assert.ok([0, 3, 4, 5].includes(d.deg));
-    assert.equal(d.answer, (d.root + S.lists.DEG_ROOT[d.deg]) % 12);
+    assert.equal(d.answer, d.deg, 'the key\'s chords are the answers: the degree itself');
     assert.equal(d.chord, S.lists.DEG_CHORD[d.deg]);
+    assert.ok(S.optionOk(ch, d.answer)); assert.ok(!S.optionOk(ch, 1), 'ii is not in this pool');
   }
+  // All 12 roots: the same questions, answered by the chord's root note among twelve.
+  const wide = { ...ch, pinWide: true };
+  assert.equal(S.checkConfig(wide), null);
+  assert.equal(S.optionCount(wide), 12);
+  const w1 = S.rng(2), w2 = S.rng(2);
+  for (let i = 0; i < 100; i++) {
+    const a = S.draw(ch, w1), b = S.draw(wide, w2);
+    assert.equal(a.deg, b.deg); assert.equal(a.root, b.root);
+    assert.equal(b.answer, (b.root + S.lists.DEG_ROOT[b.deg]) % 12);
+  }
+  // Chord names instead of numerals: a little harder; names can't be combined with all 12 roots.
+  const names = { ...ch, pinNames: true };
+  assert.equal(S.checkConfig(names), null);
+  assert.ok(Math.abs(S.difficultyOf(names).value / S.difficultyOf(ch).value - S.lists.PIN_NAMES) < 1e-9);
+  for (const bad of [{ ...wide, pinNames: true }, { ...iv, pinWide: true }, { ...ch, pinWide: 1 }, { ...iv, pinNames: true }]) assert.ok(S.checkConfig(bad), JSON.stringify(bad).slice(0, 80));
   for (const bad of [{ ...ch, degs: [3] }, { ...ch, degs: [4, 3] }, { ...ch, degs: undefined }, { ...iv, cat: 'scales', pool: ['major', 'minor'] }, { ...iv, pool: [0, 12] }, { ...ch, invs: [0, 1] }]) assert.ok(S.checkConfig(bad), JSON.stringify(bad).slice(0, 80));
   // Harder than naming the same pool
   assert.ok(S.difficultyOf(iv).value > S.difficultyOf({ ...iv, pin: undefined }).value);

@@ -1021,20 +1021,24 @@ img.pic-default { filter: grayscale(1) brightness(1.55); opacity: .7; }
 /* The card's holder is the container (a container query can't restyle the container itself). */
 :has(> .card-live) { container-type: inline-size; }
 .card-live { position: relative; }
+/* Narrow cards: the body adds no box of its own, so phones look as before. */
+.cl-body { display: contents; }
+/* Wide cards: picture and name centred in their own column, stats and badges stacked beside them. */
 @container (min-width: 640px) {
-  .card-live > .cl-head { display: contents; }
-  .card-live { grid-template-columns: 176px minmax(0, 1fr); column-gap: 22px; align-content: start; justify-items: stretch; }
-  .card-live > .cl-banner { grid-column: 1 / -1; grid-row: 1; }
-  .card-live .cl-av { grid-column: 1; grid-row: 1 / span 2; width: 156px; height: 156px; font-size: 56px; justify-self: center; align-self: start; }
-  .card-live .cl-id { grid-column: 1; grid-row: 3 / span 3; text-align: center; align-self: start; }
-  .card-live.has-banner .cl-av { grid-row: 2 / span 2; }
-  .card-live.has-banner .cl-id { grid-row: 4 / span 3; }
+  .card-live { grid-template-columns: 200px minmax(0, 1fr); column-gap: 28px; align-items: center; padding: 24px 28px; }
+  .card-live > .cl-banner { grid-column: 1 / -1; }
+  .card-live > .cl-head { grid-column: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+  .card-live .cl-av { width: 160px; height: 160px; font-size: 56px; }
+  .card-live .cl-id { text-align: center; }
   .card-live .cl-id b { font-size: 24px; overflow-wrap: anywhere; }
-  .card-live .cl-actions { position: absolute; top: 14px; right: 14px; margin: 0; }
-  .card-live > .cl-midi, .card-live > .cl-stats, .card-live > .cl-badges, .card-live > .cl-note { grid-column: 2; justify-self: stretch; align-self: start; }
-  /* Buttons get their own row at the top of the right column, so they never cover a stat. */
-  .card-live.has-actions .cl-actions { position: static; grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
-  .card-live.has-actions.has-banner .cl-actions { grid-row: 2; }
+  .card-live.has-actions .cl-id b, .card-live.has-actions .cl-id small { white-space: normal; }
+  .card-live > .cl-body { grid-column: 2; display: grid; gap: 12px; align-content: center; }
+  .card-live .cl-actions { position: absolute; top: 16px; right: 16px; margin: 0; }
+  .card-live.has-actions > .cl-body { padding-top: 44px; }
+  .card-live .cl-actions .cl-edit { min-height: 40px; padding: 8px 22px; font-size: 15px; }
+  .card-live .cl-stat, .card-live .cl-badge { padding: 12px 10px; gap: 4px; }
+  .card-live .cl-stat b, .card-live .cl-badges .cl-badge b { font-size: 18px; }
+  .card-live .cl-stat span, .card-live .cl-badges .cl-badge small { font-size: 13px; }
 }
 /* Text inside small card tiles is centred (stats, badges). */
 .cl-stat, .cl-badge { text-align: center; justify-items: center; }
@@ -1070,3 +1074,6 @@ summary.icon-sum::-webkit-details-marker { display: none; }
 summary.icon-sum::before, summary.icon-sum::after { display: none !important; }
 summary.icon-sum .ico { width: 30px; height: 30px; background-color: var(--accent); }
 details[open] > summary.icon-sum { border-bottom: 1px solid var(--panel-edge); }
+
+/* The card is a card, not a banner: it keeps a readable width on wide screens. */
+.card-live { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }

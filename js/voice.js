@@ -21,11 +21,20 @@
   };
   AT.samples = {};
   AT.pianoQueue = [];   // notes asked for before their sample has loaded; played as soon as it has
-  // hz is the pitch the recording sounds at. Meow is a sung note near C5; its fundamental measures about 525 Hz.
-  const SAMPLES = {
-    piano: { url: 'audio/piano_a4.mp3', hz: 440 },
-    meow: { url: 'audio/meow.mp3', hz: 523.25 }
-  };
+  // hz is the pitch the recording sounds at, measured from its harmonics (they sit at whole multiples of it).
+  // The piano is one note, C3 (130.75 Hz, harmonics at 261.3, 392.1, 523.1 Hz...). The old file was an A3 that was
+  // treated as A4, so every piano note sounded an octave low.
+  // Meow comes from a soundfont: one recording per key from A3 (57) to C6 (84), so notes in that range play at
+  // the pitch they were recorded at, with no stretching; notes outside it stretch the nearest end.
+  const CAT_LO = 57, CAT_HI = 84;
+  const SAMPLES = { piano: { url: 'audio/piano_c3.mp3', hz: 130.75 } };
+  for (let m = CAT_LO; m <= CAT_HI; m++) SAMPLES['meow' + m] = { url: 'audio/cat/' + m + '.mp3', hz: 440 * Math.pow(2, (m - 69) / 12) };
+  // The recording a note plays from: piano has one, Meow the cat note nearest the note asked for.
+  function sampleFor(name, freq) {
+    if (name !== 'meow') return name;
+    const m = Math.round(69 + 12 * Math.log2(freq / 440));
+    return 'meow' + Math.min(CAT_HI, Math.max(CAT_LO, m));
+  }
 
   function playSample(smp, key, freq, t, dur, level) {
     const c = AT.ensureAudio();
@@ -103,7 +112,7 @@
       .catch(() => {
         AT.samples[name] = { failed: true };
         AT.pianoQueue = AT.pianoQueue.filter((it) => it.name !== name);
-        AT.safe(() => AT.toast((name === 'meow' ? 'Meow' : 'Piano') + ' sample failed to load'));
+        AT.safe(() => AT.toast((name.startsWith('meow') ? 'Meow' : 'Piano') + ' sample failed to load'));
       });
   }
 
@@ -120,10 +129,12 @@
   AT.preload = () => loadSample('piano');
 
   // Plays one note from a named sample ('piano' or 'meow'). Queues it if the sample is still loading.
-  function sampleNote(name, key, freq, when, dur, level) {
+  function sampleNote(inst, key, freq, when, dur, level) {
     if (AT.markUse) AT.markUse(); // Piano and Meow notes count for the streak too, like Wave notes
     const c = AT.ensureAudio();
     const t = when == null ? c.currentTime : when;
+    const name = sampleFor(inst, freq);
+    if (inst === 'meow') for (let m = CAT_LO; m <= CAT_HI; m++) loadSample('meow' + m);   // the whole cat, small files
     loadSample(name);
     const smp = AT.samples[name];
     if (smp && smp.buffer) return playSample(smp, key, freq, t, dur, level);
@@ -164,9 +175,10 @@
     const t = when == null || !isFinite(when) ? AT.ensureAudio().currentTime : when;
     const sound = AT.effInstr(key);
     if (sound !== 'wave' && isFinite(freq)) {
-      loadSample(sound);
+      const name = sampleFor(sound, freq);
+      loadSample(name);
       // If the sample could not load, use Wave so the section is never silent.
-      if (!(AT.samples[sound] && AT.samples[sound].failed)) return sampleNote(sound, key, freq, t, dur, level * 2.2);
+      if (!(AT.samples[name] && AT.samples[name].failed)) return sampleNote(sound, key, freq, t, dur, level * 2.2);
     }
     return AT.tone(key, AT.toneWave ? AT.toneWave() : 'sine', freq, t, dur, level);
   };
