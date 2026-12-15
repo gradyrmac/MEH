@@ -461,11 +461,30 @@ details.win > summary { font-size: 22px; }
 /* Default themes: skill icons use the text shade, like the other buttons. */
 [data-theme="modern"] .skill-tile .ico, [data-theme="moderndark"] .skill-tile .ico { background-color: currentColor; }
 
-/* Desktop: the skill picker is a compact centred grid, not six stretched boxes. */
+/* Desktop: Ear Training sits in one centred column sized for reading at a glance,
+   with big skill tiles and full-size buttons, instead of stretching or shrinking to the window. */
 @media (min-width: 721px) {
-  .skill-grid { grid-template-columns: repeat(auto-fill, 168px); justify-content: center; gap: 14px; }
-  .skill-tile { aspect-ratio: auto; height: 150px; }
-  .ear-rowlabel + .seg { display: inline-flex; }
+  .ear-pick, .ear-head, .ear-play { max-width: 880px; margin-left: auto; margin-right: auto; }
+  .skill-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .skill-tile { aspect-ratio: auto; height: 210px; max-height: none; gap: 16px; border-radius: 18px; }
+  .skill-tile .ico { width: 80px; height: 80px; }
+  .skill-tile b { font-size: 21px; }
+  .ear-head { margin-bottom: 14px; }
+  .ear-skill b { font-size: 28px; }
+  .ear-head .btn.sm.ear-back { min-height: 44px; padding: 8px 16px; font-size: 16px; }
+  .ear-play .seg { display: flex; width: 100%; }
+  .ear-play .seg > button { flex: 1 1 0; justify-content: center; min-height: 52px; font-size: 17px; }
+  .ear-play .ear-lengthrow { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; }
+  .ear-play .ear-rowlabel { font-size: 16px; }
+  .ear-play > * + * { margin-top: 14px; }
+  .ear-actions { display: flex; gap: 12px; }
+  .ear-actions .btn, .ear-actions .btn.go { flex: 1 1 0; min-height: 60px; font-size: 19px; justify-content: center; }
+  .ear-actions [data-role="timer"] { flex: 1 1 100%; text-align: center; font-size: 17px; }
+  .ear-prompt { font-size: 24px; text-align: center; }
+  .ear-prompt .pin-note { font-size: 80px; }
+  .ear-options .opt { min-height: 64px; font-size: 18px; }
+  .ear-tool { width: 60px; height: 60px; }
+  .ear-tool .ico { width: 28px; height: 28px; }
 }
 @media (max-width: 720px) { .ear-rowlabel, .ear-qs-d { display: none; } }
 @media (min-width: 721px) { .ear-qs-m { display: none; } }
