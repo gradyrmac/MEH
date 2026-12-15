@@ -22,12 +22,12 @@
   AT.samples = {};
   AT.pianoQueue = [];   // notes asked for before their sample has loaded; played as soon as it has
   // hz is the pitch the recording sounds at, measured from its harmonics (they sit at whole multiples of it).
-  // The piano is one note, C3 (130.75 Hz, harmonics at 261.3, 392.1, 523.1 Hz...). The old file was an A3 that was
-  // treated as A4, so every piano note sounded an octave low.
+  // The piano is left as it was for now. Note: this recording measures as A3 (220 Hz), so with hz 440 every piano
+  // note plays an octave low. The new piano is due in a later update.
   // Meow comes from a soundfont: one recording per key from A3 (57) to C6 (84), so notes in that range play at
   // the pitch they were recorded at, with no stretching; notes outside it stretch the nearest end.
   const CAT_LO = 57, CAT_HI = 84;
-  const SAMPLES = { piano: { url: 'audio/piano_c3.mp3', hz: 130.75 } };
+  const SAMPLES = { piano: { url: 'audio/piano_a4.mp3', hz: 440 } };
   for (let m = CAT_LO; m <= CAT_HI; m++) SAMPLES['meow' + m] = { url: 'audio/cat/' + m + '.mp3', hz: 440 * Math.pow(2, (m - 69) / 12) };
   // The recording a note plays from: piano has one, Meow the cat note nearest the note asked for.
   function sampleFor(name, freq) {
