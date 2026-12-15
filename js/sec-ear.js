@@ -809,7 +809,7 @@
     const cnt = q1('[data-role="countRow"]');
     if (cnt) {
       cnt.style.display = E.mode === 'quiz' && !running ? '' : 'none';
-      cnt.querySelector('.seg').innerHTML = COUNTS.map((n) => `<button class="${n === E.count ? 'on' : ''}" data-act="count" data-v="${n}" aria-label="${n} questions">${n} Qs</button>`).join('');
+      cnt.querySelector('.seg').innerHTML = COUNTS.map((n) => `<button class="${n === E.count ? 'on' : ''}" data-act="count" data-v="${n}" aria-label="${n} questions">${n}<span class="ear-qs-m"> Qs</span></button>`).join('');
     }
     const setSeg = (role, items, cur, act) => {
       const box = q1(`[data-role="${role}"]`);
@@ -1204,8 +1204,8 @@
         <div class="ear-play" data-role="play">
           <div class="seg ear-game" data-role="game"></div>
           <div class="seg ear-modes" data-role="modes"></div>
-          <div class="ear-lengthrow" data-role="lengthRow"><div class="seg" aria-label="Length"></div></div>
-          <div class="ear-lengthrow" data-role="countRow"><div class="seg" aria-label="Questions"></div></div>
+          <div class="ear-lengthrow" data-role="lengthRow"><span class="muted ear-rowlabel">Length</span><div class="seg" aria-label="Length"></div></div>
+          <div class="ear-lengthrow" data-role="countRow"><span class="muted ear-rowlabel">Questions</span><div class="seg" aria-label="Questions"></div></div>
           <div class="ear-keymap" data-role="keymap" style="display:none"></div>
           <div class="ear-match" data-role="matchBanner" style="display:none"></div>
           <div class="ear-body">
