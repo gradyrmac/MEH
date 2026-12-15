@@ -447,3 +447,5 @@ details.win > summary { font-size: 22px; }
 /* Pinpoint: the given note, large and centred. */
 .ear-prompt .pin-note { display: block; text-align: center; font-family: var(--font-head); font-size: 56px; line-height: 1.1; }
 .ear-prompt .pin-note small { display: block; font-size: 15px; font-weight: 500; color: var(--text-dim); }
+/* Default themes: skill icons use the text shade, like the other buttons. */
+[data-theme="modern"] .skill-tile .ico, [data-theme="moderndark"] .skill-tile .ico { background-color: currentColor; }
